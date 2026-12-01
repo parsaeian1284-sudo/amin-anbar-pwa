@@ -177,7 +177,7 @@
       '<div class="row"><input id="tpDriver" placeholder="نام کامل راننده"><input id="tpPhone" placeholder="تلفن راننده"></div>' +
       '<div class="row" style="margin-top:6px"><input id="tpCity" placeholder="شهر"><select id="tpVt"><option value="">نوع ماشین</option>' + vopts + '</select></div>' +
       '<div class="row" style="margin-top:6px"><input id="tpVehicle" placeholder="پلاک ماشین"><input id="tpReceiver" placeholder="نام تحویل‌گیرنده"></div>' +
-      lines.map(x => '<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #eee"><div style="flex:1;font-size:13px">' + esc(((state.items || []).find(i => i.id === x.l.itemId) || {}).name || x.l.name || '') + '<div class="muted">باقی‌مانده: ' + faNum(x.rem, 0) + ' کارتن</div></div><input type="number" min="0" max="' + x.rem + '" step="1" data-li="' + x.idx + '" value="0" style="width:90px"></div>').join('') +
+      lines.map(x => '<div class="tp-line" data-li="' + x.idx + '" style="padding:7px 0;border-bottom:1px solid #eee"><div style="display:flex;gap:6px;align-items:center"><div style="flex:1;font-size:13px">' + esc(((state.items || []).find(i => i.id === x.l.itemId) || {}).name || x.l.name || '') + '<div class="muted">باقی‌مانده: ' + faNum(x.rem, 0) + ' کارتن</div></div><input class="tp-qty" type="number" min="0" max="' + x.rem + '" step="1" value="0" style="width:90px"></div><label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-top:4px"><input class="tp-check" type="checkbox" style="width:auto"> این ردیف را با حواله تطبیق کردم</label><input class="tp-reason" placeholder="اگر کمتر از مانده بارگیری شد، توضیح (اختیاری)" style="width:100%;margin-top:3px;font-size:11px"></div>').join('') +
       '<div style="display:flex;gap:8px;margin-top:12px"><button id="tpSave" class="btn btn-primary" style="flex:1">امضا و ثبت بارگیری</button><button id="tpCancel" class="btn btn-outline" style="flex:1">انصراف</button></div></div>';
     document.body.appendChild(ov);
     ov.querySelector('#tpCancel').onclick = () => ov.remove();
@@ -199,7 +199,7 @@
       openSigPad_(sig => {
         wb.trips = wb.trips || [];
         const trip = { id: uid(), at: new Date().toISOString(), date: probe.date, time: probe.time, driver: driver, phone: phone, city: city, vt: vt, plate: plate, vehicle: plate, receiver: receiver, lines: picks.map(p => ({ idx: p.idx, cartons: p.n, itemId: wb.items[p.idx].itemId })), sig: sig };
-        picks.forEach(p => { wb.items[p.idx].loaded = (Number(wb.items[p.idx].loaded) || 0) + p.n; });
+        picks.forEach(p => { if (p.n > 0) wb.items[p.idx].loaded = (Number(wb.items[p.idx].loaded) || 0) + p.n; });
         wb.trips.push(trip); saveState(); renderAll(); toast('بارگیری ثبت شد؛ خوشه خو 🚚');
         if (viewOv && viewOv.parentNode) viewOv.remove();
         openWaybillView(wb.id);
@@ -214,7 +214,8 @@
     const th = 'border:1px solid #1b2a4a;padding:6px;background:#2c3e66;color:#fff;font-size:12px';
     const rows = (trip.lines || []).map(l => {
       const it = (state.items || []).find(x => x.id === l.itemId) || {};
-      return '<tr><td style="' + td + '">' + esc(it.code || '') + '</td><td style="' + td + ';text-align:right">' + esc(it.name || '') + '</td><td style="' + td + '">' + esc(it.size || '') + '</td><td style="' + td + '">' + esc(gradeShow(it.grade)) + '</td><td style="' + td + '">' + faNum(l.cartons, 0) + '</td><td style="' + td + '">' + faNum(Math.round((Number(l.cartons) || 0) * (Number(it.m2PerCarton) || 0) * 100) / 100, 2) + '</td></tr>';
+      const remain = l.remainingAfter == null ? '—' : faNum(l.remainingAfter, 0) + ' کارتن' + (l.reason ? ' · ' + esc(l.reason) : '');
+      return '<tr><td style="' + td + '">' + esc(it.code || '') + '</td><td style="' + td + ';text-align:right">' + esc(it.name || '') + '</td><td style="' + td + '">' + esc(it.size || '') + '</td><td style="' + td + '">' + esc(gradeShow(it.grade)) + '</td><td style="' + td + '">' + faNum(l.cartons, 0) + '</td><td style="' + td + '">' + faNum(Math.round((Number(l.cartons) || 0) * (Number(it.m2PerCarton) || 0) * 100) / 100, 2) + '</td><td style="' + td + ';font-size:11px">' + remain + '</td></tr>';
     }).join('');
     const cnt = (trip.lines || []).reduce((s, l) => s + (Number(l.cartons) || 0), 0);
     const cumul = (wb.trips || []).slice(0, idx + 1).reduce((s, t) => s + (t.lines || []).reduce((a, l) => a + (Number(l.cartons) || 0), 0), 0);
@@ -232,8 +233,8 @@
         info('راننده', trip.driver) + info('تلفن راننده', trip.phone) + info('شهر', trip.city) + info('نوع ماشین', trip.vt ? (vIcon(trip.vt) + ' ' + trip.vt) : '') +
         info('پلاک', trip.plate) + info('تحویل‌گیرنده', trip.receiver) + info('تاریخ و ساعت بارگیری', (trip.date || '') + ' ' + (trip.time || '')) + info('وضعیت حواله', st.k) +
       '</div>' +
-      '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="' + th + '">کد</th><th style="' + th + '">نام طرح</th><th style="' + th + '">سایز</th><th style="' + th + '">گرید</th><th style="' + th + '">کارتن این بارگیری</th><th style="' + th + '">متراژ این بارگیری</th></tr></thead><tbody>' + rows + '</tbody>' +
-      '<tfoot><tr style="font-weight:700"><td colspan="4" style="' + td + '">جمع این بارگیری</td><td style="' + td + '">' + faNum(cnt, 0) + '</td><td style="' + td + '"></td></tr></tfoot></table>' +
+      '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="' + th + '">کد</th><th style="' + th + '">نام طرح</th><th style="' + th + '">سایز</th><th style="' + th + '">گرید</th><th style="' + th + '">کارتن این بارگیری</th><th style="' + th + '">متراژ این بارگیری</th><th style="' + th + '">مانده و دلیل</th></tr></thead><tbody>' + rows + '</tbody>' +
+      '<tfoot><tr style="font-weight:700"><td colspan="4" style="' + td + '">جمع این بارگیری</td><td style="' + td + '">' + faNum(cnt, 0) + '</td><td style="' + td + '"></td><td style="' + td + '"></td></tr></tfoot></table>' +
       '<div style="margin-top:8px;font-size:12px;display:flex;gap:14px;flex-wrap:wrap"><span>جمع تا این ماشین: <b>' + faNum(cumul, 0) + '</b> از <b>' + faNum(total, 0) + '</b> کارتن</span><span>بارگیری‌شده کل: <b>' + faNum(loadedAll, 0) + '</b></span><span>باقی‌مانده: <b>' + faNum(Math.max(0, total - loadedAll), 0) + '</b> کارتن</span></div>' +
       '<div style="margin-top:22px;display:flex;justify-content:flex-start"><div style="width:260px;text-align:center"><div style="font-size:12px;font-weight:700">Driver / Receiver Signature</div>' +
         (trip.sig ? '<img src="' + trip.sig + '" style="height:70px;max-width:240px;margin-top:4px">' : '<div style="height:70px"></div>') +
@@ -261,7 +262,7 @@
       (trips.length ? trips.map((t, i) => '<div style="margin-top:8px;padding:8px;background:#fff;border-radius:10px;border:1px solid #fde68a">' +
         '<div style="display:flex;justify-content:space-between;font-size:12px"><b>' + vIcon(t.vt) + ' ماشین ' + faNum(i + 1, 0) + (t.vt ? ' · ' + esc(t.vt) : '') + '</b><span>' + esc(t.date || '') + ' ' + esc(t.time || '') + '</span></div>' +
         '<div style="font-size:12px;color:#444;margin-top:2px">راننده: ' + esc(t.driver || '—') + (t.phone ? ' · ' + esc(t.phone) : '') + ' · پلاک: ' + esc(t.plate || t.vehicle || '—') + (t.city ? ' · شهر: ' + esc(t.city) : '') + (t.receiver ? ' · تحویل‌گیرنده: ' + esc(t.receiver) : '') + '</div>' +
-        '<div style="font-size:12px;margin-top:3px">' + (t.lines || []).map(l => esc(((state.items || []).find(i => i.id === l.itemId) || {}).name || '') + ' × ' + faNum(l.cartons, 0) + ' کارتن').join('، ') + '</div>' +
+        '<div style="font-size:12px;margin-top:3px">' + (t.lines || []).map(l => { const item = (state.items || []).find(i => i.id === l.itemId) || {}; const pending = l.remainingAfter == null ? 0 : Number(l.remainingAfter); return '<div>' + esc(item.name || item.code || '') + ' × ' + faNum(l.cartons, 0) + ' کارتن' + (pending > 0 ? ' <span style="color:#92400e">(مانده: ' + faNum(pending, 0) + ')</span>' : '') + (l.reason ? ' <span style="color:#64748b">— ' + esc(l.reason) + '</span>' : '') + '</div>'; }).join('') + '</div>' +
         (t.sig ? '<img src="' + t.sig + '" style="height:44px;margin-top:4px;background:#fff;border:1px solid #eee;border-radius:6px">' : '') +
         '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px"><button class="btn btn-outline btn-sm" onclick="printLoadingReceipt(\'' + wb.id + '\',\'' + t.id + '\')">🖨️ چاپ برگه</button><button class="btn btn-outline btn-sm" onclick="pdfLoadingReceipt(\'' + wb.id + '\',\'' + t.id + '\')">PDF و ارسال</button><button class="btn btn-outline btn-sm" onclick="deleteTrip_(\'' + wb.id + '\',\'' + t.id + '\')">حذف</button></div></div>').join('') : '<div style="font-size:12px;color:#64748b;margin-top:6px">هنوز بارگیری ثبت نشده است.</div>') +
       '</div>';
@@ -347,17 +348,32 @@
       '<div id="tpNewBox" style="display:none;margin-top:8px;padding:8px;border:1px dashed #cbd5e1;border-radius:10px">' + drvForm({}) + '<label style="font-size:12px;display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="tpSaveDrv" checked style="width:auto"> در دفترچه هم ذخیره شود</label></div>' +
       '<div id="tpInfo" style="font-size:12px;color:#475569;margin-top:6px"></div>' +
       '<div style="margin-top:8px;font-size:12px;color:#555">تعداد بارگیری این ماشین را برای هر کالا بنویسید:</div>' +
-      lines.map(x => '<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #eee"><div style="flex:1;font-size:13px">' + esc(((state.items || []).find(i => i.id === x.l.itemId) || {}).name || x.l.name || '') + '<div class="muted">باقی‌مانده: ' + faNum(x.rem, 0) + ' کارتن</div></div><input type="number" min="0" max="' + x.rem + '" step="1" data-li="' + x.idx + '" value="0" style="width:90px"></div>').join(''), 'امضا و ثبت بارگیری', (ovx) => {
-      const picks = []; let bad = false;
-      ovx.querySelectorAll('input[data-li]').forEach(inp => { const idx = Number(inp.dataset.li), n = Math.floor(Number(inp.value) || 0); if (n > 0) { if (n > tripRemaining_(wb, idx)) bad = true; picks.push({ idx: idx, n: n }); } });
-      if (bad) { toast('تعداد بیشتر از باقی‌مانده است'); return false; }
-      if (!picks.length) { toast('تعداد بارگیری این ماشین را وارد کنید'); return false; }
+      lines.map(x => '<div class="tp-line" data-li="' + x.idx + '" style="padding:7px 0;border-bottom:1px solid #eee"><div style="display:flex;gap:6px;align-items:center"><div style="flex:1;font-size:13px">' + esc(((state.items || []).find(i => i.id === x.l.itemId) || {}).name || x.l.name || '') + '<div class="muted">باقی‌مانده: ' + faNum(x.rem, 0) + ' کارتن</div></div><input class="tp-qty" type="number" min="0" max="' + x.rem + '" step="1" data-li="' + x.idx + '" value="0" style="width:90px"></div><label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-top:4px"><input class="tp-check" type="checkbox" style="width:auto"> این ردیف را با حواله تطبیق کردم</label><input class="tp-reason" placeholder="در صورت باقی‌ماندن، دلیل را بنویسید" style="width:100%;margin-top:3px;font-size:11px"></div>').join(''), 'امضا و ثبت بارگیری', (ovx) => {
+      const checks = []; let bad = false, missingReason = false;
+      ovx.querySelectorAll('.tp-line').forEach(row => {
+        const idx = Number(row.dataset.li), raw = Number(row.querySelector('.tp-qty').value || 0), n = Math.floor(raw);
+        const remain = tripRemaining_(wb, idx), reason = row.querySelector('.tp-reason').value.trim();
+        if (!row.querySelector('.tp-check').checked) bad = true;
+        if (!Number.isFinite(raw) || raw < 0 || !Number.isInteger(raw) || n > remain) bad = true;
+        if (n < remain && !reason) missingReason = true;
+        checks.push({ idx: idx, n: n, before: remain, after: Math.max(0, remain - n), reason: reason });
+      });
+      if (bad) { toast('همه ردیف‌ها را تطبیق دهید و تعداد را حداکثر تا مانده وارد کنید'); return false; }
+      if (missingReason) { toast('برای هر ردیفِ باقی‌مانده، دلیل را ثبت کنید'); return false; }
+      const partial = checks.filter(p => p.n < p.before);
+      if (!checks.some(p => p.n > 0)) { toast('تعداد بارگیری این ماشین را وارد کنید'); return false; }
+      const warning = 'بارگیری این مرحله کامل نیست: ' + partial.map(p => {
+        const item = (state.items || []).find(i => i.id === wb.items[p.idx].itemId) || {};
+        return (item.name || item.code || 'کالا') + ': بارگیری ' + p.n + ' از ' + p.before + ' کارتن؛ مانده ' + p.after + ' — ' + p.reason;
+      }).join(' | ') + ' — با ثبت مانده و دلیل ادامه می‌دهید؟';
+      if (partial.length && !confirm(warning)) return false;
+      const picks = checks.filter(p => p.n > 0);
       let d; const sel = ovx.querySelector('#tpPick').value;
       if (sel === '__new' || !sel) { d = readDrvForm_(); if (!d) return false; if (ovx.querySelector('#tpSaveDrv').checked) drivers_().push(Object.assign({ id: uid() }, d)); }
       else { d = drivers_().find(x => x.id === sel); if (!d) { toast('راننده را انتخاب کنید'); return false; } }
       const probe = { plate: d.plate, driver: d.name, date: todayISO(), time: nowTime() };
       if ((wb.trips || []).some(t => t.plate && t.plate === probe.plate && t.driver === probe.driver && t.date === probe.date && t.time === probe.time)) { toast('این بارگیری همین الان ثبت شده است'); return false; }
-      const trip = { id: uid(), at: new Date().toISOString(), date: probe.date, time: probe.time, driver: d.name, phone: d.phone, city: d.city, vt: d.vt, plate: d.plate, vehicle: d.plate, receiver: '', lines: picks.map(p => ({ idx: p.idx, cartons: p.n, itemId: wb.items[p.idx].itemId })), sig: '' };
+      const trip = { id: uid(), at: new Date().toISOString(), date: probe.date, time: probe.time, driver: d.name, phone: d.phone, city: d.city, vt: d.vt, plate: d.plate, vehicle: d.plate, receiver: '', lines: checks.map(p => ({ idx: p.idx, cartons: p.n, itemId: wb.items[p.idx].itemId, checked: true, remainingBefore: p.before, remainingAfter: p.after, reason: p.reason })), sig: '' };
       ovx.remove();
       openSigPad_(sig => {
         trip.sig = sig; const recv = (window.__recvName || '');

@@ -153,6 +153,7 @@
           </table>
         </div>
         <div class="row" style="margin-top:10px">
+          <button class="btn btn-outline btn-sm" onclick="openStockMovementHistory()">گردش موجودی</button>
           <button class="btn btn-outline btn-sm" onclick="exportInventoryExcel()">خروجی اکسل موجودی</button>
           <button class="btn btn-outline btn-sm" onclick="backupJSON()">پشتیبان JSON</button>
           <button class="btn btn-outline btn-sm" onclick="document.getElementById('restoreFile').click()">بازیابی JSON</button>
@@ -457,6 +458,8 @@
         <h3>تنظیمات انبار</h3>
         <label>👤 نام مسئول انبار (بالای گزارش‌ها)</label>
         <input id="setManager" placeholder="مثلاً: پارسائیان" />
+        <label>🧾 نام ثبت‌کنندهٔ گردش کالا (برای حالت آفلاین)</label>
+        <input id="setAuditActor" placeholder="نام انباردار / ثبت‌کننده" />
         <label>👷 انباردار اول</label>
         <input id="setKeeper1" placeholder="نام انباردار اول" />
         <label>👷 انباردار دوم</label>
