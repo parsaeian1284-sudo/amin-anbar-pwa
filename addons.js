@@ -2364,3 +2364,37 @@ document.addEventListener('click', function (e) {
   const btn = tr.querySelector('button[onclick*="itemKardex"]');
   if (btn) btn.click();
 });
+
+/* v4.3: کشیدن ردیف کالا به راست = ایکون‌های ویرایش و کارتکس؛ بدون چیپ کمبودها و بدون کارت کار روزانه؛ لوگوی شروع بدون قاب */
+(function () {
+  const old = document.getElementById('todayQueue'); if (old) old.remove();
+  window.mountTodayQueue = function () { const o = document.getElementById('todayQueue'); if (o) o.remove(); };
+  window.renderTodayQueue = function () {};
+  const lc = document.getElementById('lowStockChip'); if (lc) lc.remove();
+  window.ensureLowStockChip = function () {};
+
+  let sx = 0, sy = 0, sTr = null;
+  document.addEventListener('touchstart', e => {
+    const tr = e.target.closest && e.target.closest('#tab-inventory tbody tr');
+    if (!tr || e.target.closest('button,input,select,textarea,label')) { sTr = null; return; }
+    sTr = tr; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!sTr) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    const tr = sTr; sTr = null;
+    if (dx < 60 || Math.abs(dy) > 30) return;
+    const oc = (tr.querySelector('button[onclick*="itemKardex"]') || {}).getAttribute ? tr.querySelector('button[onclick*="itemKardex"]').getAttribute('onclick') : '';
+    const m = oc.match(/itemKardex\('([^']+)'\)/); if (!m) return;
+    document.querySelectorAll('.swipe-strip').forEach(x => x.remove());
+    const strip = document.createElement('tr'); strip.className = 'swipe-strip';
+    const td = document.createElement('td'); td.colSpan = tr.children.length;
+    td.style.cssText = 'background:#fff7e0;padding:8px;text-align:center';
+    td.innerHTML = '<button class="btn btn-primary btn-sm" style="margin:0 4px">✏️ ویرایش</button><button class="btn btn-outline btn-sm" style="margin:0 4px">📒 کارتکس</button><button class="btn btn-outline btn-sm" style="margin:0 4px">بستن</button>';
+    strip.appendChild(td); tr.parentNode.insertBefore(strip, tr.nextSibling);
+    const [bE, bK, bX] = td.querySelectorAll('button');
+    bE.onclick = () => { strip.remove(); editItem(m[1]); };
+    bK.onclick = () => { strip.remove(); itemKardex(m[1]); };
+    bX.onclick = () => strip.remove();
+  }, { passive: true });
+})();

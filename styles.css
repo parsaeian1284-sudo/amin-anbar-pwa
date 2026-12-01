@@ -799,15 +799,13 @@ body.theme-dark #tab-settings > .card.fold.open > .foldHead {
 }
 .brand-splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
 .brand-splash .bs-logo {
-  width: 96px; height: 96px; border-radius: 24px;
-  background: rgba(255,255,255,.1);
-  border: 2px solid rgba(201,162,39,.55);
+  width: 150px; height: 150px;
+  background: none; border: 0; box-shadow: none; border-radius: 0;
   display: grid; place-items: center;
-  box-shadow: 0 12px 40px rgba(0,0,0,.35);
-  margin-bottom: 18px;
-  overflow: hidden;
+  margin-bottom: 14px;
+  overflow: visible;
 }
-.brand-splash .bs-logo img { width: 86%; height: 86%; object-fit: contain; }
+.brand-splash .bs-logo img { width: 100%; height: 100%; object-fit: contain; background: none; }
 .brand-splash .bs-title {
   font-size: 26px; font-weight: 900; letter-spacing: -0.4px;
   text-shadow: 0 2px 8px rgba(0,0,0,.35);
@@ -1084,3 +1082,6 @@ body.theme-dark .drv-card .drv-plate { background: #1e293b; }
   0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); }
   100% { box-shadow: 0 0 0 10px rgba(34,197,94,0); }
 }
+
+/* v4.3: بدون کارت کار روزانه و بدون چیپ کمبودها */
+#todayQueue, #lowStockChip { display: none !important; }
