@@ -2398,3 +2398,18 @@ document.addEventListener('click', function (e) {
     bX.onclick = () => strip.remove();
   }, { passive: true });
 })();
+
+/* v4.4: حذف بخش‌های اضافی: نوار وضعیت، میکروفون‌ها، و کمبودها از داشبورد */
+(function () {
+  const style = document.createElement('style');
+  style.textContent = '#statusStrip, .status-strip, .voice-fab, #voiceFab, [onclick*="voiceInput"], [onclick*="voiceCommand"] { display: none !important; }';
+  document.head.appendChild(style);
+  function pruneDashboard(root) {
+    root.querySelectorAll('.dash-kpi').forEach(k => { const t = (k.querySelector('.k') || {}).textContent || ''; if (t.indexOf('کمبود') >= 0) k.remove(); });
+    root.querySelectorAll('.dash-section').forEach(s => { const h = (s.querySelector('h3') || {}).textContent || ''; if (h.indexOf('کمبود') >= 0) s.remove(); });
+  }
+  let pending = false;
+  const obs = new MutationObserver(() => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; pruneDashboard(document.body); }); });
+  document.addEventListener('DOMContentLoaded', () => { pruneDashboard(document.body); obs.observe(document.body, { childList: true, subtree: true }); });
+  if (document.readyState !== 'loading') { pruneDashboard(document.body); obs.observe(document.body, { childList: true, subtree: true }); }
+})();
