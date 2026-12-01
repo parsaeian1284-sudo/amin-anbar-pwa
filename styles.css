@@ -790,6 +790,7 @@ body.theme-dark #tab-settings > .card.fold.open > .foldHead {
 
 /* ===== Brand experience: splash + status + daily score ===== */
 .brand-splash {
+  pointer-events: none; /* تصویر خوش‌آمد هیچ لمسی را نمی‌گیرد؛ تنظیمات و دکمه‌ها همیشه فوری کار می‌کنند */
   position: fixed; inset: 0; z-index: 200000;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: linear-gradient(160deg, var(--brand-deep, #4a1810) 0%, var(--navy) 45%, var(--brand-mid, #9b3a2c) 100%);

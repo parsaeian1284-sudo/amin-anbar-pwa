@@ -1,4 +1,4 @@
-const CACHE = 'amin-anbar-v4.1';
+const CACHE = 'amin-anbar-v4.2';
 const FILES = [
   './',
   './index.html',
@@ -16,7 +16,7 @@ const FILES = [
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4'
 ];
 
 self.addEventListener('install', (e) => {

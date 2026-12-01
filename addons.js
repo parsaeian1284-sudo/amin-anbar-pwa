@@ -3,8 +3,21 @@
 (function () {
   const $ = id => document.getElementById(id);
   const fold = c => { if (!c || c.dataset.folded) return; c.dataset.folded = '1'; c.classList.add('fold');
-    const h = c.querySelector(':scope > h3'); if (h) { h.classList.add('foldHead'); h.addEventListener('click', () => c.classList.toggle('open')); } };
+    const h = c.querySelector(':scope > h3'); if (h) bindFoldHead(c, h); };
+  // یک شنونده‌ی واحد برای هر عنوان: باز کردن یک بخش، بقیه را می‌بندد؛ دوباره لمس = بستن
+  function bindFoldHead(c, h) {
+    h.classList.add('foldHead');
+    if (h.dataset.tog) return;
+    h.dataset.tog = '1';
+    h.addEventListener('click', () => {
+      const willOpen = !c.classList.contains('open');
+      const tab = c.parentElement;
+      if (tab) tab.querySelectorAll(':scope > .card.fold.open').forEach(x => { if (x !== c) x.classList.remove('open'); });
+      c.classList.toggle('open', willOpen);
+    });
+  }
 
+  window.bindFoldHead = bindFoldHead;
   // 1) همه کارت‌های تنظیمات جمع‌شو هستند: فقط عنوان دیده می‌شود، با لمس باز می‌شود
   function foldSettings() {
     const t = $('tab-settings'); if (!t) return;
@@ -1558,15 +1571,7 @@
       h.textContent = 'ℹ️ وضعیت پشتیبان';
       card.insertBefore(h, card.firstChild);
     }
-    h.classList.add('foldHead');
-    h.addEventListener('click', () => {
-      const tab = $('tab-settings');
-      const willOpen = !card.classList.contains('open');
-      tab.querySelectorAll(':scope > .card.fold.open').forEach(c => {
-        if (c !== card) c.classList.remove('open');
-      });
-      card.classList.toggle('open', willOpen);
-    });
+    (window.bindFoldHead || (() => {}))(card, h);
   }
 
   function filterSettings() {
@@ -2349,3 +2354,13 @@
     }, 800);
   });
 })();
+
+/* v4.2: لمس روی نام کالا در موجودی، کارتکس همان کالا را باز می‌کند */
+document.addEventListener('click', function (e) {
+  const td = e.target && e.target.closest && e.target.closest('#tab-inventory td');
+  if (!td || e.target.closest('button,input,select,textarea,label')) return;
+  const tr = td.parentElement;
+  if (!tr || tr.parentElement.tagName !== 'TBODY' || td !== tr.children[1]) return;
+  const btn = tr.querySelector('button[onclick*="itemKardex"]');
+  if (btn) btn.click();
+});
