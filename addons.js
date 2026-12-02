@@ -135,11 +135,51 @@
     document.addEventListener('focusout', e => { if (e.target && e.target.classList && e.target.classList.contains('wb-item-select')) setTimeout(() => { if (sugBox) sugBox.style.display = 'none'; }, 150); });
   }
 
+
+  // انتقال پنل اتصال به تنظیمات بعد از ورود؛ صفحهٔ اصلی کاملاً خلوت می‌ماند
+  function relocateCloudPanel() {
+    const panel = $('cloudPanel');
+    const settings = $('tab-settings');
+    if (!panel || !settings) return;
+    const authenticated = document.body.classList.contains('manager-authenticated') || document.body.classList.contains('inventory-viewer-mode');
+    let card = $('cloudSettingsCloudCard');
+    if (authenticated) {
+      if (!card) {
+        card = document.createElement('div');
+        card.id = 'cloudSettingsCloudCard';
+        card.className = 'card cloud-settings-card';
+        const title = document.createElement('h3');
+        title.textContent = 'اتصال آنلاین و پشتیبان‌گیری';
+        card.appendChild(title);
+        settings.appendChild(card);
+      }
+      if (panel.parentElement !== card) card.appendChild(panel);
+    } else {
+      if (panel.parentElement !== document.body) document.body.insertBefore(panel, document.body.firstElementChild);
+      if (card) card.remove();
+    }
+  }
+  function watchCloudPanelLocation() {
+    relocateCloudPanel();
+    const observer = new MutationObserver(relocateCloudPanel);
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+
+
+  function wireCloudNetworkIndicator() {
+    window.addEventListener('offline', () => {
+      if (typeof cloudStatus === 'function') cloudStatus('اینترنت قطع است؛ برنامه همچنان با اطلاعات محلی کار می‌کند.', true);
+    });
+    window.addEventListener('online', () => {
+      if (typeof cloudStatus === 'function') cloudStatus('اینترنت برقرار شد؛ وضعیت اتصال آنلاین در حال بررسی است.');
+    });
+  }
+
   // 6) لوگوی سربرگ ذخیره‌شده را هنگام شروع بارگذاری کن
   function loadMainLogo() { if (state && state.settings && state.settings.logoData) LOGO_DATA = state.settings.logoData; }
 
   document.addEventListener('DOMContentLoaded', () => {
-    compactCloud(); loadMainLogo(); addFonts(); foldSettings(); buildLetterheadCard(); wireSmartSearch();
+    compactCloud(); loadMainLogo(); addFonts(); foldSettings(); buildLetterheadCard(); wireSmartSearch(); watchCloudPanelLocation(); wireCloudNetworkIndicator();
     const tabBtn = document.querySelector('[onclick*="settings"]');
     if (tabBtn) tabBtn.addEventListener('click', () => { setTimeout(() => { foldSettings(); buildLetterheadCard(); addFonts(); }, 0); });
   });
@@ -349,31 +389,36 @@
       '<div id="tpInfo" style="font-size:12px;color:#475569;margin-top:6px"></div>' +
       '<div style="margin-top:8px;font-size:12px;color:#555">تعداد بارگیری این ماشین را برای هر کالا بنویسید:</div>' +
       lines.map(x => '<div class="tp-line" data-li="' + x.idx + '" style="padding:7px 0;border-bottom:1px solid #eee"><div style="display:flex;gap:6px;align-items:center"><div style="flex:1;font-size:13px">' + esc(((state.items || []).find(i => i.id === x.l.itemId) || {}).name || x.l.name || '') + '<div class="muted">باقی‌مانده: ' + faNum(x.rem, 0) + ' کارتن</div></div><input class="tp-qty" type="number" min="0" max="' + x.rem + '" step="1" data-li="' + x.idx + '" value="0" style="width:90px"></div><label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-top:4px"><input class="tp-check" type="checkbox" style="width:auto"> این ردیف را با حواله تطبیق کردم</label><input class="tp-reason" placeholder="در صورت باقی‌ماندن، دلیل را بنویسید" style="width:100%;margin-top:3px;font-size:11px"></div>').join(''), 'امضا و ثبت بارگیری', (ovx) => {
-      const checks = []; let bad = false, missingReason = false;
-      ovx.querySelectorAll('.tp-line').forEach(row => {
-        const idx = Number(row.dataset.li), raw = Number(row.querySelector('.tp-qty').value || 0), n = Math.floor(raw);
-        const remain = tripRemaining_(wb, idx), reason = row.querySelector('.tp-reason').value.trim();
-        if (!row.querySelector('.tp-check').checked) bad = true;
-        if (!Number.isFinite(raw) || raw < 0 || !Number.isInteger(raw) || n > remain) bad = true;
-        if (n < remain && !reason) missingReason = true;
-        checks.push({ idx: idx, n: n, before: remain, after: Math.max(0, remain - n), reason: reason });
+      const rows = Array.from(ovx.querySelectorAll('.tp-line'));
+      const qtyOf = row => parseFloat(typeof toEnNum === 'function' ? toEnNum(row.querySelector('.tp-qty').value) : row.querySelector('.tp-qty').value);
+      if (rows.some(row => (qtyOf(row) || 0) > 0 && !row.querySelector('.tp-check').checked)) { toast('ردیف‌هایی که بار می‌شوند را تیک تأیید بزنید'); return false; }
+      const picks = []; let bad = false; let badNumber = false; let missingReason = false; const partial = [];
+      rows.forEach(row => {
+        const idx = Number(row.dataset.li), raw = qtyOf(row);
+        if (!Number.isFinite(raw) || raw < 0) { badNumber = true; return; }
+        const item = (state.items || []).find(i => i.id === wb.items[idx].itemId) || {};
+        const unit = (row.querySelector('.tp-unit') || {}).value || 'carton';
+        const n = unitToCartons_(item, raw, unit);
+        const remain = tripRemaining_(wb, idx);
+        if (n > remain + 0.0005) { bad = true; return; }
+        const reason = (row.querySelector('.tp-reason').value || '').trim();
+        if (n > 0 && n + 0.0005 < remain) {
+          partial.push((item.name || item.code || 'کالا') + ': ' + n + ' از ' + remain + ' کارتن — ' + reason);
+          if (!reason) missingReason = true;
+        }
+        if (n > 0) picks.push({ idx: idx, n: n, before: remain, after: Math.max(0, remain - n), reason: reason });
       });
-      if (bad) { toast('همه ردیف‌ها را تطبیق دهید و تعداد را حداکثر تا مانده وارد کنید'); return false; }
-      if (missingReason) { toast('برای هر ردیفِ باقی‌مانده، دلیل را ثبت کنید'); return false; }
-      const partial = checks.filter(p => p.n < p.before);
-      if (!checks.some(p => p.n > 0)) { toast('تعداد بارگیری این ماشین را وارد کنید'); return false; }
-      const warning = 'بارگیری این مرحله کامل نیست: ' + partial.map(p => {
-        const item = (state.items || []).find(i => i.id === wb.items[p.idx].itemId) || {};
-        return (item.name || item.code || 'کالا') + ': بارگیری ' + p.n + ' از ' + p.before + ' کارتن؛ مانده ' + p.after + ' — ' + p.reason;
-      }).join(' | ') + ' — با ثبت مانده و دلیل ادامه می‌دهید؟';
-      if (partial.length && !confirm(warning)) return false;
-      const picks = checks.filter(p => p.n > 0);
+      if (badNumber) { toast('تعداد هر ردیف باید عدد معتبر و غیرمنفی باشد'); return false; }
+      if (bad) { toast('تعداد بیشتر از باقی‌مانده است'); return false; }
+      if (missingReason) { toast('برای هر ردیف ناقص، دلیل مانده را وارد کنید'); return false; }
+      if (!picks.length) { toast('تعداد بارگیری این ماشین را وارد کنید'); return false; }
+      if (partial.length && !confirm('این موارد در این خودرو کامل بارگیری نمی‌شوند:\n\n' + partial.join('\n') + '\n\nبارگیری مرحله‌ای با ثبت مانده ادامه یابد؟')) return false;
       let d; const sel = ovx.querySelector('#tpPick').value;
       if (sel === '__new' || !sel) { d = readDrvForm_(); if (!d) return false; if (ovx.querySelector('#tpSaveDrv').checked) drivers_().push(Object.assign({ id: uid() }, d)); }
       else { d = drivers_().find(x => x.id === sel); if (!d) { toast('راننده را انتخاب کنید'); return false; } }
       const probe = { plate: d.plate, driver: d.name, date: todayISO(), time: nowTime() };
       if ((wb.trips || []).some(t => t.plate && t.plate === probe.plate && t.driver === probe.driver && t.date === probe.date && t.time === probe.time)) { toast('این بارگیری همین الان ثبت شده است'); return false; }
-      const trip = { id: uid(), at: new Date().toISOString(), date: probe.date, time: probe.time, driver: d.name, phone: d.phone, city: d.city, vt: d.vt, plate: d.plate, vehicle: d.plate, receiver: '', lines: checks.map(p => ({ idx: p.idx, cartons: p.n, itemId: wb.items[p.idx].itemId, checked: true, remainingBefore: p.before, remainingAfter: p.after, reason: p.reason })), sig: '' };
+      const trip = { id: uid(), at: new Date().toISOString(), date: probe.date, time: probe.time, driver: d.name, phone: d.phone, city: d.city, vt: d.vt, plate: d.plate, vehicle: d.plate, receiver: '', lines: picks.map(p => ({ idx: p.idx, cartons: p.n, itemId: wb.items[p.idx].itemId, checked: true, remainingBefore: p.before, remainingAfter: p.after, reason: p.reason })), sig: '' };
       ovx.remove();
       openSigPad_(sig => {
         trip.sig = sig; const recv = (window.__recvName || '');
@@ -414,16 +459,22 @@
   };
   const __saveIncOrig = window.saveIncoming;
   window.saveIncoming = function () {
-    const extra = { pallets: Number($('inPallets')?.value) || 0, weight: Number($('inWeight')?.value) || 0, price: Number($('inPrice')?.value) || 0, value: Number($('inValue')?.value) || 0 };
+    const num = el => parseFloat(typeof toEnNum === 'function' ? toEnNum(el && el.value) : (el && el.value)) || 0;
+    const extra = { pallets: num($('inPallets')), weight: num($('inWeight')), price: num($('inPrice')), value: num($('inValue')) };
     if (editingIncId) {
       const old = (state.incomings || []).find(r => r.id === editingIncId);
       if (!old) { editingIncId = null; return __saveIncOrig(); }
-      // برگرداندن اثر رسید قبلی روی موجودی، سپس ثبت دوباره همان رسید با همان شناسه (بدون تکرار)
+      const snap = JSON.parse(JSON.stringify({ items: state.items, incomings: state.incomings || [] }));
       (old.items || []).forEach(l => { const it = (state.items || []).find(x => x.id === l.itemId); if (it) it.stockM2 = Math.max(0, +((it.stockM2 || 0) - (Number(l.m2) || 0)).toFixed(4)); });
       state.incomings = state.incomings.filter(r => r.id !== editingIncId);
       const before = state.incomings.length, createdAt = old.createdAt;
-      const ok = __saveIncOrig();
-      if (state.incomings.length === before) { state.incomings.push(old); (old.items || []).forEach(l => { const it = (state.items || []).find(x => x.id === l.itemId); if (it) it.stockM2 = +((it.stockM2 || 0) + (Number(l.m2) || 0)).toFixed(4); }); toast('ثبت ویرایش ناموفق؛ رسید قبلی حفظ شد'); return ok; }
+      let ok;
+      try { ok = __saveIncOrig(); } catch (e) { ok = undefined; }
+      if ((state.incomings || []).length === before) {
+        state.items = snap.items; state.incomings = snap.incomings;
+        toast('ثبت ویرایش ناموفق؛ رسید قبلی حفظ شد');
+        return ok;
+      }
       const rec = state.incomings[0];
       rec.id = old.id; rec.createdAt = createdAt; Object.assign(rec, extra);
       editingIncId = null; saveState(); renderAll(); toast('رسید ورودی ویرایش شد (بدون تکرار)');
@@ -1690,12 +1741,12 @@
     const b = brandName();
     document.documentElement.style.setProperty('--brand-deep', b.deep);
     document.documentElement.style.setProperty('--brand-mid', b.mid);
-    const logo = (window.LOGO_DATA || '');
+    const logo = 'icon-512.png';
     const el = document.createElement('div');
     el.id = 'brandSplash';
     el.className = 'brand-splash';
     el.innerHTML =
-      '<div class="bs-logo">' + (logo ? '<img alt="logo" src="' + logo + '">' : '<span style="font-size:42px">★</span>') + '</div>' +
+      '<div class="bs-logo"><img alt="لوگوی انبار امین" src="' + (logo || '') + '"></div>' +
       '<div class="bs-title">' + b.name + '</div>' +
       '<div class="bs-sub">' + b.sub + '</div>' +
       '<div class="bs-line"></div>' +
@@ -2406,9 +2457,10 @@ document.addEventListener('click', function (e) {
     const strip = document.createElement('tr'); strip.className = 'swipe-strip';
     const td = document.createElement('td'); td.colSpan = tr.children.length;
     td.style.cssText = 'background:#fff7e0;padding:8px;text-align:center';
-    td.innerHTML = '<button class="btn btn-primary btn-sm" style="margin:0 4px">✏️ ویرایش</button><button class="btn btn-outline btn-sm" style="margin:0 4px">📒 کارتکس</button><button class="btn btn-outline btn-sm" style="margin:0 4px">بستن</button>';
+    td.innerHTML = '<button class="btn btn-primary btn-sm" style="margin:0 4px">✏️ ویرایش</button><button class="btn btn-outline btn-sm" style="margin:0 4px">📒 کارتکس</button><button class="btn btn-danger btn-sm" style="margin:0 4px">🗑️ حذف</button><button class="btn btn-outline btn-sm" style="margin:0 4px">بستن</button>';
     strip.appendChild(td); tr.parentNode.insertBefore(strip, tr.nextSibling);
-    const [bE, bK, bX] = td.querySelectorAll('button');
+    const [bE, bK, bD, bX] = td.querySelectorAll('button');
+    bD.onclick = () => { strip.remove(); deleteItem(m[1]); };
     bE.onclick = () => { strip.remove(); editItem(m[1]); };
     bK.onclick = () => { strip.remove(); itemKardex(m[1]); };
     bX.onclick = () => strip.remove();
@@ -2428,4 +2480,279 @@ document.addEventListener('click', function (e) {
   const obs = new MutationObserver(() => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; pruneDashboard(document.body); }); });
   document.addEventListener('DOMContentLoaded', () => { pruneDashboard(document.body); obs.observe(document.body, { childList: true, subtree: true }); });
   if (document.readyState !== 'loading') { pruneDashboard(document.body); obs.observe(document.body, { childList: true, subtree: true }); }
+})();
+
+
+/* ===== Compact inventory tools: keep the mobile inventory tab calm ===== */
+(function () {
+  function setupInventoryQuickPanels_() {
+    const tab = document.getElementById('tab-inventory');
+    if (!tab || document.getElementById('inventoryQuickTools')) return;
+    const cards = Array.from(tab.children).filter(el => el.classList && el.classList.contains('card'));
+    const findCard = text => cards.find(el => (el.querySelector('h3')?.textContent || '').includes(text));
+    const locationGuide = findCard('راهنمای جایگاه');
+    const locationMap = findCard('نقشه جایگاه');
+    const incoming = findCard('حواله ورودی');
+    const manual = findCard('افزودن کالای دستی');
+    if (!locationGuide && !locationMap && !incoming && !manual) return;
+
+    const toolbar = document.createElement('div');
+    toolbar.id = 'inventoryQuickTools';
+    toolbar.className = 'inventory-quick-tools';
+    toolbar.innerHTML =
+      '<button type="button" class="quick-tool-btn" data-panel="entry" aria-expanded="false"><span class="quick-tool-icon">📦</span><span><b>ورود کالا</b><small>حواله شرکت و کالای دستی</small></span><span class="quick-tool-chevron">⌄</span></button>' +
+      '<button type="button" class="quick-tool-btn" data-panel="location" aria-expanded="false"><span class="quick-tool-icon">📍</span><span><b>جایگاه</b><small>راهنما و نقشه انبار</small></span><span class="quick-tool-chevron">⌄</span></button>';
+
+    const makePanel = (id, title, children) => {
+      const panel = document.createElement('section');
+      panel.id = id;
+      panel.className = 'inventory-collapsible-panel';
+      panel.hidden = true;
+      panel.setAttribute('aria-label', title);
+      children.filter(Boolean).forEach(child => panel.appendChild(child));
+      return panel;
+    };
+    const entryPanel = makePanel('inventoryEntryPanel', 'فرم‌های ورود کالا', [incoming, manual]);
+    const locationPanel = makePanel('inventoryLocationPanel', 'ابزارهای جایگاه', [locationGuide, locationMap]);
+    const anchor = [locationGuide, locationMap, incoming, manual].find(Boolean);
+    // نشانه‌ی درج باید فرزند همین تب باشد؛ وگرنه کارت‌های ورود گم می‌شدند
+    const ref = anchor && anchor.parentNode === tab ? anchor : tab.firstChild;
+    tab.insertBefore(toolbar, ref);
+    if (incoming || manual) tab.insertBefore(entryPanel, toolbar.nextSibling);
+    if (locationGuide || locationMap) tab.insertBefore(locationPanel, (entryPanel.parentNode === tab ? entryPanel : toolbar).nextSibling);
+
+    toolbar.querySelectorAll('.quick-tool-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.panel === 'entry' ? 'inventoryEntryPanel' : 'inventoryLocationPanel';
+        const panel = document.getElementById(id);
+        const willOpen = !!panel && panel.hidden;
+        document.querySelectorAll('.inventory-collapsible-panel').forEach(p => { p.hidden = true; });
+        toolbar.querySelectorAll('.quick-tool-btn').forEach(b => b.setAttribute('aria-expanded', 'false'));
+        if (panel && willOpen) {
+          panel.hidden = false;
+          btn.setAttribute('aria-expanded', 'true');
+          panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    });
+  }
+  window.setupInventoryQuickPanels_ = setupInventoryQuickPanels_;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(setupInventoryQuickPanels_, 0));
+  else setTimeout(setupInventoryQuickPanels_, 0);
+})();
+
+/* v4.x-incoming: فرم حواله‌ی ورودی شرکت کم‌حجم‌تر شد؛ فیلدهای اصلی بالا، بقیه زیر «جزئیات بیشتر» (همه‌ی فیلدها حفظ می‌شوند) */
+(function () {
+  const ROW_MORE = ['کارتن در پالت', 'تعداد پالت', 'وزن هر کارتن', 'ارزش هر متر', 'جایگاه', 'توضیحات', 'ارزش'];
+  const HEAD_MORE = ['inPallets', 'inWeight', 'inPrice', 'inValue', 'inNotes'];
+  function tidy() {
+    document.querySelectorAll('#inItems .incoming-item-row').forEach(row => {
+      if (row.dataset.tidy) return; row.dataset.tidy = '1';
+      const det = document.createElement('details'); det.className = 'in-more';
+      det.style.cssText = 'margin-top:6px;grid-column:1/-1';
+      det.innerHTML = '<summary style="cursor:pointer;font-size:12px;color:#7d2519">جزئیات بیشتر (اختیاری)</summary>';
+      const grid = document.createElement('div'); grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px';
+      det.appendChild(grid);
+      Array.from(row.children).forEach(ch => {
+        const lab = ((ch.querySelector('label') || {}).textContent || '').trim();
+        if (lab && ROW_MORE.some(s => lab.indexOf(s) >= 0)) grid.appendChild(ch);
+      });
+      if (grid.children.length) row.appendChild(det);
+    });
+    const first = document.getElementById('inPallets');
+    if (first && !first.dataset.tidy) {
+      first.dataset.tidy = '1';
+      const box = document.createElement('details'); box.className = 'in-more'; box.style.cssText = 'margin:8px 0';
+      box.innerHTML = '<summary style="cursor:pointer;font-size:12px;color:#7d2519">جزئیات رسید: پالت، وزن، قیمت و ارزش (اختیاری)</summary>';
+      const grid = document.createElement('div'); grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px';
+      box.appendChild(grid);
+      HEAD_MORE.forEach(id => { const el = document.getElementById(id); if (!el) return; const holder = el.parentElement; if (holder && holder.parentElement && holder !== grid) grid.appendChild(holder); });
+      const anchor = document.querySelector('#inItems') || null;
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor);
+    }
+  }
+  let scheduled = false;
+  const run = () => { if (scheduled) return; scheduled = true; requestAnimationFrame(() => { scheduled = false; try { tidy(); } catch (e) {} }); };
+  new MutationObserver(run).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', run);
+  run();
+})();
+
+/* v4.8: ورود کالا (حواله‌ی ورودی شرکت و کالای دستی) با یک ایکون در صفحه‌ی جدا باز می‌شود؛ صفحه‌ی موجودی خلوت می‌ماند */
+(function () {
+  let done = false;
+  function build() {
+    if (done) return true;
+    const tb = document.getElementById('inventoryQuickTools');
+    const panel = document.getElementById('inventoryEntryPanel');
+    if (!tb || !panel) return false;
+    const old = tb.querySelector('[data-panel="entry"]'); if (!old) return false;
+    const btn = old.cloneNode(true); old.parentNode.replaceChild(btn, old);
+    const sheet = document.createElement('div'); sheet.id = 'entrySheet';
+    sheet.style.cssText = 'display:none;position:fixed;inset:0;z-index:100040;background:#f5f7fa;overflow:auto;direction:rtl;padding:12px 12px 90px';
+    sheet.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:17px;color:#1e3a5f">📦 ورود کالا</b><button type="button" id="entryClose" class="btn btn-outline">✕ بستن</button></div><div id="entryBody"></div>';
+    document.body.appendChild(sheet);
+    const body = sheet.querySelector('#entryBody');
+    const openSheet = () => { Array.from(panel.children).forEach(c => body.appendChild(c)); panel.hidden = true; sheet.style.display = 'block'; sheet.scrollTop = 0; };
+    const closeSheet = () => { Array.from(body.children).forEach(c => panel.appendChild(c)); sheet.style.display = 'none'; };
+    btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); openSheet(); });
+    sheet.querySelector('#entryClose').addEventListener('click', closeSheet);
+    panel.hidden = true; done = true; return true;
+  }
+  const tryBuild = () => { try { build(); } catch (e) {} };
+  new MutationObserver(() => { if (!done) tryBuild(); }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', tryBuild);
+  tryBuild();
+})();
+
+/* v4.9b: دکمه‌های عملیات ردیف موجودی به آیکون تبدیل شوند تا ستون‌ها داخل صفحه جا شوند؛ عنوان هر دکمه نام کامل را نشان می‌دهد */
+(function () {
+  const MAP = { 'ویرایش': '✏️', 'کارتکس': '📒', 'حذف': '🗑️' };
+  function iconize() {
+    document.querySelectorAll('#tab-inventory table button').forEach(b => {
+      const t = (b.textContent || '').trim();
+      if (MAP[t]) { b.title = t; b.textContent = MAP[t]; b.style.padding = '2px 3px'; b.style.minWidth = '0'; }
+    });
+  }
+  let sch = false;
+  new MutationObserver(() => { if (sch) return; sch = true; requestAnimationFrame(() => { sch = false; iconize(); }); })
+    .observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', iconize);
+  iconize();
+})();
+
+/* v5.1: تیک تأیید بزرگ بعد از هر ثبت/ذخیره؛ صدای کوتاه اختیاری (از تنظیمات روشن یا خاموش می‌شود) */
+(function () {
+  const OK = /ثبت شد|ذخیره شد|منتشر شد|تأیید شد|فرستاده شد|حذف شد|منتقل شد|برگشت به فهرست|بارگیری ثبت/;
+  const sfxOn = () => localStorage.getItem('sfxOn') === '1';
+  let host = null, timer = null;
+  function ensureHost() {
+    if (host) return host;
+    host = document.createElement('div'); host.id = 'okTick';
+    host.innerHTML = '<div class="ok-disc"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M14 31 L25 42 L46 19"/></svg></div>';
+    document.body.appendChild(host); return host;
+  }
+  function tick() {
+    const el = ensureHost(); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    clearTimeout(timer); timer = setTimeout(() => el.classList.remove('show'), 1250);
+  }
+  function beep() {
+    try {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      const ctx = window.__sfxCtx || (window.__sfxCtx = new C());
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.connect(g); g.connect(ctx.destination);
+      o.type = 'sine'; o.frequency.setValueAtTime(660, ctx.currentTime); o.frequency.setValueAtTime(990, ctx.currentTime + .09);
+      g.gain.setValueAtTime(.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.12, ctx.currentTime + .02); g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + .26);
+      o.start(); o.stop(ctx.currentTime + .28);
+    } catch (e) {}
+  }
+  const prev = window.toast;
+  if (typeof prev === 'function') {
+    window.toast = function (m) {
+      try { if (OK.test(String(m))) { tick(); if (sfxOn()) beep(); } } catch (e) {}
+      return prev.apply(this, arguments);
+    };
+  }
+  // دکمه‌ی صدا در تنظیمات
+  function sfxCard() {
+    const t = document.getElementById('tab-settings'); if (!t || document.getElementById('sfxCard')) return;
+    const c = document.createElement('div'); c.className = 'card'; c.id = 'sfxCard';
+    c.innerHTML = '<h3>🔔 تأیید با صدا</h3><div style="font-size:12px;color:var(--ink-2);margin-bottom:8px">بعد از هر ثبت یا ذخیره، تیک سبز می‌آید. صدای کوتاه هم اگر روشن باشد پخش می‌شود.</div><button type="button" class="btn btn-outline btn-block" id="sfxBtn"></button>';
+    t.insertBefore(c, t.firstChild);
+    const b = c.querySelector('#sfxBtn');
+    const label = () => { b.textContent = sfxOn() ? '🔊 صدا روشن است (برای خاموش لمس کنید)' : '🔈 صدا خاموش است (برای روشن کردن لمس کنید)'; };
+    b.onclick = () => { localStorage.setItem('sfxOn', sfxOn() ? '0' : '1'); label(); if (sfxOn()) beep(); };
+    label();
+  }
+  let sch = false;
+  new MutationObserver(() => { if (sch) return; sch = true; requestAnimationFrame(() => { sch = false; sfxCard(); }); }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', sfxCard); sfxCard();
+})();
+
+/* v5.2: بارگیری با کارتن، متراژ یا برگ؛ همه به کارتن تبدیل می‌شوند (همان قاعده‌ی حواله) */
+function unitToCartons_(item, v, unit) {
+  const m = Number(item && item.m2PerCarton) || 0;
+  const n = parseFloat(typeof toEnNum === 'function' ? toEnNum(v) : v);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  if (unit === 'm2') return m > 0 ? +(n / m).toFixed(4) : 0;
+  if (unit === 'sheet') {
+    const sheet = (typeof sheetM2 === 'function') ? sheetM2(item && item.size) : 0;
+    return (m > 0 && sheet > 0) ? +((n * sheet) / m).toFixed(4) : 0;
+  }
+  return +n.toFixed(4);
+}
+window.unitToCartons_ = unitToCartons_;
+
+/* v5.2: کارتن، متراژ یا برگ در فرم بارگیری — ورودی اعشاری است و یکای مناسب را انتخاب می‌کنید */
+(function () {
+  const addUnits = () => {
+    document.querySelectorAll('.tp-qty').forEach(inp => {
+      if (inp.dataset.unitAdded) return;
+      inp.dataset.unitAdded = '1';
+      inp.removeAttribute('max'); inp.setAttribute('step', 'any'); inp.style.width = '78px';
+      if (!(inp.nextElementSibling && inp.nextElementSibling.classList.contains('tp-unit'))) {
+        const s = document.createElement('select'); s.className = 'tp-unit'; s.style.cssText = 'width:auto;padding:8px 6px;margin-right:4px';
+        s.innerHTML = '<option value="carton">کارتن</option><option value="m2">متراژ</option><option value="sheet">برگ</option>';
+        inp.insertAdjacentElement('afterend', s);
+      }
+    });
+  };
+  const base = window.openTripModal;
+  if (typeof base === 'function') {
+    window.openTripModal = function () {
+      const r = base.apply(this, arguments);
+      setTimeout(addUnits, 0);
+      return r;
+    };
+  }
+  let sch = false;
+  new MutationObserver(() => { if (sch) return; sch = true; requestAnimationFrame(() => { sch = false; addUnits(); }); })
+    .observe(document.body, { childList: true, subtree: true });
+})();
+
+
+/* v5.3: نصب روی صفحهٔ اصلی */
+(function () {
+  let deferred = null;
+  function ensureBtn() {
+    let btn = document.getElementById('pwaInstallBtn');
+    if (btn) return btn;
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'pwaInstallBtn';
+    btn.textContent = 'نصب برنامه';
+    btn.style.cssText = 'position:fixed;left:12px;bottom:78px;z-index:100060;background:#1b2a4a;color:#fff;border:1px solid rgba(201,162,39,.55);border-radius:999px;padding:10px 16px;font:inherit;font-weight:800;box-shadow:0 8px 18px rgba(0,0,0,.28);display:none';
+    document.body.appendChild(btn);
+    btn.addEventListener('click', async function () {
+      if (deferred) {
+        deferred.prompt();
+        try { await deferred.userChoice; } catch (e) {}
+        deferred = null;
+        btn.style.display = 'none';
+        return;
+      }
+      const ios = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+      alert(ios
+        ? 'در Safari دکمه اشتراک را بزنید و «افزودن به صفحهٔ اصلی» را انتخاب کنید.'
+        : 'از منوی Chrome (سه نقطه) گزینهٔ «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را بزنید. اگر نیست، یک بار اینترنت را وصل کنید و صفحه را تازه کنید.');
+    });
+    return btn;
+  }
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (standalone) return;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferred = e;
+    ensureBtn().style.display = 'block';
+  });
+  window.addEventListener('appinstalled', function () {
+    const btn = document.getElementById('pwaInstallBtn');
+    if (btn) btn.style.display = 'none';
+    deferred = null;
+  });
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      ensureBtn().style.display = 'block';
+    }, 2500);
+  });
 })();

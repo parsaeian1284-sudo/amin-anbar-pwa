@@ -453,7 +453,7 @@
           '<td>' + faNum(cartons, 0) + '</td>' +
           '<td>' + palletStr + '</td>' +
           '<td>' + esc(i.location) + '</td>' +
-          '<td style="white-space:nowrap"><button class="btn btn-outline btn-sm" onclick="itemKardex(\'' + i.id + '\')">کارتکس</button> ' +
+          '<td class="inventory-actions" style="white-space:nowrap"><button class="btn btn-outline btn-sm" onclick="itemKardex(\'' + i.id + '\')">کارتکس</button> ' +
           '<button class="btn btn-outline btn-sm" onclick="editItem(\'' + i.id + '\')">ویرایش</button> ' +
           '<button class="btn btn-danger btn-sm" onclick="deleteItem(\'' + i.id + '\')">حذف</button></td>' +
           '</tr>';
@@ -599,18 +599,25 @@
       const div = document.getElementById('inItems');
       if (!div) return;
       const row = document.createElement('div');
-      row.className = 'item-row';
+      row.className = 'item-row incoming-item-row';
       const opts = state.items.map(i =>
         '<option value="' + i.id + '">' + esc(i.code) + ' | ' + esc(i.name) + ' | ' + esc(i.size) + '</option>'
       ).join('');
       row.innerHTML =
-        '<div style="flex:2"><label>کالای موجود</label><select class="in-item-select"><option value="">کالای جدید / انتخاب</option>' + opts + '</select></div>' +
-        '<div style="flex:1"><label>کد (جدید)</label><input class="in-new-code" placeholder="اگر جدید" /></div>' +
-        '<div style="flex:1"><label>نام</label><input class="in-new-name" placeholder="نام طرح" /></div>' +
-        '<div style="flex:1"><label>سایز</label><input class="in-new-size" placeholder="60×60" /></div>' +
-        '<div style="flex:1"><label>کارتن</label><input type="number" class="in-cartons" min="1" value="1" /></div>' +
-        '<div style="flex:1"><label>متراژ هر کارتن</label><input type="number" step="0.01" class="in-m2c" placeholder="اگر جدید" /></div>' + '<div style="flex:1"><label>درجه</label><input class="in-grade" placeholder="مثلاً 2 یا A" /></div>' +
-        '<button class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">×</button>';
+        '<div class="in-existing-field"><label>کالای موجود (اختیاری)</label><select class="in-item-select"><option value="">کالای جدید را وارد می‌کنم</option>' + opts + '</select><small>اگر کالا قبلاً ثبت نشده، همین گزینه را خالی بگذارید.</small></div>' +
+        '<div><label>کد کالا *</label><input class="in-new-code" placeholder="مثلاً 1201" /></div>' +
+        '<div><label>نام طرح *</label><input class="in-new-name" placeholder="نام کامل کالا" /></div>' +
+        '<div><label>سایز</label><input class="in-new-size" placeholder="مثلاً 60×60" /></div>' +
+        '<div><label>درجه / گرید</label><input class="in-grade" placeholder="مثلاً 1 یا A" /></div>' +
+        '<div><label>تعداد کارتن *</label><input type="number" class="in-cartons" min="1" value="1" /></div>' +
+        '<div><label>متراژ هر کارتن *</label><input type="number" step="0.01" class="in-m2c" placeholder="مثلاً 1.44" /></div>' +
+        '<div><label>کارتن در پالت</label><input type="number" class="in-cpp" min="0" placeholder="اختیاری" /></div>' +
+        '<div><label>تعداد پالت</label><input type="number" step="0.01" class="in-pallets" min="0" placeholder="اختیاری" /></div>' +
+        '<div><label>وزن هر کارتن</label><input type="number" step="0.01" class="in-weight" min="0" placeholder="کیلو" /></div>' +
+        '<div><label>ارزش هر متر</label><input type="number" step="1" class="in-value" min="0" placeholder="اختیاری" /></div>' +
+        '<div><label>جایگاه</label><input class="in-location" placeholder="مثلاً A-12" /></div>' +
+        '<div><label>توضیحات / برند</label><input class="in-description" placeholder="اختیاری" /></div>' +
+        '<button class="btn btn-danger btn-sm in-remove" title="حذف ردیف" onclick="this.parentElement.remove()">×</button>';
       div.appendChild(row);
     }
 
@@ -631,7 +638,7 @@
 
       document.querySelectorAll('#inItems .item-row').forEach(row => {
         const existingId = row.querySelector('.in-item-select')?.value;
-        const cartons = parseInt(row.querySelector('.in-cartons')?.value) || 0;
+        const cartons = parseFloat(toEnNum(row.querySelector('.in-cartons')?.value)) || 0;
         if (cartons <= 0) return;
 
         if (existingId) {
@@ -653,7 +660,14 @@
           const code = (row.querySelector('.in-new-code')?.value || '').trim();
           const name = (row.querySelector('.in-new-name')?.value || '').trim();
           const size = (row.querySelector('.in-new-size')?.value || '').trim().replace(/\*/g, '×');
-          const m2c = parseFloat(row.querySelector('.in-m2c')?.value) || 0;
+          const m2c = parseFloat(toEnNum(row.querySelector('.in-m2c')?.value)) || 0;
+          const grade = (row.querySelector('.in-grade')?.value || '').trim();
+          const cpp = parseFloat(toEnNum(row.querySelector('.in-cpp')?.value)) || 0;
+          const pallets = parseFloat(toEnNum(row.querySelector('.in-pallets')?.value)) || 0;
+          const weight = parseFloat(toEnNum(row.querySelector('.in-weight')?.value)) || 0;
+          const valuePerM2 = parseFloat(toEnNum(row.querySelector('.in-value')?.value)) || 0;
+          const location = (row.querySelector('.in-location')?.value || '').trim();
+          const description = (row.querySelector('.in-description')?.value || '').trim();
           if (!code || !name) {
             toast('برای کالای جدید کد و نام الزامی است');
             hasError = true;
@@ -666,9 +680,11 @@
           }
           const m2 = cartons * m2c;
           const newItem = {
-            id: uid(), code, name, size, grade: '',
-            stockM2: m2, m2PerCarton: m2c, cartonsPerPallet: 0, weightPerCarton: 0,
-            location: '', description: supplier || notes, brand: getBrand(supplier || notes)
+            id: uid(), code, name, size, grade,
+            stockM2: m2, m2PerCarton: m2c, cartonsPerPallet: cpp,
+            pallets, weightPerCarton: weight, valuePerM2,
+            location, description: description || supplier || notes,
+            brand: getBrand(description || supplier || notes)
           };
           state.items.push(newItem);
           lines.push({ itemId: newItem.id, code, name, size, grade: newItem.grade || '', cartons, m2 });
@@ -759,12 +775,16 @@
     function lineCartons(row) {
       const id = itemIdFromLabel(row.querySelector('.wb-item-select').value);
       const it = state.items.find(i => i.id === id);
-      const v = parseFloat(row.querySelector('.wb-item-cartons').value) || 0;
+      const v = parseFloat(toEnNum(row.querySelector('.wb-item-cartons').value)) || 0;
       const unit = row.querySelector('.wb-unit')?.value || 'carton';
-      if (!it || !(it.m2PerCarton > 0)) return 0;
-      if (unit === 'm2') return +(v / it.m2PerCarton).toFixed(4);
-      if (unit === 'sheet') return +((v * sheetM2(it.size)) / it.m2PerCarton).toFixed(4);
-      return Math.round(v);
+      if (!it || v <= 0) return 0;
+      const m = Number(it.m2PerCarton) || 0;
+      if (unit === 'm2') return m > 0 ? +(v / m).toFixed(4) : 0;
+      if (unit === 'sheet') {
+        const sheet = sheetM2(it.size);
+        return (m > 0 && sheet > 0) ? +((v * sheet) / m).toFixed(4) : 0;
+      }
+      return +v.toFixed(4);
     }
     function itemLabel(i) { return i.code + ' | ' + i.name + ' | ' + i.size + (i.grade ? ' | ' + gradeShow(i.grade) : ''); }
     function itemIdFromLabel(v) {
@@ -923,10 +943,16 @@
       };
       ov.querySelector('#wlSave').onclick = () => {
         const newLines = [];
+        const prevLoaded = {};
+        (wb.items || []).forEach(l => { prevLoaded[l.itemId] = (prevLoaded[l.itemId] || 0) + (Number(l.loaded) || 0); });
         ov.querySelectorAll('.wl').forEach(row => {
           const id2 = itemIdFromLabel(row.querySelector('.wl-item').value);
-          const c = parseFloat(String(row.querySelector('.wl-c').value).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))) || 0;
-          if (id2 && c > 0) newLines.push({ itemId: id2, cartons: c, loaded: 0, value: 0 });
+          const c = parseFloat(toEnNum(row.querySelector('.wl-c').value)) || 0;
+          if (id2 && c > 0) {
+            const keep = Math.min(c, prevLoaded[id2] || 0);
+            prevLoaded[id2] = Math.max(0, (prevLoaded[id2] || 0) - keep);
+            newLines.push({ itemId: id2, cartons: c, loaded: keep, value: 0 });
+          }
         });
         if (!newLines.length) { toast('حداقل یک کالا با تعداد لازم است'); return; }
         (wb.items || []).forEach(l => { const it = state.items.find(i => i.id === l.itemId); if (it) it.stockM2 = +(it.stockM2 + l.cartons * (it.m2PerCarton || 0)).toFixed(4); });
@@ -2680,22 +2706,36 @@
       (state.items || []).forEach(it => {
         const cells = whCellsOf_(it);
         if (!it.cellStock || typeof it.cellStock !== 'object') it.cellStock = {};
-        Object.keys(it.cellStock).forEach(c => { if (cells.indexOf(c) < 0) delete it.cellStock[c]; });
-        if (!cells.length) { it._lastTotal = Number(it.stockM2) || 0; return; }
-        if (!Object.keys(it.cellStock).length) { const each = (Number(it.stockM2) || 0) / cells.length; cells.forEach(c => { it.cellStock[c] = each; }); }
-        cells.forEach(c => { if (!(c in it.cellStock)) it.cellStock[c] = 0; });
-        // تغییر موجودی کل از حواله/برگشتی/ویرایش فرم را روی جایگاه‌ها پخش کن
+        let orphan = 0;
+        Object.keys(it.cellStock).forEach(c => {
+          if (cells.indexOf(c) < 0) { orphan += Number(it.cellStock[c]) || 0; delete it.cellStock[c]; }
+        });
+        if (!cells.length) {
+          it.cellStock = {};
+          it.stockM2 = +((Number(it.stockM2) || 0)).toFixed(4);
+          it._lastTotal = it.stockM2;
+          return;
+        }
+        if (!Object.keys(it.cellStock).length) {
+          const each = ((Number(it.stockM2) || 0)) / cells.length;
+          cells.forEach(c => { it.cellStock[c] = each; });
+        } else {
+          if (orphan > WH_EPS) it.cellStock[cells[0]] = (Number(it.cellStock[cells[0]]) || 0) + orphan;
+          cells.forEach(c => { if (!(c in it.cellStock)) it.cellStock[c] = 0; });
+        }
         const total = Number(it.stockM2) || 0;
         const base = (it._lastTotal === undefined || it._lastTotal === null) ? cellsSum_(it) : Number(it._lastTotal);
         const delta = total - base;
         if (Math.abs(delta) > WH_EPS) {
           if (delta < 0) {
             let need = -delta;
-            Object.keys(it.cellStock).sort((a, b) => it.cellStock[b] - it.cellStock[a]).forEach(c => {
-              if (need <= WH_EPS) return; const take = Math.min(need, Math.max(0, it.cellStock[c] || 0));
-              it.cellStock[c] = (it.cellStock[c] || 0) - take; need -= take;
+            Object.keys(it.cellStock).sort((a, b) => (Number(it.cellStock[b]) || 0) - (Number(it.cellStock[a]) || 0)).forEach(c => {
+              if (need <= WH_EPS) return;
+              const take = Math.min(need, Math.max(0, Number(it.cellStock[c]) || 0));
+              it.cellStock[c] = (Number(it.cellStock[c]) || 0) - take;
+              need -= take;
             });
-          } else { it.cellStock[cells[0]] = (it.cellStock[cells[0]] || 0) + delta; }
+          } else { it.cellStock[cells[0]] = (Number(it.cellStock[cells[0]]) || 0) + delta; }
         }
         it.stockM2 = +cellsSum_(it).toFixed(4);
         it._lastTotal = it.stockM2;
@@ -2705,13 +2745,17 @@
       const orig = saveState;
       saveState = function () { try { syncCells(); } catch (e) {} orig(); };
     })();
-    function setCellM2(id, code, val) {
+    function setCellM2(id, code, val, reason) {
       const it = (state.items || []).find(i => i.id === id); if (!it) return;
       syncCells();
       it.cellStock = it.cellStock || {};
-      it.cellStock[code] = Math.max(0, Number(val) || 0);
+      const before = Number(it.cellStock[code]) || 0;
+      const next = Math.max(0, parseFloat(toEnNum(val)) || 0);
+      const reasonText = String(reason || '').trim();
+      if (Math.abs(next - before) >= 0.0001 && !reasonText) { toast('برای تغییر موجودی جایگاه، دلیل را وارد کنید'); return; }
+      it.cellStock[code] = next;
       it.stockM2 = +cellsSum_(it).toFixed(4); it._lastTotal = it.stockM2;
-      saveStateWithAudit_({ type: 'cell-adjustment', reason: 'اصلاح موجودی جایگاه ' + code, reference: code }); renderAll(); renderWhMap(); toast('مقدار جایگاه ' + code + ' ذخیره شد');
+      saveStateWithAudit_({ type: 'cell-adjustment', reason: reasonText || 'بدون تغییر مقدار موجودی', reference: code }); renderAll(); renderWhMap(); toast('مقدار جایگاه ' + code + ' ذخیره شد');
     }
     function whMoveCellOut_(it, code) {
       const m2 = (it.cellStock && it.cellStock[code]) || 0;
@@ -2726,16 +2770,23 @@
       const el = document.getElementById('whPanel'); if (!el || !whSel) return;
       const items = idx.map[whSel] || [];
       if (!items.length) return;
-      const rows = items.map(x => '<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><div style="flex:1;font-size:12px">' + esc(x.it.name) + ' (' + esc(x.it.size || '') + ')</div><input type="number" min="0" step="0.01" value="' + ((x.it.cellStock && x.it.cellStock[whSel]) || 0) + '" data-cell-in="' + x.it.id + '" style="width:110px"><span style="font-size:11px">متر</span><button class="btn btn-primary btn-sm" onclick="setCellM2(\'' + x.it.id + '\',\'' + whSel + '\',this.parentElement.querySelector(\'input\').value)">ذخیره</button></div>').join('');
+      const rows = items.map(x => '<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><div style="flex:1;font-size:12px">' + esc(x.it.name) + ' (' + esc(x.it.size || '') + ')</div><input type="number" min="0" step="0.01" value="' + ((x.it.cellStock && x.it.cellStock[whSel]) || 0) + '" data-cell-in="' + x.it.id + '" style="width:110px"><span style="font-size:11px">متر</span><input type="text" data-cell-reason="' + x.it.id + '" placeholder="دلیل اصلاح" style="width:120px;font-size:11px"><button class="btn btn-primary btn-sm" onclick="setCellM2(\'' + x.it.id + '\',\'' + whSel + '\',this.parentElement.querySelector(\'input[type=number]\').value,this.parentElement.querySelector(\'[data-cell-reason]\').value)">ذخیره</button></div>').join('');
       el.insertAdjacentHTML('beforeend', '<div style="margin-top:8px;border-top:1px dashed #93c5fd;padding-top:8px"><div style="font-size:12px;font-weight:700;color:#1d4ed8">مقدار هر کالا در این جایگاه (متر مربع)</div>' + rows + '</div>');
     };
     // حذف جایگاه: متراژش به جایگاه بعدی منتقل شود (موجودی کل تغییر نکند)
     whRemove = function (code, id) {
       const it = (state.items || []).find(i => i.id === id); if (!it) return;
-      syncCells(); whMoveCellOut_(it, code);
+      syncCells();
+      const kept = Number(it.stockM2) || 0;
+      whMoveCellOut_(it, code);
       it.location = whTokens_(it.location).filter(t => t !== code).join(' + ');
-      it.stockM2 = +cellsSum_(it).toFixed(4); it._lastTotal = it.stockM2;
-      if (!whTokens_(it.location).length) { /* بدون جایگاه: موجودی کل حفظ می‌شود */ it.stockM2 = +(it.stockM2 || 0).toFixed(4); }
+      if (!whCellsOf_(it).length) {
+        it.cellStock = {};
+        it.stockM2 = +kept.toFixed(4);
+      } else {
+        it.stockM2 = +cellsSum_(it).toFixed(4);
+      }
+      it._lastTotal = it.stockM2;
       whAfterChange_(); toast('از جایگاه ' + code + ' حذف شد');
     };
 
@@ -3657,28 +3708,37 @@
     let cloudUser = null;
     function cloudStatus(msg, bad=false){
       const el=document.getElementById('cloudStatus');
-      if(el){el.textContent=msg;el.style.color=bad?'#b42318':'#555';}
+      if(el){el.textContent=msg;el.dataset.state=bad?'bad':(/در حال|بررسی|آماده/.test(String(msg))?'pending':'ok');el.style.color=bad?'#b42318':'#555';}
     }
     function cloudInit(){
       const cfg=window.WAREHOUSE_CLOUD_CONFIG||{};
-      if(!window.supabase){
-        /* offline or cloud library not loaded: keep the app usable on this phone */
-        document.body.classList.add('manager-authenticated');
-        cloudStatus('بدون اینترنت یا بدون اتصال ابری: برنامه به‌صورت محلی باز شد.',true);
-        return false;
-      }
+      document.body.classList.add('manager-authenticated');
       if(!cfg.url || !cfg.anonKey || /PASTE_/.test(cfg.anonKey)){
-        document.body.classList.add('manager-authenticated');
         cloudStatus('اتصال ابری تنظیم نشده است؛ برنامه به‌صورت محلی کار می‌کند.',true);
         return false;
       }
-      cloudClient=(typeof supabase!=="undefined"?supabase:window.supabase).createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-      cloudStatus('تنظیمات اتصال آنلاین بارگذاری شد. برای ورود، ایمیل و رمز مدیر را وارد کن.');
+      if(!window.supabase){
+        cloudStatus('در حال آماده‌سازی اتصال ابری…');
+        return false;
+      }
+      if(!cloudClient){
+        cloudClient=(typeof supabase!=="undefined"?supabase:window.supabase).createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+      }
       cloudClient.auth.getSession().then(({data,error})=>{
         if(error){cloudStatus('خطای بررسی نشست: '+error.message,true);return;}
-        if(data.session) cloudVerifyMembership();
-      });
+        if(data && data.session) cloudVerifyMembership();
+        else cloudStatus('اتصال ابری آماده است. برای همگام‌سازی، ایمیل و رمز مدیر را وارد کن.');
+      }).catch((e)=>{ cloudStatus('اتصال ابری برقرار نشد: '+(e&&e.message?e.message:e), true); });
       return true;
+    }
+    function bootCloud(){
+      try { cloudInit(); } catch (e) {}
+      const kick = () => {
+        const p = (typeof loadHeavyLibs === 'function') ? loadHeavyLibs() : Promise.resolve();
+        Promise.resolve(p).then(() => { try { if (window.supabase) cloudInit(); } catch (e) {} });
+      };
+      if (document.readyState === 'complete') kick();
+      else window.addEventListener('load', kick);
     }
     async function cloudLogin(){
       await ensureHeavyLibs();
@@ -3844,7 +3904,7 @@
       document.getElementById('cloudActions').style.display='none';
       cloudStatus('از حساب آنلاین خارج شدی. اطلاعات محلی گوشی تغییر نکرد.');
     }
-    cloudInit();
+    bootCloud();
 
     // ==================== INIT ====================
     document.getElementById('wbDate').value = todayISO();
