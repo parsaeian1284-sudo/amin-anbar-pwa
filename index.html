@@ -57,30 +57,29 @@
   <div class="header">
     <div class="header-inner">
       <div class="logo-wrap">
-        <div class="logo-area"><img src="./amin-logo.jpg" alt="لوگوی امین میبد" /></div>
-        <div class="logo-en">Amin</div>
+        <div class="logo-area"><img src="./amin-emblem-512.png" alt="ارم امین" /></div>
       </div>
       <div class="header-title">
         <h1>انبار کاشی امین میبد</h1>
         <p class="subtitle-fa">انبار یزد</p>
       </div>
-      <div style="width:52px"></div>
+      <div style="width:56px"></div>
     </div>
   </div>
 
   <div class="main" id="main">
     <!-- ========== TAB: موجودی ========== -->
-    <div id="backupBanner" style="display:none;background:#fff7e6;border:1px solid #f5c518;border-radius:10px;padding:10px;margin:10px 12px;font-size:13px">
+    <div id="backupBanner" class="backup-banner" style="display:none">
       <div>وقت پشتیبان هفتگی است. اطلاعات فقط روی همین گوشی ذخیره می‌شود.</div>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="backupJSON()">پشتیبان بگیر</button><button class="btn btn-outline btn-sm" onclick="hideBackupBanner()">بعداً</button></div>
     </div>
-    <div style="margin:10px 12px;background:#fff;border-radius:10px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)">
+    <div class="card uni-search-card">
       <div style="display:flex;gap:6px"><input id="uniSearch" placeholder="جستجو: کالا، کد، سایز، مشتری، شماره حواله، همکار" oninput="runUniSearch()" style="flex:1" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('uniSearch', runUniSearch)">🎤</button></div>
       <div id="uniResults" style="margin-top:8px"></div>
     </div>
     <div class="tab-content active" id="tab-inventory">
       <div id="seasonBanner"></div>
-      <div class="card" style="border:2px dashed #f59e0b;background:#fffbeb"><h3>🧭 راهنمای جایگاه</h3><div style="display:flex;gap:6px"><input id="locSearch" placeholder="اسم یا کد کالا را بنویسید" style="flex:1"><button class="btn btn-primary" onclick="showLocationGuide()">بیاب!</button></div><div id="locGuideOut" style="margin-top:8px"></div></div>
+      <div class="card guide-card"><h3>🧭 راهنمای جایگاه</h3><div style="display:flex;gap:6px"><input id="locSearch" placeholder="اسم یا کد کالا را بنویسید" style="flex:1"><button class="btn btn-primary" onclick="showLocationGuide()">بیاب!</button></div><div id="locGuideOut" style="margin-top:8px"></div></div>
       <div class="card"><h3>نقشه جایگاه</h3><div style="font-size:12px;color:var(--muted);margin-bottom:6px">هر کادر یک جایگاه است؛ پررنگ‌تر یعنی متراژ بیشتر.</div><button class="btn btn-outline btn-block" onclick="document.getElementById('locMap').innerHTML=locationMapHtml()">نمایش نقشه جایگاه</button><div id="locMap" style="margin-top:8px"></div></div>
 
       <div class="card">
@@ -148,12 +147,13 @@
             <thead>
               <tr>
                 <th>کد</th><th>نام</th><th>سایز</th><th>گرید</th>
-                <th>متراژ</th><th>کارتن</th><th>پالت</th><th>جایگاه</th><th></th>
+                <th>متراژ</th><th>کارتن</th><th>پالت</th><th>جایگاه</th>
               </tr>
             </thead>
             <tbody id="invBody"></tbody>
           </table>
         </div>
+        <p class="inv-swipe-hint">برای ویرایش، کارتکس یا بایگانی، روی ردیف به راست بکشید</p>
         <div class="row" style="margin-top:10px">
           <button class="btn btn-outline btn-sm" onclick="openStockMovementHistory()">گردش موجودی</button>
           <button class="btn btn-outline btn-sm" onclick="exportInventoryExcel()">خروجی اکسل موجودی</button>

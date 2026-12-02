@@ -183,8 +183,8 @@
       const all = (state.stockMovements || []).slice().sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, 500);
       const overlay = document.createElement('div');
       overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.48);z-index:100020;display:flex;align-items:flex-end;justify-content:center';
-      overlay.innerHTML = '<div style="background:#fff;border-radius:18px 18px 0 0;padding:14px;width:100%;max-width:980px;max-height:92vh;overflow:auto;direction:rtl">' +
-        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong style="color:#101012;font-size:16px">گردش موجودی کالا</strong><button id="smClose" class="btn btn-outline btn-sm">بستن</button></div>' +
+      overlay.innerHTML = '<div style="background:#141310;border-radius:18px 18px 0 0;border:1px solid rgba(201,162,39,.25);color:#f2eddf;padding:14px;width:100%;max-width:980px;max-height:92vh;overflow:auto;direction:rtl">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong style="color:#e9c46a;font-size:16px">گردش موجودی کالا</strong><button id="smClose" class="btn btn-outline btn-sm">بستن</button></div>' +
         '<div style="font-size:12px;color:#64748b;margin:6px 0">آخرین ۵۰۰ تغییر؛ گردش خودکار از نصب این نسخه به بعد ثبت می‌شود. برای حواله‌های قدیمی، کارتکس هر کالا را ببینید.</div>' +
         '<input id="smSearch" placeholder="جستجوی کد، نام کالا، دلیل، شماره حواله یا ثبت‌کننده" style="width:100%;margin:6px 0 10px">' +
         '<div id="smRows" style="overflow:auto"></div></div>';
@@ -362,8 +362,8 @@
       const body = rows.map(r => '<tr><td style="' + td + '">' + dateTextOf(r.date) + '</td><td style="' + td + '"><b>' + esc(r.no) + '</b></td><td style="' + td + ';text-align:right">' + esc(r.customer) + '</td><td style="' + td + '">' + esc(r.colleague || '-') + '</td><td style="' + td + '">' + fmtC(r.cartons) + '</td><td style="' + td + '">' + faNum(r.m2) + '</td><td style="' + td + '">' + faNum(r.kg) + '</td></tr>').join('');
       const ov = document.createElement('div');
       ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100003;display:flex;align-items:flex-end;justify-content:center';
-      ov.innerHTML = '<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:600px;max-height:90vh;overflow:auto;direction:rtl">' +
-        '<div style="font-weight:700;color:#101012;font-size:16px">کارتکس کالا: ' + esc(it.name) + '</div>' +
+      ov.innerHTML = '<div style="background:#141310;border-radius:18px 18px 0 0;border:1px solid rgba(201,162,39,.25);color:#f2eddf;padding:16px;width:100%;max-width:600px;max-height:90vh;overflow:auto;direction:rtl">' +
+        '<div style="font-weight:700;color:#e9c46a;font-size:16px">کارتکس کالا: ' + esc(it.name) + '</div>' +
         '<div style="font-size:12px;color:#555;margin-bottom:8px">' + esc(it.code) + ' · ' + esc(it.size) + ' · ' + esc(gradeShow(it.grade)) + '</div>' +
         '<div style="font-weight:700;margin:8px 0 4px">گردش ثبت‌شده از نسخهٔ جدید</div>' + auditTable +
         '<div style="font-weight:700;margin:10px 0 4px">حواله‌های موجود (سابقهٔ پیشین)</div>' +
@@ -389,8 +389,8 @@
       const initS = sheetArea>0 ? Math.round(remM2/sheetArea) : 0;
       const ov = document.createElement('div');
       ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100002;display:flex;align-items:flex-end;justify-content:center';
-      ov.innerHTML = '<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:560px;max-height:90vh;overflow:auto;direction:rtl">' +
-        '<div style="font-weight:700;color:#101012;font-size:16px;margin-bottom:10px">ویرایش کالا</div>' +
+      ov.innerHTML = '<div style="background:#141310;border-radius:18px 18px 0 0;border:1px solid rgba(201,162,39,.25);color:#f2eddf;padding:16px;width:100%;max-width:560px;max-height:90vh;overflow:auto;direction:rtl">' +
+        '<div style="font-weight:700;color:#e9c46a;font-size:16px;margin-bottom:10px">ویرایش کالا</div>' +
         '<div class="row">' + f('کد طرح', 'code') + f('نام طرح', 'name') + '</div>' +
         '<div class="row">' + f('سایز', 'size') + f('گرید / درجه', 'grade') + '</div>' +
         '<div class="row">' + f('متراژ موجود', 'stockM2', 'number', '0.01') + f('متراژ هر کارتن', 'm2PerCarton', 'number', '0.01') + '</div>' +
@@ -495,27 +495,22 @@
 
       const tbody = document.getElementById('invBody');
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="9" class="empty">کالایی یافت نشد</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="empty">کالایی یافت نشد</td></tr>';
         return;
       }
       tbody.innerHTML = list.map(i => {
         const cartons = calcCartons(i.stockM2, i.m2PerCarton);
         const { pallets, remain } = calcPallets(cartons, i.cartonsPerPallet);
         const palletStr = pallets ? (faNum(pallets, 0) + (remain ? ' + ' + faNum(remain, 0) + ' ک' : '')) : faNum(cartons, 0) + ' ک';
-        return '<tr>' +
+        return '<tr data-item-id="' + esc(i.id) + '" data-archived="' + (i.archived ? '1' : '0') + '">' +
           '<td>' + esc(i.code) + '</td>' +
-          '<td>' + esc(i.name) + '</td>' +
+          '<td class="inv-name">' + esc(i.name) + '</td>' +
           '<td>' + esc(i.size) + '</td>' +
           '<td>' + esc(i.grade) + '</td>' +
           '<td>' + faNum(i.stockM2) + '</td>' +
           '<td>' + faNum(cartons, 0) + '</td>' +
           '<td>' + palletStr + '</td>' +
           '<td>' + esc(i.location) + '</td>' +
-          '<td class="inventory-actions" style="white-space:nowrap"><button class="btn btn-outline btn-sm" onclick="itemKardex(\'' + i.id + '\')">کارتکس</button> ' +
-          (i.archived
-            ? '<button class="btn btn-gold btn-sm" onclick="restoreArchivedItem_(\'' + i.id + '\')">بازگردانی</button>'
-            : '<button class="btn btn-outline btn-sm" onclick="editItem(\'' + i.id + '\')">ویرایش</button> ' +
-              '<button class="btn btn-danger btn-sm" onclick="deleteItem(\'' + i.id + '\')">بایگانی</button>') + '</td>' +
           '</tr>';
       }).join('');
     }
@@ -1082,7 +1077,7 @@
         return '<div class="wl" data-idx="' + idx + '" style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input class="wl-item" list="wlItems" value="' + esc(it.code ? itemLabel(it) : '') + '" style="flex:2" /><input class="wl-c" type="number" min="0" step="0.01" value="' + l.cartons + '" style="width:90px" /></div>';
       }).join('');
       const opts = state.items.filter(i => !i.archived).map(i => '<option value="' + esc(itemLabel(i)) + '"></option>').join('');
-      ov.innerHTML = '<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:560px;max-height:90vh;overflow:auto;direction:rtl"><div style="font-weight:700;color:#101012;font-size:16px">ویرایش کالاهای حواله ' + esc(wb.no) + '</div><div style="font-size:12px;color:#555;margin:4px 0 8px">کالا یا تعداد را تغییر دهید. موجودی فقط پس از اعتبارسنجی کامل اصلاح می‌شود.</div>' + rowsHtml + '<button id="wlAdd" class="btn btn-outline" style="width:100%;margin-bottom:8px">+ افزودن ردیف کالا</button><datalist id="wlItems">' + opts + '</datalist><div style="display:flex;gap:8px;margin-top:10px"><button id="wlSave" class="btn btn-primary" style="flex:1">ذخیره</button><button id="wlCancel" class="btn btn-outline" style="flex:1">انصراف</button></div></div>';
+      ov.innerHTML = '<div style="background:#141310;border-radius:18px 18px 0 0;border:1px solid rgba(201,162,39,.25);color:#f2eddf;padding:16px;width:100%;max-width:560px;max-height:90vh;overflow:auto;direction:rtl"><div style="font-weight:700;color:#e9c46a;font-size:16px">ویرایش کالاهای حواله ' + esc(wb.no) + '</div><div style="font-size:12px;color:#b8ad8a;margin:4px 0 8px">کالا یا تعداد را تغییر دهید. موجودی فقط پس از اعتبارسنجی کامل اصلاح می‌شود.</div>' + rowsHtml + '<button id="wlAdd" class="btn btn-outline" style="width:100%;margin-bottom:8px">+ افزودن ردیف کالا</button><datalist id="wlItems">' + opts + '</datalist><div style="display:flex;gap:8px;margin-top:10px"><button id="wlSave" class="btn btn-primary" style="flex:1">ذخیره</button><button id="wlCancel" class="btn btn-outline" style="flex:1">انصراف</button></div></div>';
       document.body.appendChild(ov);
       ov.querySelector('#wlCancel').onclick = () => ov.remove();
       ov.querySelector('#wlAdd').onclick = () => {
@@ -1140,8 +1135,8 @@
       const ov = document.createElement('div');
       ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100003;display:flex;align-items:flex-end;justify-content:center';
       const lines = (wb.items || []).map(l => { const it = state.items.find(i => i.id === l.itemId) || {}; return '<div style="padding:6px 0;border-bottom:1px solid #eee">' + esc(it.code || '') + ' · ' + esc(it.name || '') + ' · ' + esc(it.size || '') + ' — ' + fmtC(l.cartons) + ' کارتن</div>'; }).join('');
-      ov.innerHTML = '<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:560px;max-height:90vh;overflow:auto;direction:rtl">' +
-        '<div style="font-weight:700;color:#101012;font-size:16px;margin-bottom:8px">حواله ' + esc(wb.no) + '</div>' +
+      ov.innerHTML = '<div style="background:#141310;border-radius:18px 18px 0 0;border:1px solid rgba(201,162,39,.25);color:#f2eddf;padding:16px;width:100%;max-width:560px;max-height:90vh;overflow:auto;direction:rtl">' +
+        '<div style="font-weight:700;color:#e9c46a;font-size:16px;margin-bottom:8px">حواله ' + esc(wb.no) + '</div>' +
         '<div style="font-size:13px;line-height:1.9">تاریخ: ' + dateTextOf(wb.date) + (wb.time ? ' · ساعت ' + esc(wb.time) : '') + '<br>مشتری: <b>' + esc(wb.customer || '') + '</b> · ' + esc(wb.phone || '') + '<br>شهر: ' + esc(wb.city || '-') + ' · همکار: ' + esc(wb.colleague || '-') + '<br>راننده: ' + esc(wb.driverInfo || '-') + '</div>' +
         '<div style="margin-top:10px">' + lines + '</div>' +
         '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button id="wvEdit" class="btn btn-outline" style="flex:1">ویرایش</button><button id="wvPrint" class="btn btn-primary" style="flex:1">چاپ / PDF</button><button id="wvClose" class="btn btn-outline" style="flex:1">بستن</button></div></div>';
@@ -1166,7 +1161,7 @@
       });
       const lines = returnRows.map(row => '<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #eee"><div style="flex:1">' + esc(row.item.code || '') + ' · ' + esc(row.item.name || '') + ' · ' + esc(row.item.size || '') + ' (فروش: ' + faNum(row.soldCartons, 2) + '، ماندهٔ قابل برگشت: ' + faNum(row.available, 2) + ' کارتن)</div><input type="number" min="0" max="' + row.available + '" step="0.01" data-item-id="' + esc(row.itemId) + '" value="0" style="width:90px" /></div>').join('');
       const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100004;display:flex;align-items:flex-end;justify-content:center';
-      ov.innerHTML = '<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:560px;max-height:90vh;overflow:auto;direction:rtl"><div style="font-weight:700;color:#101012;font-size:16px">برگشتی از حواله ' + esc(wb.no) + '</div><div style="font-size:12px;color:#555;margin:4px 0 8px">مجموع برگشتی قبلی در هر دو مسیر ثبت، از سقف مقدار فروخته‌شده کسر می‌شود.</div>' + lines + '<label style="margin-top:8px">دلیل برگشت</label><input id="rtReason" placeholder="مثلاً ترک، رنگ متفاوت" /><div style="display:flex;gap:8px;margin-top:12px"><button id="rtSave" class="btn btn-primary" style="flex:1">ثبت برگشتی</button><button id="rtCancel" class="btn btn-outline" style="flex:1">انصراف</button></div></div>';
+      ov.innerHTML = '<div style="background:#141310;border-radius:18px 18px 0 0;border:1px solid rgba(201,162,39,.25);color:#f2eddf;padding:16px;width:100%;max-width:560px;max-height:90vh;overflow:auto;direction:rtl"><div style="font-weight:700;color:#e9c46a;font-size:16px">برگشتی از حواله ' + esc(wb.no) + '</div><div style="font-size:12px;color:#b8ad8a;margin:4px 0 8px">مجموع برگشتی قبلی در هر دو مسیر ثبت، از سقف مقدار فروخته‌شده کسر می‌شود.</div>' + lines + '<label style="margin-top:8px">دلیل برگشت</label><input id="rtReason" placeholder="مثلاً ترک، رنگ متفاوت" /><div style="display:flex;gap:8px;margin-top:12px"><button id="rtSave" class="btn btn-primary" style="flex:1">ثبت برگشتی</button><button id="rtCancel" class="btn btn-outline" style="flex:1">انصراف</button></div></div>';
       document.body.appendChild(ov); ov.querySelector('#rtCancel').onclick = () => ov.remove();
       ov.querySelector('#rtSave').onclick = () => {
         const reason = (ov.querySelector('#rtReason').value || '').trim(), requested = new Map(); let invalid = false;
@@ -1494,7 +1489,7 @@
         return '<tr><td style="' + td + '">' + esc(String(i.code)) + '</td><td style="' + td + ';text-align:right">' + esc(i.name) + '</td><td style="' + td + '">' + esc(i.size) + '</td><td style="' + td + '">' + esc(gradeShow(i.grade)) + '</td>' +
           '<td style="' + td + ';font-weight:700">' + faNum(i.stockM2 || 0) + '</td><td style="' + td + '">' + fmtC(c) + '</td></tr>'; }).join('');
       const th = 'border:1px solid #101012;padding:6px;background:#201d1b;color:#fff';
-      const html = '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#fff;color:#111;padding:10px">' +
+      const html = '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#0e0e10;color:#f2eddf;padding:12px">' +
         receiptHeaderHtml('موجودی طرح‌های انتخابی', todayISO(), 'تاریخ', null, true) +
         '<table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px"><thead><tr><th style="' + th + '">کد</th><th style="' + th + '">نام طرح</th><th style="' + th + '">سایز</th><th style="' + th + '">گرید</th><th style="' + th + '">موجودی (متر)</th><th style="' + th + '">کارتن (تقریبی)</th></tr></thead>' +
         '<tbody>' + rows + '</tbody><tfoot><tr style="font-weight:700"><td colspan="4" style="' + td + '">جمع</td><td style="' + td + '">' + faNum(tm) + '</td><td style="' + td + '">' + fmtC(tc) + '</td></tr></tfoot></table>' + footLogoHtml() + '</div>';
@@ -1642,7 +1637,7 @@
         return '<tr><td style="' + td + '">' + dateTextOf(r.date) + '</td><td style="' + td + '">' + esc(r.no) + '</td><td style="' + td + '">' + esc(r.code) + '</td><td style="' + td + ';text-align:right">' + esc(r.name) + '</td><td style="' + td + '">' + esc(r.size) + '</td>' +
           '<td style="' + td + '">' + fmtC(r.cartons) + '</td><td style="' + td + '">' + faNum(r.m2) + '</td><td style="' + td + '">' + faNum(r.value) + '</td><td style="' + td + ';text-align:right">' + esc(r.reason) + '</td></tr>'; }).join('');
       const th = 'border:1px solid #101012;padding:6px;background:#201d1b;color:#fff';
-      const html = '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#fff;color:#111;padding:10px">' +
+      const html = '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#0e0e10;color:#f2eddf;padding:12px">' +
         receiptHeaderHtml('گزارش شکستگی ماه', null, 'ماه', '', false) +
         '<div style="margin:10px 2px;font-size:13px">ماه: <b>' + esc(month) + '</b></div>' +
         '<table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr><th style="' + th + '">تاریخ</th><th style="' + th + '">حواله</th><th style="' + th + '">کد</th><th style="' + th + '">نام طرح</th><th style="' + th + '">سایز</th><th style="' + th + '">کارتن</th><th style="' + th + '">متراژ</th><th style="' + th + '">ارزش</th><th style="' + th + '">دلیل</th></tr></thead>' +
@@ -1672,7 +1667,7 @@
           '<td style="' + td + '">' + esc(r.code) + '</td><td style="' + td + ';text-align:right">' + esc(r.name) + '</td><td style="' + td + '">' + esc(r.size) + '</td><td style="' + td + '">' + esc(r.grade) + '</td>' +
           '<td style="' + td + '">' + fmtC(r.cartons) + '</td><td style="' + td + '">' + faNum(r.m2) + '</td><td style="' + td + '">' + faNum(r.kg) + '</td></tr>'; }).join('');
       const th = 'border:1px solid #101012;padding:6px;background:#201d1b;color:#fff';
-      const html = '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#fff;color:#111;padding:10px">' +
+      const html = '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#0e0e10;color:#f2eddf;padding:12px">' +
         receiptHeaderHtml('کارتکس همکار: ' + esc(col), month ? month + '-01' : null, month ? 'ماه گزارش' : 'بازه', '') +
         '<div style="margin:10px 2px;font-size:13px">همکار: <b>' + esc(col) + '</b> · ' + (month ? 'ماه: <b>' + esc(month) + '</b>' : 'همه تاریخ‌ها') + '</div>' +
         '<table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr><th style="' + th + '">تاریخ</th><th style="' + th + '">حواله</th><th style="' + th + '">مشتری</th><th style="' + th + '">کد</th><th style="' + th + '">نام طرح</th><th style="' + th + '">سایز</th><th style="' + th + '">گرید</th><th style="' + th + '">کارتن</th><th style="' + th + '">متراژ</th><th style="' + th + '">وزن (کیلو)</th></tr></thead>' +
@@ -1877,7 +1872,7 @@
       let html = '';
       sizes.forEach(s => {
         const items = state.items.filter(i => (i.size || 'نامشخص') === s);
-        html += '<div style="background:#f8f1e5;color:#241f18;font-weight:700;padding:6px 10px;margin-top:10px;border-radius:6px">سایز ' + esc(s) + ' — ' + faNum(items.length, 0) + ' طرح</div>' +
+        html += '<div style="background:#1a1710;color:#e8d48b;font-weight:700;padding:6px 10px;margin-top:10px;border-radius:6px;border:1px solid rgba(201,162,39,.3)">سایز ' + esc(s) + ' — ' + faNum(items.length, 0) + ' طرح</div>' +
           '<table style="width:100%;border-collapse:collapse;font-size:11.5px"><thead><tr style="background:#201d1b;color:#fff"><th style="padding:5px">کد</th><th>نام طرح</th><th>گرید</th><th>کارتن در پالت</th><th>متراژ هر کارتن</th><th>وزن هر کارتن</th></tr></thead><tbody>' +
           items.map(i => '<tr><td style="' + td + '">' + esc(i.code) + '</td><td style="' + td + ';text-align:right">' + esc(i.name) + '</td><td style="' + td + '">' + esc(gradeShow(i.grade)) + '</td><td style="' + td + '">' + faNum(i.cartonsPerPallet || 0, 0) + '</td><td style="' + td + '">' + faNum(i.m2PerCarton || 0) + '</td><td style="' + td + '">' + faNum(i.weightPerCarton || 0) + '</td></tr>').join('') +
           '</tbody></table>';
@@ -1893,7 +1888,7 @@
       document.getElementById('sizeRefOut').innerHTML = sizeRefHtml();
     }
     function sizeRefPrint() {
-      printHtmlNow('<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#fff;color:#111;padding:10px">' + receiptHeaderHtml('مشخصات سایزها', null, '', null, false) + sizeRefHtml() + footLogoHtml() + '</div>');
+      printHtmlNow('<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#0e0e10;color:#f2eddf;padding:12px">' + receiptHeaderHtml('مشخصات سایزها', null, '', null, false) + sizeRefHtml() + footLogoHtml() + '</div>');
     }
 
     function saveDayNote() {
@@ -1929,14 +1924,14 @@
         '<div class="stat"><div class="val">' + faNum(list.length, 0) + '</div><div class="lbl">ردیف</div></div>' +
         '<div class="stat"><div class="val">' + faNum(totalM2) + '</div><div class="lbl">متر مربع</div></div>';
 
-      const logos = '<div style="width:64px;flex-shrink:0;text-align:center"><img src="' + LOGO_DATA + '" style="width:64px;height:auto;display:block" alt="امین" /></div>';
+      const logos = '<div style="width:56px;flex-shrink:0;text-align:center"><img src="' + LOGO_DATA + '" style="width:56px;height:auto;display:block;background:transparent" alt="ارم" /></div>';
       const logos2 = '';
       const reportHeader =
-        '<div style="background:#101012;color:#fff;padding:12px 14px;border-radius:10px;margin-bottom:12px;border-bottom:3px solid #c9a227;display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+        '<div style="background:#101012;color:#fff;padding:14px 16px;border-radius:12px;margin-bottom:12px;border-bottom:3px solid #c9a227;display:flex;align-items:center;justify-content:space-between;gap:10px">' +
           logos +
           '<div style="text-align:center;flex:1">' +
             '<div style="font-size:12px;color:#f5d98a">انبار کاشی امین میبد</div>' +
-            '<div style="font-size:18px;font-weight:700;margin-top:2px">موجودی انبار یزد</div>' +
+            '<div style="font-size:18px;font-weight:800;margin-top:2px;color:#e9c46a">موجودی انبار یزد</div>' +
             '<div style="font-size:11px;margin-top:4px;opacity:0.9">تاریخ تنظیم: ' + faDate(new Date(), true) + '</div>' +
           '</div>' +
           logos2 +
@@ -2147,41 +2142,41 @@
         const remain = l.cartons - (l.loaded || 0);
         if (isLoading) {
           rows += '<tr>' +
-            '<td style="border:1px solid #ccc;padding:6px">' + esc(item.code) + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px">' + esc(item.name) + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px">' + esc(item.grade || '') + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px">' + esc(item.size) + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px;text-align:center">' + fmtC(l.cartons) + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px;text-align:center">' + faNum(m2) + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px;text-align:center">' + faNum(wgt) + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px;text-align:center">' + faNum(remain, 0) + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px;text-align:center">' + faNum(l.loaded || 0, 0) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf">' + esc(item.code) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf">' + esc(item.name) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf">' + esc(item.grade || '') + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf">' + esc(item.size) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf;text-align:center">' + fmtC(l.cartons) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf;text-align:center">' + faNum(m2) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf;text-align:center">' + faNum(wgt) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf;text-align:center">' + faNum(remain, 0) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf;text-align:center">' + faNum(l.loaded || 0, 0) + '</td>' +
             '</tr>';
         } else {
           rows += '<tr>' +
-            '<td style="border:1px solid #ccc;padding:6px">' + esc(item.code) + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px">' + esc(item.name) + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px">' + esc(item.grade || '') + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px">' + esc(item.size) + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px;text-align:center">' + fmtC(l.cartons) + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px;text-align:center">' + faNum(m2) + '</td>' +
-            '<td style="border:1px solid #ccc;padding:6px;text-align:center">' + faNum(wgt) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf">' + esc(item.code) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf">' + esc(item.name) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf">' + esc(item.grade || '') + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf">' + esc(item.size) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf;text-align:center">' + fmtC(l.cartons) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf;text-align:center">' + faNum(m2) + '</td>' +
+            '<td style="border:1px solid #3a3428;padding:6px;color:#f2eddf;text-align:center">' + faNum(wgt) + '</td>' +
             '</tr>';
         }
       });
       const title = isLoading ? 'رسید بارگیری مانده' : 'رسید خروجی / حواله';
       return `
-        <div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;width:100%;background:#fff;color:#1f2937;padding:12px;box-sizing:border-box">
-          <div style="background:#101012;color:#fff;padding:12px 16px;border-bottom:3px solid #c9a227;display:flex;align-items:center;justify-content:space-between">
-            <div style="width:52px;height:52px;border-radius:10px;overflow:hidden;border:none;background:transparent;flex-shrink:0"><img src="${LOGO_DATA}" style="width:100%;height:100%;object-fit:contain;display:block" alt="لوگو" /></div>
+        <div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;width:100%;background:#0e0e10;color:#f2eddf;padding:12px;box-sizing:border-box">
+          <div style="background:#101012;color:#fff;padding:14px 16px;border-radius:12px;border-bottom:3px solid #c9a227;display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div style="width:54px;height:54px;overflow:hidden;border:none;background:transparent;flex-shrink:0"><img src="${LOGO_DATA}" style="width:100%;height:100%;object-fit:contain;display:block;background:transparent" alt="ارم" /></div>
             <div style="text-align:center;flex:1">
-              <div style="font-size:16px;font-weight:700">انبار کاشی امین میبد</div>
-              <div style="font-size:12px;opacity:.9;margin-top:2px">انبار یزد</div>
-              <div style="font-size:10px;color:#c9a227;font-weight:700;margin-top:2px;letter-spacing:1px;direction:ltr">AMIN</div>${state.settings.phone ? '<div style="font-size:11px;margin-top:3px">شماره مسئول انبار: ' + esc(state.settings.phone) + '</div>' : ''}
+              <div style="font-size:16px;font-weight:800;color:#e9c46a">انبار کاشی امین میبد</div>
+              <div style="font-size:12px;color:#d4b56a;margin-top:3px">انبار یزد</div>
+              ${state.settings.phone ? '<div style="font-size:11px;margin-top:4px;color:#c9a227">شماره مسئول انبار: ' + esc(state.settings.phone) + '</div>' : ''}
             </div>
             <div style="width:50px"></div>
           </div>
-          <div style="text-align:center;margin:14px 0 10px;font-size:18px;font-weight:700;color:#101012">${title}</div>
+          <div style="text-align:center;margin:14px 0 10px;font-size:18px;font-weight:800;color:#e9c46a">${title}</div>
           <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px;margin-bottom:12px">
             <div>شماره حواله: <strong>${esc(wb.no)}</strong></div>
             <div>تاریخ حواله: <strong>${faDate(wb.date)}</strong></div>
@@ -2245,64 +2240,85 @@
       return d.toLocaleDateString(calLocale(), { year: 'numeric', month: 'long', day: 'numeric' });
     }
     function watermarkHtml() { return ''; }
+    function printShellOpen_() {
+      return '<div class="doc-print" style="font-family:Vazirmatn,Tahoma,Arial,sans-serif;direction:rtl;background:#ffffff;color:#111111;padding:0;margin:0;position:relative;-webkit-print-color-adjust:exact;print-color-adjust:exact">';
+    }
+    function printShellClose_() { return '</div>'; }
     function reportHeaderHtml() {
-      return '<div class="lh" style="background:' + (state.settings.letterBg || '#101012') + ';color:#fff;border-radius:10px;padding:12px 14px;border-bottom:3px solid #c9a227;display:flex;align-items:center;justify-content:space-between;gap:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact">' +
-        '<div style="width:24%;text-align:center"><img src="' + LOGO_DATA + '" style="height:60px;width:auto;display:block;margin:0 auto" />' +
-          '<div style="color:#c9a227;font-weight:700;font-size:11px;letter-spacing:1px;margin-top:3px">' + esc(state.settings.letterLatin || 'AMIN TILE') + '</div></div>' +
-        '<div style="flex:1;text-align:center"><div style="font-size:17px;font-weight:700;color:#e9c46a">' + esc((state.settings.headerMain || 'انبار کاشی امین میبد')) + '</div>' +
-          '<div style="font-size:11px;color:#e9c46a;margin-top:4px">' + esc((state.settings.headerSub || 'استان یزد (خالقیه)')) + '</div></div>' +
-        '<div style="width:24%;text-align:center;font-size:11px;line-height:1.8;color:' + (state.settings.dailyColor || '#e9c46a') + '"><div>تاریخ: ' + esc(state.settings.dailyDate || dateTextOf(null)) + '</div><div>ساعت: ' + esc(state.settings.dailyTime || nowTime()) + '</div></div>' +
+      const bg = state.settings.letterBg || '#101012';
+      return '<div class="lh doc-letterhead" style="background:' + bg + ';color:#fff;padding:14px 16px 12px;border-bottom:3px solid #c9a227;display:flex;align-items:center;justify-content:space-between;gap:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact">' +
+        '<div style="width:22%;text-align:center"><img src="' + LOGO_DATA + '" style="height:58px;width:auto;display:block;margin:0 auto;background:transparent" alt="لوگو" /></div>' +
+        '<div style="flex:1;text-align:center">' +
+          '<div style="font-size:18px;font-weight:800;color:#e9c46a;letter-spacing:-0.2px">' + esc((state.settings.headerMain || 'انبار امین میبد')) + '</div>' +
+          '<div style="font-size:12px;color:#d4c48a;margin-top:4px">' + esc((state.settings.headerSub || 'نماینده استان یزد')) + '</div>' +
+          (state.settings.address ? '<div style="font-size:10px;color:#c9a227;margin-top:3px">' + esc(state.settings.address) + '</div>' : '') +
+        '</div>' +
+        '<div style="width:22%;text-align:center;font-size:11px;line-height:1.85;color:#e9c46a">' +
+          '<div>تاریخ: ' + esc(state.settings.dailyDate || dateTextOf(null)) + '</div>' +
+          '<div>ساعت: ' + esc(state.settings.dailyTime || nowTime()) + '</div>' +
+        '</div>' +
       '</div>';
     }
     function receiptHeaderHtml(title, dateIso, dateLabel, timeStr, showDT) {
+      const bg = state.settings.letterBg || '#101012';
       const t = timeStr || nowTime();
-      const right = showDT === false ? '<div style="width:26%"></div>' :
-        '<div style="width:26%;text-align:center;font-size:11px;line-height:1.8;color:#e9c46a"><div>' + dateLabel + ': ' + dateTextOf(dateIso) + '</div><div>ساعت: ' + t + '</div></div>';
-      return '<div class="lh" style="background:' + (state.settings.letterBg || '#101012') + ';border-radius:10px;padding:12px 14px;border-bottom:3px solid #c9a227;display:flex;align-items:center;justify-content:space-between;gap:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact">' +
-        '<div style="width:26%;text-align:center"><img src="' + LOGO_DATA + '" style="height:54px;width:auto;display:block;margin:0 auto" />' +
-          '<div style="color:#c9a227;font-weight:700;font-size:11px;letter-spacing:1px;margin-top:3px">' + esc(state.settings.letterLatin || 'AMIN TILE') + '</div></div>' +
-        '<div style="flex:1;text-align:center"><div style="font-size:19px;font-weight:700;color:#e9c46a">' + title + '</div>' +
-          '<div style="font-size:11px;color:#c9a227;letter-spacing:1px;margin-top:3px">' + esc(state.settings.letterSub || 'Yazd Warehouse') + '</div></div>' +
+      const right = showDT === false
+        ? '<div style="width:22%"></div>'
+        : '<div style="width:22%;text-align:center;font-size:11px;line-height:1.85;color:#e9c46a"><div>' + (dateLabel || 'تاریخ') + ': ' + dateTextOf(dateIso) + '</div><div>ساعت: ' + t + '</div></div>';
+      return '<div class="lh doc-letterhead" style="background:' + bg + ';color:#fff;padding:14px 16px 12px;border-bottom:3px solid #c9a227;display:flex;align-items:center;justify-content:space-between;gap:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact">' +
+        '<div style="width:22%;text-align:center"><img src="' + LOGO_DATA + '" style="height:56px;width:auto;display:block;margin:0 auto;background:transparent" alt="لوگو" /></div>' +
+        '<div style="flex:1;text-align:center">' +
+          '<div style="font-size:18px;font-weight:800;color:#e9c46a">' + title + '</div>' +
+          '<div style="font-size:11px;color:#d4c48a;margin-top:4px">' + esc(state.settings.headerMain || 'انبار امین میبد') + '</div>' +
+          (state.settings.phone ? '<div style="font-size:10px;color:#c9a227;margin-top:2px">تلفن: ' + esc(state.settings.phone) + '</div>' : '') +
+        '</div>' +
         right +
       '</div>';
     }
     function sigBlock(label, src, name) {
-      return '<div style="flex:1;text-align:center"><div style="font-weight:700;font-size:12px">' + label + '</div>' +
-        (name ? '<div style="font-size:11px;color:#333;margin-top:2px">' + esc(name) + '</div>' : '') +
-        '<div style="height:60px;display:flex;align-items:center;justify-content:center">' + (src ? '<img src="' + src + '" style="max-height:60px;max-width:100%" />' : '') + '</div>' +
-        '<div style="border-top:1px solid #6b7280;margin-top:4px;padding-top:3px;font-size:10px;color:#444">امضا و تاریخ</div></div>';
+      return '<div style="flex:1;text-align:center;min-width:120px">' +
+        '<div style="font-weight:700;font-size:12px;color:#101012">' + label + '</div>' +
+        (name ? '<div style="font-size:11px;color:#444;margin-top:2px">' + esc(name) + '</div>' : '') +
+        '<div style="height:64px;display:flex;align-items:center;justify-content:center;margin-top:4px">' +
+          (src ? '<img src="' + src + '" style="max-height:60px;max-width:100%" alt="امضا" />' : '<span style="color:#bbb;font-size:11px">—</span>') +
+        '</div>' +
+        '<div style="border-top:1.5px solid #101012;margin-top:4px;padding-top:4px;font-size:10px;color:#666">امضا و تاریخ</div>' +
+      '</div>';
     }
-    // ===== v2.6: بارگیری‌ها (هر ماشین با راننده، پلاک، اقلام و امضای خودش) در برگه‌ی چاپی و PDF =====
     function tripsPrintHtml_(wb) {
       const trips = wb.trips || [];
       if (!trips.length) return '';
-      const td = 'border:1px solid #cbd5e1;padding:4px;text-align:center;font-size:11px';
+      const td = 'border:1px solid #cbd5e1;padding:6px 5px;text-align:center;font-size:11px;color:#111111';
+      const th = 'border:1px solid #101012;padding:7px 5px;background:#101012;color:#e9c46a;font-weight:700;font-size:11px';
       const rows = trips.map((t, i) => {
         const items = (t.lines || []).map(l => {
           const it = (state.items || []).find(x => x.id === l.itemId) || {};
           return esc(it.name || '') + ' (' + esc(it.size || '') + ') × ' + faNum(l.cartons, 0) + ' کارتن';
         }).join('<br>');
-        const total = (t.lines || []).reduce((s, l) => s + (Number(l.cartons) || 0), 0);
-        return '<tr><td style="' + td + '">' + faNum(i + 1, 0) + '</td>' +
-          '<td style="' + td + '">' + esc(t.date || '') + ' ' + esc(t.time || '') + '</td>' +
-          '<td style="' + td + '">' + esc(t.driver || '—') + '<br><span style="font-size:10px">' + esc(t.phone || '') + '</span></td>' +
-          '<td style="' + td + '">' + esc(t.vehicle || '—') + '</td>' +
-          '<td style="' + td + ';text-align:right">' + items + '</td>' +
-          '<td style="' + td + '">' + faNum(total, 0) + '</td>' +
-          '<td style="' + td + '">' + (t.sig ? '<img src="' + t.sig + '" style="height:44px;max-width:120px">' : '—') + '</td></tr>';
+        return '<tr>' +
+          '<td style="' + td + '">' + faNum(i + 1, 0) + '</td>' +
+          '<td style="' + td + '">' + esc(t.date || '') + (t.time ? ' ' + esc(t.time) : '') + '</td>' +
+          '<td style="' + td + '">' + esc(t.driver || '—') + '</td>' +
+          '<td style="' + td + '">' + esc(t.phone || '') + '</td>' +
+          '<td style="' + td + '">' + esc(t.vehicle || '') + '</td>' +
+          '<td style="' + td + ';text-align:right">' + (items || '—') + '</td>' +
+          '<td style="' + td + '">' + (t.sig ? '<img src="' + t.sig + '" style="height:36px;max-width:90px" />' : '—') + '</td>' +
+        '</tr>';
       }).join('');
-      const totalCartons = (wb.items || []).reduce((s, l) => s + (Number(l.cartons) || 0), 0);
-      const loaded = (wb.items || []).reduce((s, l) => s + (Number(l.loaded) || 0), 0);
-      const th = 'border:1px solid #101012;padding:5px;background:#201d1b;color:#fff;font-size:11px';
-      return '<div style="margin-top:12px"><div style="font-weight:700;font-size:12px;margin-bottom:4px">بارگیری‌ها: ' + faNum(trips.length, 0) + ' ماشین · بارگیری‌شده ' + faNum(loaded, 0) + ' از ' + faNum(totalCartons, 0) + ' کارتن</div>' +
-        '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="' + th + '">ردیف</th><th style="' + th + '">تاریخ و ساعت</th><th style="' + th + '">راننده</th><th style="' + th + '">ماشین / پلاک</th><th style="' + th + '">اقلام بارگیری‌شده</th><th style="' + th + '">کارتن</th><th style="' + th + '">امضا</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      return '<div style="margin-top:14px">' +
+        '<div style="font-size:13px;font-weight:800;color:#101012;margin-bottom:6px;border-right:3px solid #c9a227;padding-right:8px">بارگیری ماشین‌ها</div>' +
+        '<table style="width:100%;border-collapse:collapse">' +
+          '<thead><tr>' +
+            '<th style="' + th + '">#</th><th style="' + th + '">زمان</th><th style="' + th + '">راننده</th>' +
+            '<th style="' + th + '">تماس</th><th style="' + th + '">پلاک</th><th style="' + th + '">اقلام</th><th style="' + th + '">امضا</th>' +
+          '</tr></thead><tbody>' + rows + '</tbody></table></div>';
     }
-
     function buildReceiptHtml(wb, isLoading = false) {
       let c = 0, m = 0, kg = 0, vsum = 0;
       const cols = RCOLS.filter(col => isOn('rCols', col));
-      const td = 'border:1px solid #cbd5e1;padding:5px;text-align:center';
-      const rows = (wb.items || []).map(l => {
+      const td = 'border:1px solid #cbd5e1;padding:7px 6px;text-align:center;font-size:12px;color:#111111';
+      const tdRight = td + ';text-align:right';
+      const rows = (wb.items || []).map((l, idx) => {
         const it = state.items.find(i => i.id === l.itemId) || {};
         const m2 = l.cartons * (it.m2PerCarton || 0);
         const w = l.cartons * (it.weightPerCarton || 0);
@@ -2310,10 +2326,11 @@
         const remain = l.cartons - (l.loaded || 0);
         c += l.cartons; m += m2; kg += w; vsum += lv;
         const ctx = { cartons: l.cartons, m2, w, lv };
-        return '<tr>' + cols.map(col => '<td style="' + td + (col.right ? ';text-align:right' : '') + '">' + col.cell(it, ctx) + '</td>').join('') +
+        const bg = idx % 2 ? 'background:#f7f7f5;' : 'background:#fff;';
+        return '<tr style="' + bg + '">' + cols.map(col => '<td style="' + (col.right ? tdRight : td) + '">' + col.cell(it, ctx) + '</td>').join('') +
           (isLoading ? '<td style="' + td + '">' + faNum(remain, 0) + '</td><td style="' + td + '">' + faNum(l.loaded || 0, 0) + '</td>' : '') + '</tr>';
       }).join('');
-      const th = 'border:1px solid #101012;padding:6px;background:#201d1b;color:#fff';
+      const th = 'border:1px solid #101012;padding:8px 6px;background:#101012;color:#e9c46a;font-weight:700;font-size:12px';
       const foot = cols.map(col => {
         if (col.k === 'cartons') return fmtC(c);
         if (col.k === 'm2') return faNum(m);
@@ -2321,61 +2338,104 @@
         if (col.k === 'val') return faNum(vsum);
         return '';
       });
-      const title = isLoading ? 'رسید بارگیری مانده' : 'حواله خروجی';
+      const title = isLoading ? 'رسید بارگیری مانده' : ((wb.kind || 'sale') === 'return' ? 'حواله برگشتی' : (wb.kind === 'breakage' ? 'حواله شکستگی' : 'حواله خروجی'));
       const firstCol = cols.findIndex(col => ['cartons','m2','wt','val'].includes(col.k));
       const labelSpan = Math.max(1, firstCol === -1 ? cols.length : firstCol);
-      return '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#fff;color:#111;padding:10px;position:relative">' +
-        watermarkHtml() +
-        '<div style="position:relative;z-index:1">' +
+      const metaBox = 'flex:1;min-width:140px;background:#f7f7f5;border:1px solid #e5e5e0;border-radius:8px;padding:8px 10px';
+      const metaLbl = 'font-size:10px;color:#6b7280;margin-bottom:2px';
+      const metaVal = 'font-size:13px;font-weight:700;color:#111111';
+      return printShellOpen_() +
         receiptHeaderHtml(title, wb.date, 'تاریخ حواله', wb.time, false) +
-        '<div style="display:flex;justify-content:space-between;margin:10px 2px;font-size:13px"><span>شماره حواله: <b>' + esc(wb.no) + '</b></span><span>تاریخ حواله: <b>' + dateTextOf(wb.date) + '</b>' + (wb.time ? ' · ساعت: <b>' + esc(wb.time) + '</b>' : '') + '</span></div>' +
-        '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;margin:0 2px 8px"><span>مشتری: <b>' + esc(wb.customer || '') + '</b> · تماس: ' + esc(wb.phone || wb.customerTel || '-') + ' · شهر مقصد: ' + esc(wb.city || '-') + (wb.colleague ? ' · همکار: ' + esc(wb.colleague) : '') + '</span><span>تاریخ ثبت: <b>' + dateTextOf(todayISO()) + '</b> · ساعت: <b>' + nowTime() + '</b></span></div>' +
-        '<table style="width:100%;border-collapse:collapse;font-size:11.5px"><thead><tr>' +
-          cols.map(col => '<th style="' + th + '">' + col.t + '</th>').join('') +
-          (isLoading ? '<th style="' + th + '">مانده</th><th style="' + th + '">بارگیری</th>' : '') +
-          '</tr></thead><tbody>' + rows + '</tbody>' +
-          '<tfoot><tr style="font-weight:700"><td colspan="' + labelSpan + '" style="border:1px solid #cbd5e1;padding:5px;text-align:center">جمع</td>' +
-          cols.slice(labelSpan).map((col, idx) => '<td style="border:1px solid #cbd5e1;padding:5px;text-align:center">' + foot[labelSpan + idx] + '</td>').join('') +
-          (isLoading ? '<td colspan="2"></td>' : '') + '</tr></tfoot></table>' +
-        '<div style="margin-top:10px;font-size:12px">راننده: <b>' + esc(wb.driverName || '-') + '</b> · تلفن: ' + esc(wb.driverPhone || '-') + ' · ماشین: ' + esc(wb.driverInfo || '-').replace(/\n/g, ' · ') + '</div>' +
-        tripsPrintHtml_(wb) +
-        '<div style="display:flex;gap:20px;margin-top:22px">' +
-          sigBlock('مسئول انبار', state.settings.stockSig || '', state.settings.manager || '') +
-          sigBlock('تحویل‌گیرنده (مشتری)', (wb.signatures && wb.signatures.customer) || wb.signCustomer || state.settings.custSig || '') +
+        '<div style="padding:12px 14px 16px">' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">' +
+            '<div style="' + metaBox + '"><div style="' + metaLbl + '">شماره حواله</div><div style="' + metaVal + '">' + esc(wb.no) + '</div></div>' +
+            '<div style="' + metaBox + '"><div style="' + metaLbl + '">تاریخ حواله</div><div style="' + metaVal + '">' + dateTextOf(wb.date) + (wb.time ? ' · ' + esc(wb.time) : '') + '</div></div>' +
+            '<div style="' + metaBox + '"><div style="' + metaLbl + '">تاریخ ثبت سند</div><div style="' + metaVal + '">' + dateTextOf(wb.createdAt ? String(wb.createdAt).slice(0, 10) : null) + '</div></div>' +
+          '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">' +
+            '<div style="' + metaBox + ';flex:2"><div style="' + metaLbl + '">مشتری</div><div style="' + metaVal + '">' + esc(wb.customer || '—') + '</div></div>' +
+            '<div style="' + metaBox + '"><div style="' + metaLbl + '">تماس</div><div style="' + metaVal + '">' + esc(wb.phone || wb.customerTel || '—') + '</div></div>' +
+            '<div style="' + metaBox + '"><div style="' + metaLbl + '">شهر مقصد</div><div style="' + metaVal + '">' + esc(wb.city || '—') + '</div></div>' +
+            (wb.colleague ? '<div style="' + metaBox + '"><div style="' + metaLbl + '">همکار</div><div style="' + metaVal + '">' + esc(wb.colleague) + '</div></div>' : '') +
+          '</div>' +
+          '<table style="width:100%;border-collapse:collapse;margin-bottom:4px">' +
+            '<thead><tr>' + cols.map(col => '<th style="' + th + '">' + col.t + '</th>').join('') +
+              (isLoading ? '<th style="' + th + '">مانده</th><th style="' + th + '">بارگیری‌شده</th>' : '') +
+            '</tr></thead>' +
+            '<tbody>' + (rows || '<tr><td colspan="' + (cols.length + (isLoading ? 2 : 0)) + '" style="' + td + '">ردیفی ثبت نشده</td></tr>') + '</tbody>' +
+            '<tfoot><tr style="background:#f3f0e8">' +
+              '<td colspan="' + labelSpan + '" style="' + td + ';font-weight:800;color:#101012;text-align:right">جمع کل</td>' +
+              foot.slice(labelSpan).map(v => '<td style="' + td + ';font-weight:800;color:#101012">' + v + '</td>').join('') +
+              (isLoading ? '<td style="' + td + '"></td><td style="' + td + '"></td>' : '') +
+            '</tr></tfoot>' +
+          '</table>' +
+          tripsPrintHtml_(wb) +
+          (state.settings.receiptFooter
+            ? '<div style="margin-top:12px;padding:10px 12px;border:1px dashed #c9a227;border-radius:8px;background:#fffbeb;color:#101012;font-size:12px;line-height:1.7;white-space:pre-line">' + esc(state.settings.receiptFooter) + '</div>'
+            : '') +
+          '<div style="display:flex;gap:16px;margin-top:22px;justify-content:space-between;flex-wrap:wrap">' +
+            sigBlock('امضای مشتری / گیرنده', wb.sigCustomer, wb.customer) +
+            sigBlock('امضای انباردار', wb.sigWarehouse, state.settings.preparer || '') +
+          '</div>' +
+          '<div style="margin-top:16px;text-align:center;font-size:10px;color:#6b7280;border-top:1px solid #e5e5e0;padding-top:8px">' +
+            esc(state.settings.headerMain || 'انبار امین میبد') +
+            (state.settings.address ? ' · ' + esc(state.settings.address) : '') +
+            (state.settings.phone ? ' · ' + esc(state.settings.phone) : '') +
+          '</div>' +
         '</div>' +
-        (state.settings.receiptFooter ? '<div style="margin-top:10px;padding:8px 10px;border:1px solid #101012;border-radius:8px;background:' + esc(state.settings.noteBg || '#ffffff') + ';color:' + esc(state.settings.noteColor || '#111111') + ';font-size:12px;white-space:pre-line">' + esc(state.settings.receiptFooter) + '</div>' : '') +
-        '<div style="margin-top:14px;font-size:12px;color:#222;text-align:center;font-weight:600">آدرس انبار: ' + esc(state.settings.address || '-') + (state.settings.phone ? ' · تلفن مسئول انبار: ' + esc(state.settings.phone) : '') + '</div>' +
-        footLogoHtml() + '</div></div>';
+      printShellClose_();
     }
     function buildIncomingHtml(rec) {
       let c = 0, m = 0;
-      const rows = (rec.items || []).map(l => {
+      const td = 'border:1px solid #cbd5e1;padding:7px 6px;text-align:center;font-size:12px;color:#111111';
+      const th = 'border:1px solid #101012;padding:8px 6px;background:#101012;color:#e9c46a;font-weight:700;font-size:12px';
+      const rows = (rec.items || []).map((l, idx) => {
         const it = state.items.find(i => i.id === l.itemId) || {};
         const m2 = l.m2 || (l.cartons * (it.m2PerCarton || 0));
-        c += l.cartons; m += m2;
-        const td = 'border:1px solid #cbd5e1;padding:5px;text-align:center';
-        return '<tr><td style="' + td + '">' + esc(l.code || it.code || '') + '</td><td style="' + td + ';text-align:right">' + esc(l.name || it.name || '') + '</td>' +
-          '<td style="' + td + '">' + esc(l.size || it.size || '') + '</td>' + (showOpt('rGrade') ? '<td style="' + td + '">' + esc(gradeShow(it.grade)) + '</td>' : '') + '' +
-          '<td style="' + td + '">' + fmtC(l.cartons) + '</td><td style="' + td + '">' + faNum(m2) + '</td></tr>';
+        c += Number(l.cartons) || 0; m += m2;
+        const bg = idx % 2 ? 'background:#f7f7f5;' : 'background:#fff;';
+        return '<tr style="' + bg + '">' +
+          '<td style="' + td + '">' + esc(l.code || it.code || '') + '</td>' +
+          '<td style="' + td + ';text-align:right">' + esc(l.name || it.name || '') + '</td>' +
+          '<td style="' + td + '">' + esc(l.size || it.size || '') + '</td>' +
+          '<td style="' + td + '">' + esc(l.grade || it.grade || '') + '</td>' +
+          '<td style="' + td + '">' + faNum(l.cartons, 0) + '</td>' +
+          '<td style="' + td + '">' + faNum(m2) + '</td>' +
+        '</tr>';
       }).join('');
-      const th = 'border:1px solid #101012;padding:6px;background:#201d1b;color:#fff';
-      return '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#fff;color:#111;padding:10px;position:relative">' +
-        watermarkHtml() +
-        '<div style="position:relative;z-index:1">' +
+      const metaBox = 'flex:1;min-width:140px;background:#f7f7f5;border:1px solid #e5e5e0;border-radius:8px;padding:8px 10px';
+      const metaLbl = 'font-size:10px;color:#6b7280;margin-bottom:2px';
+      const metaVal = 'font-size:13px;font-weight:700;color:#111111';
+      return printShellOpen_() +
         receiptHeaderHtml('حواله ورودی', rec.date, 'تاریخ حواله', rec.time, false) +
-        '<div style="display:flex;justify-content:space-between;margin:10px 2px;font-size:13px"><span>شماره حواله: <b>' + esc(rec.no || '-') + '</b></span><span>تاریخ حواله: <b>' + dateTextOf(rec.date) + '</b></span></div>' +
-        '<div style="font-size:12px;margin:0 2px 8px">شرکت / تأمین‌کننده: <b>' + esc(rec.supplier || '-') + '</b></div>' +
-        '<table style="width:100%;border-collapse:collapse;font-size:11.5px"><thead><tr>' +
-          '<th style="' + th + '">کد</th><th style="' + th + '">نام طرح</th><th style="' + th + '">سایز</th>' + (showOpt('rGrade') ? '<th style="' + th + '">گرید</th>' : '') + '<th style="' + th + '">کارتن</th><th style="' + th + '">متراژ</th>' +
-          '</tr></thead><tbody>' + rows + '</tbody>' +
-          '<tfoot><tr style="font-weight:700"><td colspan="4" style="border:1px solid #cbd5e1;padding:5px;text-align:center">جمع</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:center">' + fmtC(c) + '</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:center">' + faNum(m) + '</td></tr></tfoot></table>' +
-        '<div style="margin-top:10px;font-size:12px">راننده و ماشین: ' + esc(rec.driver || '-') + '</div>' +
-        (rec.notes ? '<div style="margin-top:4px;font-size:12px">توضیح: ' + esc(rec.notes) + '</div>' : '') +
-        '<div style="display:flex;gap:20px;margin-top:22px">' +
-          sigBlock('مسئول انبار', state.settings.stockSig || '', state.settings.manager || '') +
-          sigBlock('تحویل‌دهنده (شرکت)', '') +
+        '<div style="padding:12px 14px 16px">' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">' +
+            '<div style="' + metaBox + '"><div style="' + metaLbl + '">شماره رسید / فاکتور</div><div style="' + metaVal + '">' + esc(rec.no || '—') + '</div></div>' +
+            '<div style="' + metaBox + '"><div style="' + metaLbl + '">تاریخ ورود</div><div style="' + metaVal + '">' + dateTextOf(rec.date) + '</div></div>' +
+            '<div style="' + metaBox + '"><div style="' + metaLbl + '">تأمین‌کننده</div><div style="' + metaVal + '">' + esc(rec.supplier || '—') + '</div></div>' +
+          '</div>' +
+          '<table style="width:100%;border-collapse:collapse">' +
+            '<thead><tr>' +
+              '<th style="' + th + '">کد</th><th style="' + th + '">نام</th><th style="' + th + '">سایز</th>' +
+              '<th style="' + th + '">گرید</th><th style="' + th + '">کارتن</th><th style="' + th + '">متراژ</th>' +
+            '</tr></thead>' +
+            '<tbody>' + (rows || '<tr><td colspan="6" style="' + td + '">ردیفی ثبت نشده</td></tr>') + '</tbody>' +
+            '<tfoot><tr style="background:#f3f0e8">' +
+              '<td colspan="4" style="' + td + ';font-weight:800;color:#101012;text-align:right">جمع کل</td>' +
+              '<td style="' + td + ';font-weight:800;color:#101012">' + faNum(c, 0) + '</td>' +
+              '<td style="' + td + ';font-weight:800;color:#101012">' + faNum(m) + '</td>' +
+            '</tr></tfoot>' +
+          '</table>' +
+          (rec.notes ? '<div style="margin-top:10px;font-size:12px;color:#444">توضیح: ' + esc(rec.notes) + '</div>' : '') +
+          '<div style="display:flex;gap:16px;margin-top:22px;justify-content:space-between;flex-wrap:wrap">' +
+            sigBlock('مسئول انبار', state.settings.stockSig || '', state.settings.manager || state.settings.preparer || '') +
+            sigBlock('تحویل‌دهنده (شرکت)', '') +
+          '</div>' +
+          '<div style="margin-top:16px;text-align:center;font-size:10px;color:#6b7280;border-top:1px solid #e5e5e0;padding-top:8px">' +
+            esc(state.settings.headerMain || 'انبار امین میبد') +
+          '</div>' +
         '</div>' +
-        '</div></div>';
+      printShellClose_();
     }
 
 
@@ -2473,7 +2533,7 @@
     function showMonthly(kind) { document.getElementById('monthlyOut').innerHTML = monthlyHtml_(kind); }
     function shareMonthlyPdf(kind) {
       const p = monthlyPick_(); if (!p.y || !p.m) { toast('ماه را انتخاب کنید'); return; }
-      const html = '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#fff;color:#111;padding:10px">' + reportHeaderHtml() + monthlyHtml_(kind) + '</div>';
+      const html = '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#0e0e10;color:#f2eddf;padding:12px">' + reportHeaderHtml() + monthlyHtml_(kind) + '</div>';
       sharePdfFromHtml_(html, (kind === 'out' ? 'گزارش-خروجی-' : 'گزارش-ورودی-') + p.y + '-' + p.m + '.pdf', 'گزارش ماهانه');
     }
     function renderMonthly() {
@@ -3012,12 +3072,12 @@
     function tripRemaining_(wb, lineIdx) { const l = wb.items[lineIdx]; return Math.max(0, (Number(l.cartons) || 0) - (Number(l.loaded) || 0)); }
     function openSigPad_(onOk) {
       const ov = document.createElement('div');
-      ov.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:100010;display:flex;flex-direction:column;padding:12px;direction:rtl';
-      ov.innerHTML = '<div style="font-weight:700;color:#101012;margin-bottom:8px">امضای راننده / تحویل‌گیرنده این بارگیری</div><canvas id="spCanvas" style="flex:1;width:100%;border:1px dashed #999;border-radius:10px;touch-action:none"></canvas><div style="display:flex;gap:8px;margin-top:10px"><button id="spClr" class="btn btn-outline" style="flex:1">پاک کردن</button><button id="spOk" class="btn btn-primary" style="flex:1">تأیید امضا</button><button id="spNo" class="btn btn-outline" style="flex:1">انصراف</button></div>';
+      ov.style.cssText = 'position:fixed;inset:0;background:#0e0e10;z-index:100010;display:flex;flex-direction:column;padding:12px;direction:rtl';
+      ov.innerHTML = '<div style="font-weight:800;color:#e9c46a;margin-bottom:8px">امضای راننده / تحویل‌گیرنده این بارگیری</div><canvas id="spCanvas" style="flex:1;width:100%;border:1px dashed rgba(201,162,39,.45);border-radius:12px;touch-action:none;background:#141310"></canvas><div style="display:flex;gap:8px;margin-top:10px"><button id="spClr" class="btn btn-outline" style="flex:1">پاک کردن</button><button id="spOk" class="btn btn-primary" style="flex:1">تأیید امضا</button><button id="spNo" class="btn btn-outline" style="flex:1">انصراف</button></div>';
       document.body.appendChild(ov);
       const c = ov.querySelector('#spCanvas'); const r = c.getBoundingClientRect();
       c.width = Math.max(300, Math.round(r.width * 2)); c.height = Math.max(200, Math.round(r.height * 2));
-      const g = c.getContext('2d'); g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = '#111'; let drawing = false, drew = false;
+      const g = c.getContext('2d'); g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = '#f0d77e'; let drawing = false, drew = false;
       const pos = e => { const b = c.getBoundingClientRect(); const p = e.touches ? e.touches[0] : e; return [(p.clientX - b.left) * c.width / b.width, (p.clientY - b.top) * c.height / b.height]; };
       c.addEventListener('pointerdown', e => { drawing = true; const [x, y] = pos(e); g.beginPath(); g.moveTo(x, y); e.preventDefault(); });
       c.addEventListener('pointermove', e => { if (!drawing) return; const [x, y] = pos(e); g.lineTo(x, y); g.stroke(); drew = true; e.preventDefault(); });
@@ -3033,8 +3093,8 @@
       const viewOv = document.body.lastElementChild;
       const ov = document.createElement('div');
       ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100005;display:flex;align-items:flex-end;justify-content:center';
-      ov.innerHTML = '<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:560px;max-height:92vh;overflow:auto;direction:rtl"><div style="font-weight:700;color:#101012;font-size:16px">بارگیری ماشین برای حواله ' + esc(wb.no) + '</div>' +
-        '<div style="font-size:12px;color:#555;margin:4px 0 8px">فقط تعداد همین ماشین را بنویسید؛ باقی‌مانده برای ماشین بعدی می‌ماند.</div>' +
+      ov.innerHTML = '<div style="background:#141310;border-radius:18px 18px 0 0;border:1px solid rgba(201,162,39,.25);color:#f2eddf;padding:16px;width:100%;max-width:560px;max-height:92vh;overflow:auto;direction:rtl"><div style="font-weight:700;color:#e9c46a;font-size:16px">بارگیری ماشین برای حواله ' + esc(wb.no) + '</div>' +
+        '<div style="font-size:12px;color:#b8ad8a;margin:4px 0 8px">فقط تعداد همین ماشین را بنویسید؛ باقی‌مانده برای ماشین بعدی می‌ماند.</div>' +
         '<div class="row"><input id="tpDriver" placeholder="نام راننده" value="' + esc(wb.driverName || '') + '"><input id="tpPhone" placeholder="تلفن راننده" value="' + esc(wb.driverPhone || '') + '"></div>' +
         '<input id="tpVehicle" placeholder="ماشین / پلاک" value="' + esc(wb.driverInfo || '') + '" style="margin-top:6px">' +
         lines.map(x => '<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #eee"><div style="flex:1;font-size:13px">' + esc(((state.items || []).find(i => i.id === x.l.itemId) || {}).name || x.l.name || '') + '<div class="muted">باقی‌مانده: ' + faNum(x.rem, 0) + ' کارتن</div></div><input type="number" min="0" max="' + x.rem + '" step="1" data-li="' + x.idx + '" value="0" style="width:90px"></div>').join('') +
@@ -3071,10 +3131,10 @@
     function tripBlockHtml_(wb) {
       const trips = wb.trips || [];
       const rem = (wb.items || []).reduce((s, l) => s + Math.max(0, (Number(l.cartons) || 0) - (Number(l.loaded) || 0)), 0);
-      return '<div style="border:1px solid #fde68a;background:#fffbeb;border-radius:12px;padding:10px;margin-bottom:10px">' +
+      return '<div style="border:1px solid rgba(201,162,39,.35);background:#1a1710;border-radius:12px;padding:10px;margin-bottom:10px;color:#f2eddf">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="color:#92400e">بارگیری‌ها (' + faNum(trips.length, 0) + ' ماشین)</b><button class="btn btn-primary btn-sm" onclick="openTripModal(\'' + wb.id + '\')">+ ثبت بارگیری ماشین</button></div>' +
         '<div style="font-size:12px;margin-top:4px">باقی‌مانده برای بارگیری: <b>' + faNum(rem, 0) + '</b> کارتن</div>' +
-        (trips.length ? trips.map((t, i) => '<div style="margin-top:8px;padding:8px;background:#fff;border-radius:10px;border:1px solid #fde68a"><div style="display:flex;justify-content:space-between;font-size:12px"><b>ماشین ' + faNum(i + 1, 0) + '</b><span>' + esc(t.date || '') + ' ' + esc(t.time || '') + '</span></div><div style="font-size:12px;color:#444">راننده: ' + esc(t.driver || '—') + ' · ' + esc(t.phone || '') + ' · ' + esc(t.vehicle || '') + '</div><div style="font-size:12px;margin-top:3px">' + t.lines.map(l => esc(((state.items || []).find(i => i.id === l.itemId) || {}).name || '') + ' × ' + faNum(l.cartons, 0)).join('، ') + '</div>' + (t.sig ? '<img src="' + t.sig + '" style="height:50px;margin-top:4px;background:#fff;border:1px solid #eee;border-radius:6px">' : '') + '<div style="text-align:left"><button class="btn btn-outline btn-sm" onclick="deleteTrip_(\'' + wb.id + '\',\'' + t.id + '\')">حذف</button></div></div>').join('') : '<div style="font-size:12px;color:#64748b;margin-top:6px">هنوز بارگیری ثبت نشده است.</div>') +
+        (trips.length ? trips.map((t, i) => '<div style="margin-top:8px;padding:8px;background:#12110e;border-radius:10px;border:1px solid rgba(201,162,39,.3);color:#f2eddf"><div style="display:flex;justify-content:space-between;font-size:12px"><b>ماشین ' + faNum(i + 1, 0) + '</b><span>' + esc(t.date || '') + ' ' + esc(t.time || '') + '</span></div><div style="font-size:12px;color:#444">راننده: ' + esc(t.driver || '—') + ' · ' + esc(t.phone || '') + ' · ' + esc(t.vehicle || '') + '</div><div style="font-size:12px;margin-top:3px">' + t.lines.map(l => esc(((state.items || []).find(i => i.id === l.itemId) || {}).name || '') + ' × ' + faNum(l.cartons, 0)).join('، ') + '</div>' + (t.sig ? '<img src="' + t.sig + '" style="height:50px;margin-top:4px;background:#fff;border:1px solid #eee;border-radius:6px">' : '') + '<div style="text-align:left"><button class="btn btn-outline btn-sm" onclick="deleteTrip_(\'' + wb.id + '\',\'' + t.id + '\')">حذف</button></div></div>').join('') : '<div style="font-size:12px;color:#64748b;margin-top:6px">هنوز بارگیری ثبت نشده است.</div>') +
         '</div>';
     }
     (function () {
@@ -3320,7 +3380,7 @@
       const th = 'border:1px solid #101012;padding:7px;background:#201d1b;color:#fff';
       const note = (state.shiftNotes || {})[d] || '';
       const blank = Array.from({ length: 15 }, (_, k) => '<tr><td style="border:1px solid #cbd5e1;height:26px;width:34px;text-align:center;color:#999">' + faNum(k + 1, 0) + '</td><td style="border:1px solid #cbd5e1"></td></tr>').join('');
-      const html = '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#fff;color:#111;padding:10px">' +
+      const html = '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#0e0e10;color:#f2eddf;padding:12px">' +
         receiptHeaderHtml('گزارش کار انبار', d, 'تاریخ', '', false) +
         '<table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:12px"><thead><tr><th style="' + th + '">ردیف</th><th style="' + th + '">نام</th><th style="' + th + '">نقش</th><th style="' + th + '">ساعت ورود</th><th style="' + th + '">ساعت خروج</th><th style="' + th + '">ساعت کار</th><th style="' + th + '">تعداد بارگیری</th></tr></thead><tbody>' + rows + '</tbody></table>' +
         (note ? '<div style="margin-top:12px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;white-space:pre-line;font-size:12px"><b>یادداشت:</b><br>' + esc(note) + '</div>' : '') +
