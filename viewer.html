@@ -4,8 +4,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="./cloud-config.js"></script>
 <style>
- body{font-family:Vazirmatn,Tahoma,Arial,sans-serif;margin:0;background:#f5f7fa;color:#222;font-size:14px}
- .top{background:#1b2a4a;color:#e9c46a;padding:10px 12px 8px;border-bottom:3px solid #c9a227}
+ body{font-family:Vazirmatn,Tahoma,Arial,sans-serif;margin:0;background:#f5f2eb;color:#222;font-size:14px}
+ .top{background:#101012;color:#e9c46a;padding:10px 12px 8px;border-bottom:3px solid #c9a227}
  .r1{display:flex;align-items:center;justify-content:space-between;gap:8px}
  .ttl{text-align:right}
  .ttl .l1{font-size:20px;font-weight:700;color:#e9c46a}
@@ -16,12 +16,12 @@
  .agency .a2{font-size:15px;color:#e9c46a;margin-top:2px}
  .wrap{padding:10px}
  input,select{width:100%;box-sizing:border-box;padding:9px;border:1px solid #ccc;border-radius:8px;font:inherit;background:#fff;margin-bottom:6px}
- button{padding:10px;border:0;border-radius:8px;background:#1b2a4a;color:#fff;font:inherit;width:100%}
+ button{padding:10px;border:0;border-radius:8px;background:#101012;color:#fff;font:inherit;width:100%}
  .bar{display:grid;grid-template-columns:1fr 1fr;gap:6px}
  .bar .full{grid-column:1/3}
- .size{background:#dbeafe;color:#1e3a5f;font-weight:700;padding:6px 8px;margin-top:8px;border-radius:6px;font-size:13px}
+ .size{background:#f8f1e5;color:#241f18;font-weight:700;padding:6px 8px;margin-top:8px;border-radius:6px;font-size:13px}
  table{width:100%;border-collapse:collapse;background:#fff;font-size:12px}
- th{background:#2c3e66;color:#fff;padding:6px 3px;font-weight:700;font-size:11.5px}
+ th{background:#201d1b;color:#fff;padding:6px 3px;font-weight:700;font-size:11.5px}
  td{border-bottom:1px solid #e5e7eb;padding:6px 3px;text-align:center}
  td.name{text-align:right}
  td.name small{display:block;color:#9a9a9a;font-size:10.5px}
@@ -71,6 +71,7 @@ let WH = 'amin';
 const configured = typeof CFG.anonKey === 'string' && CFG.anonKey.trim() !== '' && !/PASTE_/.test(CFG.anonKey);
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const escHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let client = null, rows = [];
 
 function show(which) {
@@ -93,10 +94,10 @@ function render() {
   let html = '', last = null, body = '';
   const table = b => `<table><thead><tr><th>کد</th><th>نام طرح</th><th>سایز</th><th>گرید</th><th>کارتن موجود</th><th>متراژ موجودی</th><th>متراژ کارتن / پالت</th></tr></thead><tbody>${b}</tbody></table>`;
   list.forEach(r => {
-    if (r.size !== last) { if (body) html += table(body); body = ''; html += `<div class="size">سایز ${r.size}</div>`; last = r.size; }
+    if (r.size !== last) { if (body) html += table(body); body = ''; html += `<div class="size">سایز ${escHtml(r.size)}</div>`; last = r.size; }
     const cartons = r.m2c ? Math.round(r.stock / r.m2c) : '';
     const pallet = r.cpp ? r.cpp * r.m2c : '';
-    body += `<tr><td>${r.code.slice(-3)}</td><td class="name">${r.name}<small>${r.brand || ''}</small></td><td>${r.size}</td><td>${r.grade}</td><td>${fmt(cartons)}</td><td class="stk">${fmt(r.stock)}</td><td>${r.m2c ? fmt(r.m2c) + ' / ' + fmt(pallet) : ''}</td></tr>`;
+    body += `<tr><td>${escHtml(r.code.slice(-3))}</td><td class="name">${escHtml(r.name)}<small>${escHtml(r.brand || '')}</small></td><td>${escHtml(r.size)}</td><td>${escHtml(r.grade)}</td><td>${fmt(cartons)}</td><td class="stk">${fmt(r.stock)}</td><td>${r.m2c ? fmt(r.m2c) + ' / ' + fmt(pallet) : ''}</td></tr>`;
   });
   if (body) html += table(body);
   $('list').innerHTML = html || '<div class="msg">کالایی پیدا نشد.</div>';
@@ -111,8 +112,8 @@ async function load() {
   rows = (data || []).map(r => ({ code: String(r.code || ''), name: String(r.name || ''), size: String(r.size || ''), grade: String(r.grade || ''), stock: Number(r.stock_m2 || 0), m2c: Number(r.m2_per_carton || 0), cpp: Number(r.cartons_per_pallet || 0), brand: r.brand || '' }));
   const last = (data || []).map(r => r.updated_at).filter(Boolean).sort().pop();
   $('upd').innerHTML = last ? 'آخرین به‌روزرسانی<br>' + new Date(last).toLocaleString('fa-IR') : '';
-  [...new Set(rows.map(r => r.size))].sort((a, b) => sk(a) - sk(b)).forEach(v => $('fSize').insertAdjacentHTML('beforeend', `<option value="${v}">${v}</option>`));
-  [...new Set(rows.map(r => r.grade))].forEach(v => $('fGrade').insertAdjacentHTML('beforeend', `<option value="${v}">${v}</option>`));
+  [...new Set(rows.map(r => r.size))].sort((a, b) => sk(a) - sk(b)).forEach(v => $('fSize').insertAdjacentHTML('beforeend', `<option value="${escHtml(v)}">${escHtml(v)}</option>`));
+  [...new Set(rows.map(r => r.grade))].forEach(v => $('fGrade').insertAdjacentHTML('beforeend', `<option value="${escHtml(v)}">${escHtml(v)}</option>`));
   status(rows.length ? '' : 'برای این انبار موجودی منتشر نشده است یا شما دسترسی ندارید.', !rows.length);
   show('app'); render();
 }
