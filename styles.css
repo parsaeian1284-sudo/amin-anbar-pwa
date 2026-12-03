@@ -2408,3 +2408,356 @@ body.theme-dark .header { background:#111110 !important; border-bottom:0 !import
 #pdf-temp thead th { background:#201d1b !important; color:#f0d77e !important; }
 #pdf-temp .dsize, #pdf-temp .dsize td { background:#f8f1e5 !important; color:#241f18 !important; }
 #pdf-temp tr[style*="#fde2e2"], #pdf-temp tr[style*="#fde2e2"] td { background:#fde2e2 !important; color:#991b1b !important; }
+
+/* ===== v5.7.1 — رفع لکه سرمه‌ای بنر فصل (هماهنگ با پالت گرم/کرم امین) ===== */
+body.theme-dark #seasonBanner {
+  background: linear-gradient(135deg, #fbf1d8, #f6e6b4) !important;
+  border: 1px solid rgba(201, 162, 39, 0.5) !important;
+  color: #2b1a12 !important;
+}
+body.theme-dark #seasonBanner * { color: #2b1a12 !important; }
+
+/* ===== v5.7.2 — درخشش فویل طلایی روی نشان ===== */
+.logo-area { position: relative; overflow: hidden; }
+.logo-area::after {
+  content: '';
+  position: absolute;
+  inset: -35%;
+  background: linear-gradient(105deg, transparent 43%, rgba(255, 246, 220, 0.85) 50%, transparent 57%);
+  transform: translateX(-135%) skewX(-12deg);
+  animation: foilSweep 6s ease-in-out 1.2s infinite;
+  pointer-events: none;
+}
+@keyframes foilSweep {
+  0% { transform: translateX(-135%) skewX(-12deg); }
+  26% { transform: translateX(135%) skewX(-12deg); }
+  100% { transform: translateX(135%) skewX(-12deg); }
+}
+@media (prefers-reduced-motion: reduce) { .logo-area::after { animation: none !important; } }
+
+/* ===== v5.7.2 — پترن گره‌چینی کاشی روی سربرگ و حالت‌های خالی ===== */
+.header { position: relative; }
+.header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='76'%3E%3Cg fill='none' stroke='%23e9cb7e' stroke-opacity='.5'%3E%3Cpath d='M38 6 70 38 38 70 6 38Z'/%3E%3Crect x='14.5' y='14.5' width='47' height='47'/%3E%3Ccircle cx='38' cy='38' r='7'/%3E%3Ccircle cx='38' cy='38' r='16' stroke-dasharray='2 6'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 76px 76px;
+  opacity: 0.14;
+  pointer-events: none;
+  z-index: 0;
+}
+.header > * { position: relative; z-index: 1; }
+.empty {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='76'%3E%3Cg fill='none' stroke='%23e9cb7e' stroke-opacity='.5'%3E%3Cpath d='M38 6 70 38 38 70 6 38Z'/%3E%3Crect x='14.5' y='14.5' width='47' height='47'/%3E%3Ccircle cx='38' cy='38' r='7'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 92px 92px;
+}
+
+/* ===== v5.7.2 — کارت‌های آمار موزاییکی ===== */
+.stat, .ds-cell { position: relative; border-radius: 6px !important; }
+.stat::before, .ds-cell::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(216, 184, 94, 0.18);
+  border-radius: 4px;
+  pointer-events: none;
+}
+body.theme-dark .stat, body.theme-dark .ds-cell {
+  box-shadow: inset 0 0 0 1px rgba(216, 184, 94, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+}
+body:not(.theme-dark) .stat, body:not(.theme-dark) .ds-cell {
+  box-shadow: inset 0 0 0 1px rgba(32, 29, 24, 0.12), inset 0 1px 0 #ffffff, 0 3px 10px rgba(32, 29, 24, 0.10) !important;
+}
+
+/* ===== v5.7.2 — تم زمردی-طلایی (حالت شب) ===== */
+body.theme-dark.emerald,
+body.theme-dark.emerald .main,
+body.theme-dark.emerald #main {
+  background:
+    radial-gradient(ellipse 120% 55% at 50% -10%, rgba(201, 162, 39, 0.10), transparent 55%),
+    linear-gradient(180deg, #173226 0%, #0f231a 55%, #0a1a12 100%) !important;
+}
+body.theme-dark.emerald .header { background: linear-gradient(180deg, #1f5c3d 0%, #123a26 100%) !important; }
+body.theme-dark.emerald .card,
+body.theme-dark.emerald .stat { background: linear-gradient(165deg, #1d3d2c 0%, #14301f 100%) !important; border-color: rgba(233, 203, 126, 0.24) !important; }
+body.theme-dark.emerald input,
+body.theme-dark.emerald select,
+body.theme-dark.emerald textarea { background: rgba(12, 30, 21, 0.70) !important; border-color: rgba(233, 203, 126, 0.25) !important; }
+body.theme-dark.emerald .bottom-nav,
+body.theme-dark.emerald .nav-bar { background: rgba(9, 26, 18, 0.94) !important; }
+body.theme-dark.emerald th { background: #123a26 !important; }
+body.theme-dark.emerald #invTable th { background: linear-gradient(180deg, #1f5c3d, #123a26) !important; }
+body.theme-dark.emerald .table-wrap,
+body.theme-dark.emerald .inventory-table-wrap { background: #12291d !important; }
+body.theme-dark.emerald table { background: #12291d !important; }
+
+/* v5.7.2 (تکمیلی) — سطوح باقی‌مانده در تم زمردی */
+body.theme-dark.emerald .quick-tool-btn,
+body.theme-dark.emerald .ds-cell,
+body.theme-dark.emerald .msg { background: linear-gradient(165deg, #1d3d2c, #14301f) !important; }
+body.theme-dark.emerald [style*="background:#fff"]:not(#receipt):not(#receipt *),
+body.theme-dark.emerald [style*="background:#ffffff"]:not(#receipt):not(#receipt *) { background: linear-gradient(165deg, #1d3d2c, #14301f) !important; }
+html body.theme-dark.emerald button:not(.btn-primary):not(.btn-danger):not(.chip.active) { background: rgba(17, 42, 29, 0.85) !important; }
+html body.theme-dark.emerald button.quick-tool-btn { background: linear-gradient(165deg, #1d3d2c, #14301f) !important; }
+
+/* ===== v5.7.3 — اسکنر دوربین + دفتر حساب مشتریان ===== */
+#scanOverlay { position: fixed; inset: 0; z-index: 400; background: #0b0b0c; display: none; flex-direction: column; }
+#scanOverlay.show { display: flex; }
+.scan-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; color: #f4e9c8; }
+.scan-head b { font-size: 15px; letter-spacing: .2px; }
+.scan-close, .scan-torch { background: rgba(255,255,255,.10); border: 1px solid rgba(201,162,39,.55); color: #e9cd7c; border-radius: 10px; width: 40px; height: 40px; font-size: 16px; cursor: pointer; }
+.scan-torch { display: none; }
+.scan-torch.on { background: #c9a227; color: #1a1408; }
+.scan-stage { flex: 1; position: relative; overflow: hidden; background: #000; }
+.scan-stage video { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover; }
+.scan-libbox { position: absolute; inset: 0; z-index: 1; }
+.scan-libbox video { position: absolute; inset: 0; }
+.scan-frame { position: absolute; inset: 12% 10%; pointer-events: none; z-index: 2; }
+.scan-frame i { position: absolute; width: 34px; height: 34px; border: 3px solid #e9cd7c; filter: drop-shadow(0 0 6px rgba(233,205,124,.55)); }
+.scan-frame .c1 { top: 0; right: 0; border-left: 0; border-bottom: 0; border-radius: 0 12px 0 0; }
+.scan-frame .c2 { top: 0; left: 0; border-right: 0; border-bottom: 0; border-radius: 12px 0 0 0; }
+.scan-frame .c3 { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 12px 0; }
+.scan-frame .c4 { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 12px; }
+.scan-line { position: absolute; left: 5%; right: 5%; top: 8%; height: 2px; background: linear-gradient(90deg, transparent, #e9cd7c, transparent); box-shadow: 0 0 14px rgba(233,205,124,.9); animation: scanSweep 2.2s ease-in-out infinite; }
+@keyframes scanSweep { 0%, 100% { top: 6%; } 50% { top: 94%; } }
+#scanOverlay.scan-hit .scan-frame { animation: scanHit .32s ease; }
+@keyframes scanHit { 50% { filter: drop-shadow(0 0 26px #ffd76a) brightness(1.6); } }
+.scan-status { position: absolute; z-index: 3; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 13px; color: #d8cba4; padding: 0 16px; }
+.scan-hint { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); text-align: center; color: #d8cba4; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .scan-line { display: none; } #scanOverlay.scan-hit .scan-frame { animation: none; } }
+
+.ledger-modal { max-height: 88vh; }
+.lg-sum { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.lg-chip { flex: 1; min-width: 96px; text-align: center; border: 1px solid var(--border); border-radius: 10px; padding: 8px 6px; background: var(--card); }
+.lg-chip b { display: block; font-size: 15px; color: var(--brand); }
+.lg-chip small { color: var(--muted); font-size: 10.5px; }
+.lg-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: var(--card); cursor: pointer; }
+.lg-row b { font-size: 14px; color: var(--text); }
+.lg-row small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+.lg-bal { text-align: left; font-weight: 700; font-size: 13px; white-space: nowrap; color: var(--text); }
+.lg-bal.owed { color: #b91c1c; }
+.lg-bal.ok { color: #0a7a4a; }
+.lg-bal small { display: block; font-weight: 400; font-size: 10px; color: var(--muted); }
+.lg-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.lg-stat { border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px; text-align: center; background: var(--card); }
+.lg-stat b { display: block; font-size: 14px; color: var(--text); }
+.lg-stat small { color: var(--muted); font-size: 10px; }
+.lg-wb { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; padding: 7px 4px; border-bottom: 1px dashed var(--border); color: var(--text); }
+.lg-form { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+.lg-form .row2 { display: flex; gap: 8px; }
+.lg-form .row2 > * { flex: 1; min-width: 0; }
+.lg-pay { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; padding: 7px 4px; border-bottom: 1px dashed var(--border); color: var(--text); }
+.lg-del { background: none; border: none; color: #b91c1c; cursor: pointer; font-size: 13px; padding: 2px 6px; }
+body.theme-dark .lg-bal.owed { color: #f8b4b4 !important; }
+body.theme-dark .lg-bal.ok, body.theme-dark .lg-stat b[style*="0a7a4a"] { color: #7ddba9 !important; }
+/* ===== v5.7.4 — شیشه مایع + شفق قطبی هدر + بنتو + میکروراکشن ===== */
+@media screen {
+  :root {
+    --au1: rgba(233,205,124,.17);
+    --au2: rgba(255,255,255,.08);
+    --au3: rgba(233,205,124,.10);
+  }
+  body.theme-dark.emerald {
+    --au1: rgba(233,205,124,.16);
+    --au2: rgba(125,219,169,.15);
+    --au3: rgba(233,205,124,.09);
+  }
+
+  /* —— شفق قطبی آرام روی هدر —— */
+  .header, body.theme-dark .header, body.theme-dark.emerald .header {
+    background-image:
+      radial-gradient(46% 70% at 12% 18%, var(--au1), transparent 62%),
+      radial-gradient(52% 80% at 88% 12%, var(--au2), transparent 58%),
+      radial-gradient(64% 95% at 50% 108%, var(--au3), transparent 66%) !important;
+    background-repeat: no-repeat !important;
+    background-size: 170% 170%, 160% 160%, 180% 180% !important;
+    animation: auroraShift 18s ease-in-out infinite alternate !important;
+  }
+  @keyframes auroraShift {
+    0%   { background-position: 0% 0%, 100% 0%, 50% 100%; }
+    50%  { background-position: 45% 30%, 50% 35%, 25% 75%; }
+    100% { background-position: 18% 50%, 15% 60%, 75% 55%; }
+  }
+
+  /* —— برق شیشه‌ای ملایم روی همه‌ی کارت‌ها —— */
+  .card {
+    border-color: color-mix(in srgb, var(--gold) 22%, var(--border));
+    box-shadow: 0 6px 22px rgba(0,0,0,.08), inset 0 1px 0 rgba(255,255,255,.30);
+  }
+  body.theme-dark .card {
+    box-shadow: 0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+
+  /* —— شیشه‌ی واقعی (بلور) روی کارت داشبورد و مودال‌ها —— */
+  .card:has(> .ds-grid) {
+    background: color-mix(in srgb, var(--card) 80%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.25);
+    backdrop-filter: blur(14px) saturate(1.25);
+  }
+  body.theme-dark .card:has(> .ds-grid) {
+    background: color-mix(in srgb, var(--card) 78%, transparent) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(1.25);
+    backdrop-filter: blur(14px) saturate(1.25);
+  }
+  .modal {
+    background: var(--card);
+    background: color-mix(in srgb, var(--card) 88%, transparent) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
+  body.theme-dark .modal {
+    background: color-mix(in srgb, var(--card) 86%, transparent) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
+
+  /* —— چیدمان بنتو: خانه‌ی درشت برای کارتن بارگیری —— */
+  .ds-grid { grid-template-columns: repeat(6, 1fr) !important; }
+  .ds-grid .ds-cell { grid-column: span 2; }
+  .ds-grid .ds-cell:first-child {
+    grid-column: span 4;
+    grid-row: span 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .ds-grid .ds-cell:first-child .v { font-size: 30px !important; }
+  .ds-grid .ds-cell:first-child .l { font-size: 12px; }
+
+  /* —— تایپوگرافی نمایشی —— */
+  .header-title h1 { font-weight: 800; letter-spacing: .3px; }
+  .card h3 { font-weight: 800; }
+
+  /* —— ریپل طلایی + فشردن لمس —— */
+  .ripple-ink {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: scale(0);
+    background: radial-gradient(circle, rgba(233,205,124,.40), rgba(233,205,124,.12) 55%, transparent 70%);
+    animation: rippleGo .55s ease-out forwards;
+    z-index: 5;
+  }
+  @keyframes rippleGo { to { transform: scale(1); opacity: 0; } }
+  .btn, .chip { overflow: hidden; }
+  .btn:active, .chip:active, .quick-tool-btn:active { transform: scale(.97); }
+
+  /* —— ورود نرم تب‌ها —— */
+  .tab-content.active { animation: fadeUp .26s ease; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .header, body.theme-dark .header, body.theme-dark.emerald .header { animation: none !important; }
+  .tab-content.active { animation: none; }
+  .ripple-ink { display: none; }
+}
+/* ===== v5.7.5 — کارت هدف ماه + کارت هشدار موجودی کم ===== */
+@media screen {
+  .goal-card, .low-card { margin-top: 10px; }
+  .goal-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .goal-note { color: var(--muted); font-size: 10.5px; }
+  .goal-body { display: flex; gap: 14px; align-items: center; }
+  .goal-ring { position: relative; width: 96px; height: 96px; flex-shrink: 0; }
+  .goal-ring svg { width: 100%; height: 100%; }
+  .gr-track { fill: none; stroke: rgba(201,162,39,.20); stroke: color-mix(in srgb, var(--gold) 22%, transparent); stroke-width: 8; }
+  .gr-bar { fill: none; stroke: url(#goalGrad); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset .8s ease; }
+  .gr-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .gr-center b { font-size: 19px; color: var(--brand); }
+  body.theme-dark .gr-center b { color: #e9cd7c; }
+  .gr-center small { font-size: 9.5px; color: var(--muted); }
+  .goal-stats { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+  .goal-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--text); }
+  .goal-line b { font-size: 14px; color: var(--text); white-space: nowrap; }
+  .goal-line input { width: 118px; text-align: left; }
+  .goal-chip { display: inline-block; font-size: 11px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); background: var(--card); }
+  .goal-chip.up { color: #0a7a4a; border-color: rgba(10,122,74,.40); }
+  .goal-chip.down { color: #b91c1c; border-color: rgba(185,28,28,.40); }
+  .goal-chip.warn { color: #92400e; border-color: rgba(201,162,39,.50); background: rgba(233,205,124,.12); }
+  body.theme-dark .goal-chip.up { color: #7ddba9; }
+  body.theme-dark .goal-chip.down { color: #f8b4b4; }
+  .low-card .low-row { border-bottom: 1px dashed var(--border); }
+  .low-vals { color: #b91c1c; font-weight: 700; white-space: nowrap; }
+  body.theme-dark .low-vals { color: #f8b4b4; }
+}
+/* v5.7.5 (تکمیلی) — هویت قرمز کارت هشدار + طلایی کارت هدف */
+.low-card { border-color: rgba(185,28,28,.38); }
+.low-card h3 { color: #b91c1c; }
+body.theme-dark .low-card h3 { color: #f8b4b4; }
+.goal-card h3 { color: var(--brand); }
+body.theme-dark .goal-card h3 { color: #e9cd7c; }
+
+/* ===== v5.7.6 — آیکون‌های سریع داشبورد + مودال‌های هدف/کمبود + نقشه در تم تیره ===== */
+@media screen {
+  .ds-tools { position: absolute; top: 10px; left: 12px; display: flex; gap: 6px; z-index: 3; }
+  .ds-tool {
+    position: relative; width: 36px; height: 36px; border-radius: 12px;
+    border: 1px solid var(--border);
+    border-color: color-mix(in srgb, var(--gold) 45%, var(--border));
+    background: var(--card); font-size: 16px; line-height: 1; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 3px 10px rgba(0,0,0,.12);
+  }
+  .ds-tool:active { transform: scale(.93); }
+  .ds-tool-badge {
+    position: absolute; top: -6px; left: -6px; min-width: 17px; height: 17px;
+    border-radius: 999px; background: #dc2626; color: #fff; font-size: 10px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; padding: 0 4px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.3);
+  }
+  .goal-modal, .low-modal { max-height: 88vh; }
+  .goal-modal .goal-body, .low-modal .goal-body { margin-top: 6px; }
+
+  /* —— نقشه انبار: اصلاح کنتراست در تم شب/زمردی —— */
+  body.theme-dark #more-whmap div[style*="color:#666"],
+  body.theme-dark #whPanel div[style*="color:#64748b"],
+  body.theme-dark #whPanel div[style*="color:#475569"],
+  body.theme-dark #whUnplaced div[style*="color:#64748b"],
+  body.theme-dark #whUnplaced div[style*="color:#475569"],
+  body.theme-dark #whMapBox div[style*="color:#475569"] { color: var(--muted) !important; }
+  body.theme-dark #whPanel > div[style*="eff6ff"] { background: rgba(37, 66, 105, .38) !important; border-color: #3b82f6 !important; }
+  body.theme-dark #whPanel div[style*="color:#1d4ed8"] { color: #93c5fd !important; }
+  body.theme-dark #whPanel span[style*="color:#101012"] { color: var(--text) !important; }
+  body.theme-dark #whPanel > div[style*="f8fafc"] { background: rgba(255,255,255,.06) !important; }
+  body.theme-dark #whUnplaced details { background: rgba(255,255,255,.05) !important; }
+  body.theme-dark #whUnplaced div[style*="color:#15803d"] { color: #7ddba9 !important; }
+  body.theme-dark #whMapBox > div[style*="overflow-x"] { border-radius: 14px; box-shadow: 0 0 0 1px rgba(201,162,39,.35), 0 10px 26px rgba(0,0,0,.35); }
+  body.theme-dark #more-whmap .card { overflow-x: hidden; }
+}
+
+/* v5.7.6 (تکمیلی) — آیکون‌های SVG ابزار داشبورد */
+.ds-tool { color: var(--gold); }
+.ds-tool svg { width: 19px; height: 19px; display: block; }
+body.theme-dark .ds-tool { color: #e9cd7c; }
+
+/* v5.7.7 — پیشنهاد شماره‌ها + صفحه پیام مشتری (فقط نمایش؛ چاپ دست‌نخورده) */
+@media screen {
+  .wb-chips { display: flex; gap: 6px; overflow-x: auto; padding: 6px 0 2px; align-items: center; }
+  .wb-chips-lbl { font-size: 11px; color: var(--muted); flex: 0 0 auto; }
+  .wb-chip { flex: 0 0 auto; border: 1px solid #c9a227; background: transparent; color: inherit; border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .wb-chip-ph { font-size: 10px; opacity: .75; direction: ltr; display: inline-block; }
+  body.theme-dark .wb-chip { border-color: #e9cd7c; color: #f3e3b0; }
+  .cust-modal { max-width: 520px; }
+  .cm-head { margin-bottom: 8px; }
+  .cm-note { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .cm-row { display: flex; gap: 6px; margin-bottom: 6px; }
+  .cm-row input { flex: 1; }
+  #cmText { width: 100%; box-sizing: border-box; }
+  .cm-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .cm-actions .btn { flex: 1 1 44%; }
+  #cmWa { background: #25D366 !important; color: #fff !important; border: 0 !important; font-weight: 700; }
+  .cm-btn { border-color: #25D366 !important; color: #128C7E !important; font-weight: 700; }
+  body.theme-dark .cm-btn { color: #7ee2a8 !important; }
+}
+/* v5.7.8 — جعبه تعداد و واحدها در ردیف حواله (فقط نمایش) */
+@media screen {
+  .item-row { flex-wrap: wrap; }
+  .wb-step { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 9px; border: 1px solid #c9a227; background: transparent; color: inherit; font-size: 19px; font-weight: 700; cursor: pointer; line-height: 1; }
+  .wb-units { display: flex; gap: 4px; }
+  .wb-unit-chip { border: 1px solid #d1d5db; background: transparent; color: inherit; border-radius: 999px; padding: 7px 11px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .wb-unit-chip.active { border-color: #c9a227; background: rgba(201, 162, 39, .15); font-weight: 700; }
+  body.theme-dark .wb-step { border-color: #e9cd7c; color: #f3e3b0; }
+  body.theme-dark .wb-unit-chip { border-color: #4b5563; color: #e5e7eb; }
+  body.theme-dark .wb-unit-chip.active { border-color: #e9cd7c; color: #f3e3b0; background: rgba(233, 205, 124, .12); }
+}

@@ -207,7 +207,8 @@
     const wb = state.waybills.find(w => w.id === wbId); if (!wb) return;
     const lines = (wb.items || []).map((l, idx) => ({ l, idx, rem: tripRemaining_(wb, idx) })).filter(x => x.rem > 0);
     if (!lines.length) { toast('همه کالاهای این حواله بارگیری شده‌اند'); return; }
-    const viewOv = document.body.lastElementChild;
+    const __viewOv = (function () { const kids = document.body.children; for (let i = kids.length - 1; i >= 0; i--) { const el = kids[i]; if (el.tagName === 'DIV' && el.style && el.style.position === 'fixed' && (el.style.zIndex === '100003' || el.style.zIndex === '100005')) return el; } return null; })();
+    const viewOv = __viewOv;
     const ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100005;display:flex;align-items:flex-end;justify-content:center';
     const vopts = VEH.map(v => '<option value="' + v.k + '">' + v.i + ' ' + v.k + '</option>').join('');
@@ -277,7 +278,7 @@
       '<tfoot><tr style="font-weight:700"><td colspan="4" style="' + td + '">جمع این بارگیری</td><td style="' + td + '">' + faNum(cnt, 0) + '</td><td style="' + td + '"></td><td style="' + td + '"></td></tr></tfoot></table>' +
       '<div style="margin-top:8px;font-size:12px;display:flex;gap:14px;flex-wrap:wrap"><span>جمع تا این ماشین: <b>' + faNum(cumul, 0) + '</b> از <b>' + faNum(total, 0) + '</b> کارتن</span><span>بارگیری‌شده کل: <b>' + faNum(loadedAll, 0) + '</b></span><span>باقی‌مانده: <b>' + faNum(Math.max(0, total - loadedAll), 0) + '</b> کارتن</span></div>' +
       '<div style="margin-top:22px;display:flex;justify-content:flex-start"><div style="width:260px;text-align:center"><div style="font-size:12px;font-weight:700">Driver / Receiver Signature</div>' +
-        (trip.sig ? '<img src="' + trip.sig + '" style="height:70px;max-width:240px;margin-top:4px">' : '<div style="height:70px"></div>') +
+        (trip.sig ? '<img src="' + trip.sig + '" style="height:70px;max-width:240px;margin-top:4px">' + (trip.driver ? '<div style="font-size:12px;font-weight:700;margin-top:2px">' + esc(trip.driver) + '</div>' : '') : '<div style="height:70px"></div>') +
         '<div style="border-top:1px solid #111;margin-top:4px;font-size:11px;padding-top:2px">امضای راننده / تحویل‌گیرنده</div></div></div>' +
       footLogoHtml() + '</div>';
   };
@@ -303,7 +304,7 @@
         '<div style="display:flex;justify-content:space-between;font-size:12px"><b>' + vIcon(t.vt) + ' ماشین ' + faNum(i + 1, 0) + (t.vt ? ' · ' + esc(t.vt) : '') + '</b><span>' + esc(t.date || '') + ' ' + esc(t.time || '') + '</span></div>' +
         '<div style="font-size:12px;color:#444;margin-top:2px">راننده: ' + esc(t.driver || '—') + (t.phone ? ' · ' + esc(t.phone) : '') + ' · پلاک: ' + esc(t.plate || t.vehicle || '—') + (t.city ? ' · شهر: ' + esc(t.city) : '') + (t.receiver ? ' · تحویل‌گیرنده: ' + esc(t.receiver) : '') + '</div>' +
         '<div style="font-size:12px;margin-top:3px">' + (t.lines || []).map(l => { const item = (state.items || []).find(i => i.id === l.itemId) || {}; const pending = l.remainingAfter == null ? 0 : Number(l.remainingAfter); return '<div>' + esc(item.name || item.code || '') + ' × ' + faNum(l.cartons, 0) + ' کارتن' + (pending > 0 ? ' <span style="color:#92400e">(مانده: ' + faNum(pending, 0) + ')</span>' : '') + (l.reason ? ' <span style="color:#64748b">— ' + esc(l.reason) + '</span>' : '') + '</div>'; }).join('') + '</div>' +
-        (t.sig ? '<img src="' + t.sig + '" style="height:44px;margin-top:4px;background:#fff;border:1px solid #eee;border-radius:6px">' : '') +
+        (t.sig ? '<div style="margin-top:4px"><img src="' + t.sig + '" style="height:44px;background:#fff;border:1px solid #eee;border-radius:6px">' + (t.driver ? '<div style="font-size:11px;color:#555;margin-top:2px">امضای راننده: ' + esc(t.driver) + '</div>' : '') + '</div>' : '') +
         '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px"><button class="btn btn-outline btn-sm" onclick="printLoadingReceipt(\'' + wb.id + '\',\'' + t.id + '\')">🖨️ چاپ برگه</button><button class="btn btn-outline btn-sm" onclick="pdfLoadingReceipt(\'' + wb.id + '\',\'' + t.id + '\')">PDF و ارسال</button><button class="btn btn-outline btn-sm" onclick="deleteTrip_(\'' + wb.id + '\',\'' + t.id + '\')">حذف</button></div></div>').join('') : '<div style="font-size:12px;color:#64748b;margin-top:6px">هنوز بارگیری ثبت نشده است.</div>') +
       '</div>';
   };
@@ -381,7 +382,8 @@
     const wb = state.waybills.find(w => w.id === wbId); if (!wb) return;
     const lines = (wb.items || []).map((l, idx) => ({ l, idx, rem: tripRemaining_(wb, idx) })).filter(x => x.rem > 0);
     if (!lines.length) { toast('همه کالاهای این حواله بارگیری شده‌اند'); return; }
-    const viewOv = document.body.lastElementChild;
+    const __viewOv = (function () { const kids = document.body.children; for (let i = kids.length - 1; i >= 0; i--) { const el = kids[i]; if (el.tagName === 'DIV' && el.style && el.style.position === 'fixed' && (el.style.zIndex === '100003' || el.style.zIndex === '100005')) return el; } return null; })();
+    const viewOv = __viewOv;
     const dOpts = '<option value="">— انتخاب راننده —</option>' + drivers_().map(d => '<option value="' + d.id + '">' + esc(d.name) + ' · ' + esc(d.plate || '') + ' · ' + esc(d.city || '') + '</option>').join('') + '<option value="__new">+ راننده جدید</option>';
     const ov = openModal_('<div style="font-weight:700;color:#101012;font-size:16px">بارگیری ماشین — حواله ' + esc(wb.no) + '</div>' +
       '<select id="tpPick" style="margin-top:8px">' + dOpts + '</select>' +
@@ -553,6 +555,19 @@
   /* ---------- ۴) نقشه‌ی تمام‌صفحه ---------- */
   window.whFullToggle = function () {
     const on = !document.body.classList.contains('whFullMode');
+    const H = window.whMapHelpers_;
+    if (on) {
+      try {
+        if (H) {
+          const cur = H.pref().orient;
+          window.__whPrevOrient_ = cur === 'v' ? null : cur;
+          if (cur !== 'v') { H.setPref({ orient: 'v' }); H.render(); }
+        }
+      } catch (e) {}
+    } else if (window.__whPrevOrient_) {
+      try { if (H) { H.setPref({ orient: window.__whPrevOrient_ }); H.render(); } } catch (e) {}
+      window.__whPrevOrient_ = null;
+    }
     document.body.classList.toggle('whFullMode', on);
     const bar = $('whFullBar'); if (bar) bar.style.display = on ? 'flex' : 'none';
     const host = document.getElementById('whMapBox');
@@ -562,6 +577,7 @@
   };
   function mountFull_() {
     const sec = $('more-whmap'); if (!sec || $('whFullBtn')) return;
+    try { const kids = sec.querySelectorAll('.card > div'); for (let i = 0; i < kids.length; i++) { const kd = kids[i]; if (kd.id !== 'whPanel' && kd.id !== 'whMapBox' && kd.id !== 'whUnplaced' && kd.querySelector('input,button,select')) kd.classList.add('wh-keep'); } } catch (e) {}
     const b = document.createElement('button'); b.id = 'whFullBtn'; b.className = 'btn btn-primary btn-block'; b.style.marginTop = '8px'; b.textContent = '⛶ نمایش تمام‌صفحه نقشه';
     b.onclick = window.whFullToggle; sec.querySelector('.card').appendChild(b);
     const bar = document.createElement('div'); bar.id = 'whFullBar';
@@ -573,9 +589,13 @@
       'body.whFullMode #tab-more{display:block!important}' +
       'body.whFullMode #more-whmap{display:block!important;position:fixed;inset:0;z-index:100015;background:#fff;overflow:auto;padding:52px 6px 10px}' +
       'body.whFullMode #more-whmap .card{box-shadow:none;border:0}' +
-      'body.whFullMode #more-whmap .card > h3,body.whFullMode #more-whmap .card > div:not(#whMapBox){display:none}' +
+      'body.whFullMode #more-whmap .card > h3,body.whFullMode #more-whmap .card > div:not(#whMapBox):not(#whPanel):not(.wh-keep){display:none}' +
       'body.whFullMode #whMapBox{display:block}' +
-      'body.whFullMode #whMapBox svg{width:100%!important;max-height:calc(100vh - 70px)}';
+      'body.whFullMode #whMapBox svg{width:100%!important;height:auto!important;max-height:calc(100vh - 120px)!important;display:block;margin:0 auto}' +
+      'body.whFullMode #whMapBox{scroll-margin-top:64px}' +
+      'body.whFullMode #whFullBtn{display:none!important}' +
+      'body.whFullMode #whPanel{display:block!important;position:fixed;left:8px;right:8px;bottom:8px;z-index:100016;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px;padding:10px;margin:0;max-height:36vh;overflow:auto;box-shadow:0 -6px 20px rgba(0,0,0,.18)}' +
+      'body.whFullMode #whUnplaced{display:none!important}';
     document.head.appendChild(st);
   }
 
@@ -610,7 +630,7 @@
   const __open = window.openWaybillView;
   window.openWaybillView = function (id) {
     __open(id);
-    const ov = document.body.lastElementChild; if (!ov || ov.querySelector('#wvDelete')) return;
+    let ov = null; { const kids = document.body.children; for (let i = kids.length - 1; i >= 0; i--) { const el = kids[i]; if (el.tagName === 'DIV' && el.style && el.style.position === 'fixed' && el.style.zIndex === '100003' && el.querySelector('#wvClose')) { ov = el; break; } } } if (!ov || ov.querySelector('#wvDelete')) return;
     const close = ov.querySelector('#wvClose'); if (!close) return;
     const del = document.createElement('button'); del.id = 'wvDelete'; del.className = 'btn btn-outline'; del.style.cssText = 'flex:1;color:#b91c1c;border-color:#fca5a5'; del.textContent = '🗑️ حذف حواله';
     del.onclick = () => removeWaybillCompletely(id, () => ov.remove());
@@ -1746,7 +1766,8 @@
     let lowN = lows;
     if (!lowN && state.settings && state.settings.minStock) {
       lowN = (state.items || []).filter(i => {
-        const min = Number((state.settings.minStock || {})[i.size]) || 0;
+        const msx = (state.settings.minStock || {});
+        const min = Math.max(Number(msx[i.size]) || 0, Number(msx['#' + (i.code || '')]) || 0);
         return min > 0 && (Number(i.stockM2)||0) < min;
       }).length;
     }

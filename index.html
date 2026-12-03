@@ -74,7 +74,7 @@
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="backupJSON()">پشتیبان بگیر</button><button class="btn btn-outline btn-sm" onclick="hideBackupBanner()">بعداً</button></div>
     </div>
     <div style="margin:10px 12px;background:#fff;border-radius:10px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)">
-      <div style="display:flex;gap:6px"><input id="uniSearch" placeholder="جستجو: کالا، کد، سایز، مشتری، شماره حواله، همکار" oninput="runUniSearch()" style="flex:1" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('uniSearch', runUniSearch)">🎤</button></div>
+      <div style="display:flex;gap:6px"><input id="uniSearch" placeholder="جستجو: کالا، کد، سایز، مشتری، شماره حواله، همکار" oninput="runUniSearch()" style="flex:1" /><button type="button" class="btn btn-outline btn-sm" onclick="openScanner()" title="اسکن بارکد کالا">📷</button><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('uniSearch', runUniSearch)">🎤</button></div>
       <div id="uniResults" style="margin-top:8px"></div>
     </div>
     <div class="tab-content active" id="tab-inventory">
@@ -279,6 +279,7 @@
     <div class="tab-content" id="tab-more">
       <div class="card">
         <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-outline btn-sm" onclick="openLedger()" style="border-color:#c9a227;color:#c9a227;font-weight:700">💰 دفتر حساب مشتریان</button>
           <button class="btn btn-outline btn-sm" onclick="showMore('recon')">مغایرت با حسابداری</button>
           <button class="btn btn-outline btn-sm" onclick="showMore('cash')">صندوق انبار</button>
           <button class="btn btn-outline btn-sm" onclick="showMore('shift')">ساعت کار انباردارها</button>
@@ -298,11 +299,15 @@
           <h3>دفترچه تلفن</h3>
           <input id="bookSearch" placeholder="جستجوی نام، شهر یا شماره" oninput="renderBook()" />
           <div class="row" style="margin-top:8px">
-            <div><label>نوع</label><select id="bookType"><option value="driver">راننده</option><option value="colleague">همکار</option></select></div>
+            <div><label>نوع</label><select id="bookType"><option value="customer">مشتری</option><option value="driver">راننده</option><option value="colleague">همکار</option></select></div>
             <div><label>نام</label><input id="bookName" placeholder="نام" /></div>
           </div>
           <label>شماره تلفن</label><input id="bookPhone" type="tel" placeholder="09..." />
           <button class="btn btn-primary btn-block" onclick="saveBookEntry()">ذخیره شماره</button>
+          <label style="font-weight:700;margin-top:10px">ورود گروهی شماره‌ها</label>
+          <textarea id="bookBulk" rows="4" placeholder="هر خط: نام، شماره&#10;مثلاً: آقای محمدی، 09121234567"></textarea>
+          <button class="btn btn-outline btn-block" onclick="saveBookBulk_()">ذخیره همه با یک بار زدن</button>
+          <p style="font-size:11px;color:var(--muted);margin:6px 0 0">نام و شماره را با کاملا، ویرگول یا فاصله جدا کنید؛ با نوعِ انتخاب‌شده در منوی بالا ذخیره می‌شوند.</p>
         </div>
         <div class="card"><div id="bookList"></div></div>
       </div>
@@ -446,7 +451,36 @@
        <div class="card" id="backupStatus"></div>
        <div class="card"><h3>پیام‌ها و صدای برنامه</h3><div style="font-size:11px;color:#666;margin-bottom:6px">برای هر کار، متن یا صدای دلخواه خودتان را بگذارید. اگر خالی باشد، پیام پیش‌فرض نشان داده می‌شود.</div><div id="voiceCfgBox"></div></div>
        <div class="card"><h3>لحن برنامه</h3><button id="toneBtn" class="btn btn-outline btn-block" onclick="toggleTone()">لحن دوستانه / رسمی</button><div style="font-size:11px;color:#666;margin-top:4px">حالت دوستانه پیام‌ها را گرم‌تر و شاد می‌کند.</div></div>
-       <div class="card"><h3>نمایش</h3><button id="themeBtn" class="btn btn-outline btn-block" onclick="toggleTheme()">حالت شب / روز</button></div>
+       <div class="card"><h3>نمایش</h3><button id="themeBtn" class="btn btn-outline btn-block" onclick="toggleTheme()">حالت شب / روز</button><button id="accentBtn" class="btn btn-outline btn-block" onclick="toggleAccent()" style="margin-top:8px">💚 تم زمردی / زغالی</button><div style="font-size:11px;color:var(--muted);margin-top:4px">تم زمردی در حالت شب فعال است.</div></div>
+      <div class="card" id="fontColorCard">
+        <h3>🔤 فونت و رنگ نوشته‌ها</h3>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px">همه‌ی تنظیمات فونت و رنگ متن‌ها — برنامه، جدول‌ها، رسید و گزارش‌ها — یک‌جا.</div>
+        <label style="font-weight:700;margin-top:8px">فونت و نوشته‌ها</label>
+        <label>نوع فونت</label><select id="setFontFamily"><option value="Vazirmatn, Tahoma, sans-serif">Vazirmatn (پیش‌فرض)</option><option value="Tahoma, sans-serif">Tahoma</option><option value="Arial, sans-serif">Arial</option><option value="'Times New Roman', serif">Times New Roman</option><option value="Georgia, serif">Georgia</option></select>
+        <label>اندازه فونت (پیکسل)</label><input id="setFontSize" type="number" min="10" max="22" value="14" />
+        <label>رنگ نوشته‌ها</label><input id="setFontColor" type="color" value="#111111" />
+        <label>رنگ نوشته‌های سربرگ اصلی برنامه (بالای صفحه، جدا از بقیه)</label><input id="setAppHeaderColor" type="color" value="#ffffff" />
+        <div style="font-weight:700;margin-top:10px">رنگ‌های موجودی روزانه</div>
+        <label>رنگ نوشته نوار بالای هر شرکت</label><input id="setDBandText" type="color" value="#ffffff" />
+        <label>رنگ زمینه نوار هر سایز</label><input id="setDSizeBg" type="color" value="#f8f1e5" />
+        <label>رنگ نوشته نوار هر سایز</label><input id="setDSizeText" type="color" value="#241f18" />
+        <label>رنگ نوشته ردیف عنوان جدول</label><input id="setDHeadText" type="color" value="#ffffff" />
+        <div style="font-weight:700;margin-top:10px">فونت و رنگ جدول‌ها (رسید، موجودی روزانه)</div>
+        <label>نوع فونت جدول</label><select id="setTblFam"><option value="Vazirmatn, Tahoma, sans-serif">Vazirmatn</option><option value="Tahoma, Arial, sans-serif">Tahoma</option><option value="Arial, sans-serif">Arial</option><option value="'Times New Roman', serif">Times New Roman</option><option value="'Courier New', monospace">Courier New</option></select>
+        <label>اندازه فونت جدول (پیکسل)</label><input id="setTblSize" type="number" min="8" max="20" step="0.5" value="11.5" />
+        <label>ضخامت نوشته جدول</label><select id="setTblWeight"><option value="300">کم‌رنگ</option><option value="400">معمولی</option><option value="600">نیمه‌پررنگ</option><option value="700">پررنگ</option></select>
+        <label>رنگ نوشته جدول</label><input id="setTblColor" type="color" value="#111111" />
+        <label>ضخامت نوشته ردیف عنوان</label><select id="setTblHeadWeight"><option value="400">معمولی</option><option value="700" selected>پررنگ</option></select>
+        <label>رنگ نوشته ردیف عنوان</label><input id="setTblHeadColor" type="color" value="#ffffff" />
+        <label>رنگ زمینه ردیف عنوان</label><input id="setTblHeadBg" type="color" value="#201d1b" />
+        <div style="font-weight:700;margin-top:10px">رنگ‌های گزارش و سربرگ</div><label>رنگ زمینه ردیف سایز (نوار هر سایز)</label><input id="setSizeRowBg" type="color" value="#f8f1e5" /><label>رنگ نوشته ردیف سایز</label><input id="setSizeRowTx" type="color" value="#241f18" /><label>زمینهٔ سربرگ مشکی زغالی (ثابت برای یکپارچگی لوگو)</label><input id="setLetterBg" type="color" value="#111110" disabled />
+        <div style="font-weight:700;margin-top:10px">رنگ سربرگ‌ها (جدا از رنگ برنامه)</div><label>رنگ نوشته‌های سربرگ (بالای گزارش‌ها و رسیدها)</label><input id="setLetterColor" type="color" value="#e9c46a" />
+        <label>رنگ نوشته توضیحات زیر حواله</label><input id="setNoteColor" type="color" value="#111111" />
+        <label>رنگ زمینه کادر توضیحات</label><input id="setNoteBg" type="color" value="#ffffff" />
+        <label>رنگ نوشته‌های تاریخ و ساعت موجودی روزانه</label><input id="setDailyColor" type="color" value="#e9c46a" />
+        <button class="btn btn-outline btn-block" onclick="saveFontSettings()">اعمال فونت</button>
+      </div>
+
        <div class="card" id="reviewCard" style="border:2px solid #c9a227">
          <h3>بازبینی اطلاعات (برای مقایسه بعد از بازیابی)</h3>
          <div style="font-size:12px;color:#555;margin-bottom:6px">اگر برنامه پاک شد یا روی گوشی جدید بازیابی کردید، با این خلاصه مطمئن می‌شوید همه‌چیز برگشته است.</div>
@@ -471,38 +505,18 @@
         <textarea id="setAddress" rows="2"></textarea>
         <label>نام تنظیم‌کننده</label>
         <input id="setPreparer" value="Parsaeian" />
-        <label style="font-weight:700;margin-top:8px">فونت و نوشته‌ها</label>
-        <label>نوع فونت</label><select id="setFontFamily"><option value="Vazirmatn, Tahoma, sans-serif">Vazirmatn (پیش‌فرض)</option><option value="Tahoma, sans-serif">Tahoma</option><option value="Arial, sans-serif">Arial</option><option value="'Times New Roman', serif">Times New Roman</option><option value="Georgia, serif">Georgia</option></select>
-        <label>اندازه فونت (پیکسل)</label><input id="setFontSize" type="number" min="10" max="22" value="14" />
-        <label>رنگ نوشته‌ها</label><input id="setFontColor" type="color" value="#111111" />
-        <label>رنگ نوشته‌های سربرگ اصلی برنامه (بالای صفحه، جدا از بقیه)</label><input id="setAppHeaderColor" type="color" value="#ffffff" />
-        <div style="font-weight:700;margin-top:10px">رنگ‌های موجودی روزانه</div>
-        <label>رنگ نوشته نوار بالای هر شرکت</label><input id="setDBandText" type="color" value="#ffffff" />
-        <label>رنگ زمینه نوار هر سایز</label><input id="setDSizeBg" type="color" value="#f8f1e5" />
-        <label>رنگ نوشته نوار هر سایز</label><input id="setDSizeText" type="color" value="#241f18" />
-        <label>رنگ نوشته ردیف عنوان جدول</label><input id="setDHeadText" type="color" value="#ffffff" />
-        <div style="font-weight:700;margin-top:10px">فونت و رنگ جدول‌ها (رسید، موجودی روزانه)</div>
-        <label>نوع فونت جدول</label><select id="setTblFam"><option value="Vazirmatn, Tahoma, sans-serif">Vazirmatn</option><option value="Tahoma, Arial, sans-serif">Tahoma</option><option value="Arial, sans-serif">Arial</option><option value="'Times New Roman', serif">Times New Roman</option><option value="'Courier New', monospace">Courier New</option></select>
-        <label>اندازه فونت جدول (پیکسل)</label><input id="setTblSize" type="number" min="8" max="20" step="0.5" value="11.5" />
-        <label>ضخامت نوشته جدول</label><select id="setTblWeight"><option value="300">کم‌رنگ</option><option value="400">معمولی</option><option value="600">نیمه‌پررنگ</option><option value="700">پررنگ</option></select>
-        <label>رنگ نوشته جدول</label><input id="setTblColor" type="color" value="#111111" />
-        <label>ضخامت نوشته ردیف عنوان</label><select id="setTblHeadWeight"><option value="400">معمولی</option><option value="700" selected>پررنگ</option></select>
-        <label>رنگ نوشته ردیف عنوان</label><input id="setTblHeadColor" type="color" value="#ffffff" />
-        <label>رنگ زمینه ردیف عنوان</label><input id="setTblHeadBg" type="color" value="#201d1b" />
-        <div style="font-weight:700;margin-top:10px">رنگ‌های گزارش و سربرگ</div><label>رنگ زمینه ردیف سایز (نوار هر سایز)</label><input id="setSizeRowBg" type="color" value="#f8f1e5" /><label>رنگ نوشته ردیف سایز</label><input id="setSizeRowTx" type="color" value="#241f18" /><label>زمینهٔ سربرگ مشکی زغالی (ثابت برای یکپارچگی لوگو)</label><input id="setLetterBg" type="color" value="#111110" disabled />
-        <div style="font-weight:700;margin-top:10px">رنگ سربرگ‌ها (جدا از رنگ برنامه)</div><label>رنگ نوشته‌های سربرگ (بالای گزارش‌ها و رسیدها)</label><input id="setLetterColor" type="color" value="#e9c46a" />
-        <button class="btn btn-outline btn-block" onclick="saveFontSettings()">اعمال فونت</button>
+        
         <label>📱 شماره موبایل مسئول انبار</label>
         <input id="setPhone" placeholder="شماره مسئول انبار (روی سربرگ و رسید چاپ می‌شود)" />
         <label>توضیحات زیر حواله (چند خطی، روی رسید چاپ می‌شود)</label>
         <textarea id="setFooter" rows="2" placeholder="مثلاً: بار پس از خروج از انبار به عهده خریدار است."></textarea>
-        <label>رنگ نوشته توضیحات زیر حواله</label><input id="setNoteColor" type="color" value="#111111" />
-        <label>رنگ زمینه کادر توضیحات</label><input id="setNoteBg" type="color" value="#ffffff" />
+        
+        
         <label>متن زیر لوگو در سربرگ (لاتین)</label><input id="setLetterLatin" placeholder="AMIN TILE" />
         <label>متن زیر عنوان سربرگ (لاتین)</label><input id="setLetterSub" placeholder="Yazd Warehouse" />
         <label>تاریخ سربرگ موجودی روزانه</label><input id="setDailyDate" placeholder="مثلاً ۲۱ آبان ۱۴۰۵" />
         <label>ساعت سربرگ موجودی روزانه</label><input id="setDailyTime" placeholder="مثلاً ۰۸:۰۰" />
-        <label>رنگ نوشته‌های تاریخ و ساعت موجودی روزانه</label><input id="setDailyColor" type="color" value="#e9c46a" />
+        
         <label>نام تنظیم‌کننده در موجودی روزانه: بالا یا پایین گزارش</label><select id="setPrepPos"><option value="top">بالای گزارش</option><option value="bottom">پایین گزارش</option></select>
         <label>امضا یا مهر تنظیم‌کننده (فایل PNG شفاف، اختیاری)</label>
         <input id="setPrepSig" type="file" accept="image/png" onchange="savePrepSig(this)" /><button class="btn btn-outline btn-sm" style="margin-top:4px" onclick="clearImg('prepSig')">حذف این تصویر</button>
@@ -657,5 +671,6 @@
 
   <script src="./app.js" defer></script>
   <script src="./addons.js" defer></script>
+  <script src="./scanner.js" defer></script>
 </body>
 </html>

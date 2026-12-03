@@ -1,10 +1,12 @@
-const CACHE = 'amin-anbar-v5.7';
+const CACHE = 'amin-anbar-v5.7.8-receipt';
 const FILES = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './addons.js',
+  './scanner.js',
+  './html5-qrcode.min.js',
   './logo.js',
   './amin-logo.jpg',
   './amin-emblem.png',
