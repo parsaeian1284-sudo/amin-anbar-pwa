@@ -24,7 +24,7 @@
 <body class="theme-dark">
 
   <section id="cloudPanel" dir="rtl">
-    <div id="cloudLoginBrand" class="cloud-login-brand"><img src="./amin-logo.jpg" alt="لوگوی انبار امین"><strong>اتصال آنلاین انبار امین</strong></div>
+    <div id="cloudLoginBrand" class="cloud-login-brand"><img src="./amin-emblem.png" alt="نشان طلایی انبار امین"><strong>اتصال آنلاین انبار امین</strong></div>
     <div class="cloud-row" id="cloudLoginFields">
       <input id="cloudEmail" type="email" autocomplete="username" placeholder="ایمیل حساب مدیر">
       <input id="cloudPassword" type="password" autocomplete="current-password" placeholder="رمز عبور">
@@ -57,29 +57,29 @@
   <div class="header">
     <div class="header-inner">
       <div class="logo-wrap">
-        <div class="logo-area"><img src="./amin-emblem-512.png" alt="ارم امین" /></div>
+        <div class="logo-area"><img src="./amin-emblem.png" alt="نشان طلایی انبار امین" /></div>
       </div>
       <div class="header-title">
         <h1>انبار کاشی امین میبد</h1>
         <p class="subtitle-fa">انبار یزد</p>
       </div>
-      <div style="width:56px"></div>
+      <div style="width:52px"></div>
     </div>
   </div>
 
   <div class="main" id="main">
     <!-- ========== TAB: موجودی ========== -->
-    <div id="backupBanner" class="backup-banner" style="display:none">
+    <div id="backupBanner" style="display:none;background:#fff7e6;border:1px solid #f5c518;border-radius:10px;padding:10px;margin:10px 12px;font-size:13px">
       <div>وقت پشتیبان هفتگی است. اطلاعات فقط روی همین گوشی ذخیره می‌شود.</div>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="backupJSON()">پشتیبان بگیر</button><button class="btn btn-outline btn-sm" onclick="hideBackupBanner()">بعداً</button></div>
     </div>
-    <div class="card uni-search-card">
+    <div style="margin:10px 12px;background:#fff;border-radius:10px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)">
       <div style="display:flex;gap:6px"><input id="uniSearch" placeholder="جستجو: کالا، کد، سایز، مشتری، شماره حواله، همکار" oninput="runUniSearch()" style="flex:1" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('uniSearch', runUniSearch)">🎤</button></div>
       <div id="uniResults" style="margin-top:8px"></div>
     </div>
     <div class="tab-content active" id="tab-inventory">
       <div id="seasonBanner"></div>
-      <div class="card guide-card"><h3>🧭 راهنمای جایگاه</h3><div style="display:flex;gap:6px"><input id="locSearch" placeholder="اسم یا کد کالا را بنویسید" style="flex:1"><button class="btn btn-primary" onclick="showLocationGuide()">بیاب!</button></div><div id="locGuideOut" style="margin-top:8px"></div></div>
+      <div class="card" style="border:2px dashed #f59e0b;background:#fffbeb"><h3>🧭 راهنمای جایگاه</h3><div style="display:flex;gap:6px"><input id="locSearch" placeholder="اسم یا کد کالا را بنویسید" style="flex:1"><button class="btn btn-primary" onclick="showLocationGuide()">بیاب!</button></div><div id="locGuideOut" style="margin-top:8px"></div></div>
       <div class="card"><h3>نقشه جایگاه</h3><div style="font-size:12px;color:var(--muted);margin-bottom:6px">هر کادر یک جایگاه است؛ پررنگ‌تر یعنی متراژ بیشتر.</div><button class="btn btn-outline btn-block" onclick="document.getElementById('locMap').innerHTML=locationMapHtml()">نمایش نقشه جایگاه</button><div id="locMap" style="margin-top:8px"></div></div>
 
       <div class="card">
@@ -153,7 +153,6 @@
             <tbody id="invBody"></tbody>
           </table>
         </div>
-        <p class="inv-swipe-hint">برای ویرایش، کارتکس یا بایگانی، روی ردیف به راست بکشید</p>
         <div class="row" style="margin-top:10px">
           <button class="btn btn-outline btn-sm" onclick="openStockMovementHistory()">گردش موجودی</button>
           <button class="btn btn-outline btn-sm" onclick="exportInventoryExcel()">خروجی اکسل موجودی</button>
@@ -490,7 +489,7 @@
         <label>ضخامت نوشته ردیف عنوان</label><select id="setTblHeadWeight"><option value="400">معمولی</option><option value="700" selected>پررنگ</option></select>
         <label>رنگ نوشته ردیف عنوان</label><input id="setTblHeadColor" type="color" value="#ffffff" />
         <label>رنگ زمینه ردیف عنوان</label><input id="setTblHeadBg" type="color" value="#201d1b" />
-        <div style="font-weight:700;margin-top:10px">رنگ‌های گزارش و سربرگ</div><label>رنگ زمینه ردیف سایز (نوار هر سایز)</label><input id="setSizeRowBg" type="color" value="#f8f1e5" /><label>رنگ نوشته ردیف سایز</label><input id="setSizeRowTx" type="color" value="#241f18" /><label>رنگ زمینه کادر سربرگ</label><input id="setLetterBg" type="color" value="#101012" />
+        <div style="font-weight:700;margin-top:10px">رنگ‌های گزارش و سربرگ</div><label>رنگ زمینه ردیف سایز (نوار هر سایز)</label><input id="setSizeRowBg" type="color" value="#f8f1e5" /><label>رنگ نوشته ردیف سایز</label><input id="setSizeRowTx" type="color" value="#241f18" /><label>زمینهٔ سربرگ مشکی زغالی (ثابت برای یکپارچگی لوگو)</label><input id="setLetterBg" type="color" value="#111110" disabled />
         <div style="font-weight:700;margin-top:10px">رنگ سربرگ‌ها (جدا از رنگ برنامه)</div><label>رنگ نوشته‌های سربرگ (بالای گزارش‌ها و رسیدها)</label><input id="setLetterColor" type="color" value="#e9c46a" />
         <button class="btn btn-outline btn-block" onclick="saveFontSettings()">اعمال فونت</button>
         <label>📱 شماره موبایل مسئول انبار</label>

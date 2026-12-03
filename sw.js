@@ -1,4 +1,4 @@
-const CACHE = 'amin-anbar-v5.5-ui';
+const CACHE = 'amin-anbar-v5.6';
 const FILES = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const FILES = [
   './addons.js',
   './logo.js',
   './amin-logo.jpg',
+  './amin-emblem.png',
   './cloud-config.js',
   './manifest.json',
   './viewer.html',
