@@ -2097,7 +2097,7 @@ body.theme-dark #dailyStats .lbl { color: #c0ccdb !important; opacity: 1 !import
 /* v4.9: جدول‌های موجودی و گزارش داخل عرض صفحه جا می‌شوند؛ همه‌ی ستون‌ها از جمله دکمه‌ی حذف دیده می‌شوند */
 .tab-content table, .more-part table { min-width: 0 !important; width: 100% !important; table-layout: fixed !important; }
 .tab-content table td, .tab-content table th, .more-part table td, .more-part table th { font-size: 11px; padding: 4px 2px; word-break: break-word; overflow-wrap: anywhere; white-space: normal !important; }
-.tab-content div:has(> table), .more-part div:has(> table) { overflow-x: hidden !important; }
+.tab-content div:has(> table):not(.table-wrap), .more-part div:has(> table):not(.table-wrap) { overflow-x: hidden !important; }
 .tab-content table td .btn, .more-part table td .btn { display: block !important; width: 100% !important; max-width: 100%; white-space: normal; margin: 2px 0; font-size: 10px; padding: 3px 2px; }
 .tab-content table td:last-child, .more-part table td:last-child { width: 64px; }
 
@@ -2349,3 +2349,62 @@ body.theme-dark { background:#111110; }
 body.theme-dark { background:#111110 !important; }
 
 body.theme-dark .header { background:#111110 !important; border-bottom:0 !important; }
+
+/* v5.7 repair: keep the inventory scroller from inheriting a legacy overflow:hidden rule. */
+.tab-content div.inventory-table-wrap:has(> #invTable) {
+  display:block !important;
+  width:100% !important;
+  max-width:100% !important;
+  overflow-x:auto !important;
+  overflow-y:hidden !important;
+  touch-action:pan-x pan-y;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+}
+
+/* Print documents use paper-white data areas; brand charcoal is reserved for the top header. */
+@media print {
+  html, body, #receipt, #receipt .bw, #receipt .bw > div {
+    background:#fff !important;
+    color:#111 !important;
+  }
+  #receipt .lh {
+    background:#111110 !important;
+    color:#f4f0e6 !important;
+    border-radius:0 !important;
+    border-bottom:2px solid #c9a227 !important;
+  }
+  #receipt table { background:#fff !important; color:#111 !important; }
+  #receipt tbody td, #receipt tfoot td {
+    background:#fff !important;
+    color:#111 !important;
+    border-color:#cbd5e1 !important;
+  }
+  #receipt thead th {
+    background:#201d1b !important;
+    color:#f0d77e !important;
+    border-color:#5a4b2c !important;
+  }
+  #receipt .dsize, #receipt .dsize td {
+    background:#f8f1e5 !important;
+    color:#241f18 !important;
+  }
+  #receipt tr[style*="#fde2e2"], #receipt tr[style*="#fde2e2"] td {
+    background:#fde2e2 !important;
+    color:#991b1b !important;
+  }
+  .inventory-table-wrap, .daily-table-wrap { overflow:visible !important; }
+}
+
+/* html2pdf renders outside @media print, so give its export canvas the same paper palette. */
+#pdf-temp { background:#fff !important; color:#111 !important; }
+#pdf-temp .lh { background:#111110 !important; color:#f4f0e6 !important; }
+#pdf-temp table { background:#fff !important; color:#111 !important; }
+#pdf-temp tbody td, #pdf-temp tfoot td {
+  background:#fff !important;
+  color:#111 !important;
+  border-color:#cbd5e1 !important;
+}
+#pdf-temp thead th { background:#201d1b !important; color:#f0d77e !important; }
+#pdf-temp .dsize, #pdf-temp .dsize td { background:#f8f1e5 !important; color:#241f18 !important; }
+#pdf-temp tr[style*="#fde2e2"], #pdf-temp tr[style*="#fde2e2"] td { background:#fde2e2 !important; color:#991b1b !important; }

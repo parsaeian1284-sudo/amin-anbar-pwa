@@ -2342,13 +2342,15 @@
     }
     function buildIncomingHtml(rec) {
       let c = 0, m = 0;
+      const gradeVisible = showOpt('rGrade');
+      const labelSpan = gradeVisible ? 4 : 3;
       const rows = (rec.items || []).map(l => {
         const it = state.items.find(i => i.id === l.itemId) || {};
         const m2 = l.m2 || (l.cartons * (it.m2PerCarton || 0));
         c += l.cartons; m += m2;
         const td = 'border:1px solid #cbd5e1;padding:5px;text-align:center';
         return '<tr><td style="' + td + '">' + esc(l.code || it.code || '') + '</td><td style="' + td + ';text-align:right">' + esc(l.name || it.name || '') + '</td>' +
-          '<td style="' + td + '">' + esc(l.size || it.size || '') + '</td>' + (showOpt('rGrade') ? '<td style="' + td + '">' + esc(gradeShow(it.grade)) + '</td>' : '') + '' +
+          '<td style="' + td + '">' + esc(l.size || it.size || '') + '</td>' + (gradeVisible ? '<td style="' + td + '">' + esc(gradeShow(it.grade)) + '</td>' : '') + '' +
           '<td style="' + td + '">' + fmtC(l.cartons) + '</td><td style="' + td + '">' + faNum(m2) + '</td></tr>';
       }).join('');
       const th = 'border:1px solid #101012;padding:6px;background:#201d1b;color:#fff';
@@ -2361,7 +2363,7 @@
         '<table style="width:100%;border-collapse:collapse;font-size:11.5px"><thead><tr>' +
           '<th style="' + th + '">کد</th><th style="' + th + '">نام طرح</th><th style="' + th + '">سایز</th>' + (showOpt('rGrade') ? '<th style="' + th + '">گرید</th>' : '') + '<th style="' + th + '">کارتن</th><th style="' + th + '">متراژ</th>' +
           '</tr></thead><tbody>' + rows + '</tbody>' +
-          '<tfoot><tr style="font-weight:700"><td colspan="4" style="border:1px solid #cbd5e1;padding:5px;text-align:center">جمع</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:center">' + fmtC(c) + '</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:center">' + faNum(m) + '</td></tr></tfoot></table>' +
+          '<tfoot><tr style="font-weight:700"><td colspan="' + labelSpan + '" style="border:1px solid #cbd5e1;padding:5px;text-align:center">جمع</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:center">' + fmtC(c) + '</td><td style="border:1px solid #cbd5e1;padding:5px;text-align:center">' + faNum(m) + '</td></tr></tfoot></table>' +
         '<div style="margin-top:10px;font-size:12px">راننده و ماشین: ' + esc(rec.driver || '-') + '</div>' +
         (rec.notes ? '<div style="margin-top:4px;font-size:12px">توضیح: ' + esc(rec.notes) + '</div>' : '') +
         '<div style="display:flex;gap:20px;margin-top:22px">' +
@@ -3330,20 +3332,22 @@
     function printHtmlNow(html) {
       let st = document.getElementById('printCss');
       if (!st) { st = document.createElement('style'); st.id = 'printCss'; document.head.appendChild(st); }
-      st.textContent = '@media print { body, #receipt { color:#f4f0e6 !important; font-family:' + ((state.settings.font && state.settings.font.family) || 'Vazirmatn, Tahoma, sans-serif') + ' !important; font-size:' + ((state.settings.font && state.settings.font.size) || 14) + 'px !important; background:#111110 !important; }' +
-        ' body { background:#111110 !important; } body > *:not(#receipt) { display:none !important; }' +
-        ' #receipt { display:block !important; position:static !important; width:100% !important; min-height:100vh !important; background:#111110 !important; color:#f4f0e6 !important; padding:0 !important; }' +
-        ' #receipt .bw, #receipt .bw > div, #receipt .lh { background:#111110 !important; color:#f4f0e6 !important; }' +
-        ' #receipt .bw * { color:#f4f0e6 !important; border-color:#5a4b2c !important; }' +
-        ' #receipt table, #receipt tr, #receipt td { background-color:#111110 !important; } #receipt th { background:#211b10 !important; color:#edce76 !important; }' +
-        ' #receipt .lh { border-radius:0 !important; border-bottom:2px solid #c9a227 !important; } #receipt img { background:transparent !important; }' +
+      st.textContent = '@media print { html, body, body.theme-dark, #receipt { color:#111 !important; font-family:' + ((state.settings.font && state.settings.font.family) || 'Vazirmatn, Tahoma, sans-serif') + ' !important; font-size:' + ((state.settings.font && state.settings.font.size) || 14) + 'px !important; background:#fff !important; }' +
+        ' body, body.theme-dark { background:#fff !important; } body > *:not(#receipt) { display:none !important; }' +
+        ' #receipt { display:block !important; position:static !important; width:100% !important; min-height:0 !important; background:#fff !important; color:#111 !important; padding:0 !important; }' +
+        ' #receipt .bw, #receipt .bw > div { background:#fff !important; color:#111 !important; }' +
+        ' #receipt .lh { background:#111110 !important; color:#f4f0e6 !important; border-radius:0 !important; border-bottom:2px solid #c9a227 !important; }' +
+        ' #receipt table { width:100% !important; max-width:100% !important; table-layout:auto !important; border-collapse:collapse !important; background:#fff !important; color:#111 !important; }' +
+        ' #receipt tbody td, #receipt tfoot td { background:#fff !important; color:#111 !important; border-color:#cbd5e1 !important; overflow-wrap:anywhere; }' +
+        ' #receipt thead th { background:#201d1b !important; color:#edce76 !important; border-color:#5a4b2c !important; }' +
+        ' #receipt img { background:transparent !important; }' +
         ' #receipt img.wm { opacity:0.22 !important; filter:none !important; -webkit-filter:none !important; mix-blend-mode:normal !important; }' +
-        ' @page { size:A4; margin:10mm; background:#111110; } * { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; } tr { page-break-inside:avoid; } }';
+        ' @page { size:A4; margin:10mm; background:#fff; } * { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; } tr { page-break-inside:avoid; } }';
       st.textContent += tblCss();
       st.textContent += '.lh, .lh * { color: ' + (state.settings.letterColor || '#e9c46a') + ' !important; }';
       st.textContent += '.dband span, .dband div { color: inherit !important; }';
       st.textContent += '.header-title, .header-title * { color: ' + (state.settings.appHeaderColor || '#ffffff') + ' !important; }';
-      st.textContent += '.dband, .dband * { color: ' + ((state.settings.dStyle||{}).bandText || '#ffffff') + ' !important; } .dsize, .dsize td { background-color: ' + ((state.settings.dStyle||{}).sizeBg || '#f8f1e5') + ' !important; color: ' + ((state.settings.dStyle||{}).sizeText || '#241f18') + ' !important; } .dhead th, .dhead td { color: ' + ((state.settings.dStyle||{}).headText || '#ffffff') + ' !important; }';
+      st.textContent += '.dband, .dband * { color: ' + ((state.settings.dStyle||{}).bandText || '#ffffff') + ' !important; } #receipt .dsize, #receipt .dsize td { background-color: ' + ((state.settings.dStyle||{}).sizeBg || '#f8f1e5') + ' !important; color: ' + ((state.settings.dStyle||{}).sizeText || '#241f18') + ' !important; } #receipt .dhead th, #receipt .dhead td { color: ' + ((state.settings.dStyle||{}).headText || '#ffffff') + ' !important; }';
       const el = document.getElementById('receipt');
       el.innerHTML = '<div class="bw">' + html + '</div>';
       el.style.display = 'block';
