@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1d1d1f" />
+  <meta name="apple-mobile-web-app-title" content="انبار امین" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="application-name" content="انبار امین" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>انبار کاشی امین میبد</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+  <link rel="stylesheet" href="./styles.css" />
+<style id="themeUiCss">
+/* v5.8.0 — تنظیمات رنگ و فونت بخش‌ها: همه با var() خوانده می‌شوند */
+:root { --sec-head-bg: #1d1d1f; --sec-head-tx: #ffffff; --card-bg: #ffffff; --card-tx: #1f2937; --nav-tx: #3f3f46; --nav-bg: #ffffff; --nav-on: #1d1d1f; --bar-bg: #ffffff; --bar-tx: #3f3f46; --bar-on: #1d1d1f; --load-bg: #1d1d1f; --load-tx: #ffffff; --footer-tx: #6b6b70; --footer-bg: transparent; --footer-size: 12px; }
+body.theme-dark { --sec-head-bg: #1c1c1f; --sec-head-tx: #ffe9b8; --card-bg: #1c1c1f; --card-tx: #e5e7eb; --nav-tx: #a1a1aa; --nav-bg: #0e0e10; --nav-on: #e9c46a; --bar-bg: #0e0e10; --bar-tx: #a1a1aa; --bar-on: #e9c46a; --load-bg: #1c1c1f; --load-tx: #ffe9b8; --footer-tx: #a1a1aa; --footer-bg: transparent; }
+.app-card { background: var(--card-bg) !important; color: var(--card-tx) !important; border: 1px solid rgba(29,29,31,.35); box-shadow: 0 6px 18px rgba(15,25,45,.10); }
+body.theme-dark .app-card { border-color: rgba(233,203,126,.3); }
+.app-card h3 { color: var(--sec-head-tx) !important; background: linear-gradient(90deg, var(--sec-head-bg), rgba(0,0,0,.18)) !important; padding: 9px 12px !important; margin: -14px -14px 10px !important; border-radius: 14px 14px 0 0 !important; border-bottom: 2px solid #c9a227 !important; font-weight: 800 !important; }
+.app-card label { color: var(--card-tx) !important; font-weight: 600; }
+.app-card input, .app-card select, .app-card textarea { color: #101826 !important; background: #fbfbfa !important; border: 1px solid rgba(22,50,95,.35) !important; }
+.app-card .btn-outline { color: var(--sec-head-bg) !important; border-color: var(--sec-head-bg) !important; background: transparent !important; }
+.bottom-nav, .nav-bar { background: var(--nav-bg) !important; border-top: 1px solid rgba(201,162,39,.4) !important; }
+.bottom-nav .nav-btn, .nav-bar .nav-btn { color: var(--nav-tx) !important; }
+.bottom-nav .nav-btn.active, .nav-bar .nav-btn.active { color: var(--nav-on) !important; font-weight: 800 !important; }
+.bottom-nav .nav-btn.active .nav-ico, .nav-bar .nav-btn.active .nav-ico { color: var(--nav-on) !important; }
+#backupStatus, .backup-banner { background: var(--bar-bg) !important; color: var(--bar-tx) !important; }
+#backupStatus h3, .backup-banner h3 { color: var(--sec-head-tx) !important; background: var(--sec-head-bg) !important; padding: 9px 12px !important; border-radius: 12px !important; border-bottom: 2px solid #c9a227 !important; }
+#backupStatus button, .backup-banner button { color: #fff !important; background: var(--load-bg) !important; border: none !important; }
+.load-bar { background: color-mix(in srgb, var(--load-bg) 18%, var(--card-bg, #fff)) !important; }
+.load-bar > span { background: linear-gradient(90deg, var(--load-bg), color-mix(in srgb, var(--load-bg) 60%, #e9c46a)) !important; color: var(--load-tx) !important; }
+.load-bar-meta { color: var(--load-tx) !important; }
+.app-footer { color: var(--footer-tx) !important; background: var(--footer-bg) !important; font-size: var(--footer-size) !important; text-align: center; padding: 14px 10px 22px; }
+.app-footer .fbrand { color: var(--footer-tx) !important; font-weight: 800; letter-spacing: .5px; }
+#themePartsCard label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+#themePartsCard input[type=color] { width: 64px; height: 36px; padding: 2px; border: 1px solid rgba(29,29,31,.4); border-radius: 10px; background: #fbfbfa; flex: none; cursor: pointer; }
+#themePartsCard input[type=number] { width: 90px; flex: none; }
+#themePartsCard .tp-sec { font-weight: 800; color: var(--sec-head-bg); margin-top: 14px; padding-bottom: 4px; border-bottom: 1px dashed rgba(201,162,39,.65); }
+body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bottom-color: rgba(233,203,126,.4); }
+</style>
+
+<script src="./cloud-config.js" defer></script>
+  <script src="./logo.js" defer></script>
+</head>
+<body class="theme-dark">
+
+  <section id="cloudPanel" dir="rtl">
+    <div id="cloudLoginBrand" class="cloud-login-brand"><img src="./amin-emblem.png" alt="نشان طلایی انبار امین"><strong>اتصال آنلاین انبار امین</strong></div>
+    <div class="cloud-row" id="cloudLoginFields">
+      <input id="cloudEmail" type="email" autocomplete="username" placeholder="ایمیل حساب مدیر">
+      <input id="cloudPassword" type="password" autocomplete="current-password" placeholder="رمز عبور">
+      <button id="cloudLoginBtn" type="button" onclick="cloudLogin()">ورود مدیر</button>
+    </div>
+    <div class="cloud-row" id="cloudActions" style="display:none">
+      <button id="cloudPullBtn" type="button" onclick="cloudPull()">دریافت از سرور</button>
+      <button id="cloudPushBtn" type="button" onclick="cloudPush()">ارسال نسخه فعلی به سرور</button>
+      <button id="cloudLogoutBtn" type="button" onclick="cloudLogout()">خروج</button>
+    </div>
+    <div id="cloudStatus" role="status">در حال آماده‌سازی اتصال آنلاین انبار امین...</div>
+  </section>
+
+  <section id="inventoryViewer" dir="rtl" style="display:none;padding:14px;max-width:900px;margin:0 auto;width:100%">
+    <h2 style="color:#1d1d1f;margin:8px 0">موجودی انبار امین</h2>
+    <p id="viewerUpdated" style="font-size:12px;color:#666">برای مشاهده آخرین موجودی، دریافت از سرور را بزنید.</p>
+    <input id="viewerSearch" type="search" placeholder="جستجوی کد یا نام کالا..." oninput="renderCloudInventory()"
+      style="width:100%;padding:11px;border:1px solid #ccd2dc;border-radius:9px;font:inherit;margin:8px 0 12px">
+    <div style="overflow:auto;background:#fff;border:1px solid #e5e7eb;border-radius:10px">
+      <table style="width:100%;border-collapse:collapse;min-width:520px">
+        <thead><tr style="background:#f8f1e5">
+          <th style="padding:10px">کد</th><th style="padding:10px">نام کالا</th><th style="padding:10px">سایز</th>
+          <th style="padding:10px">درجه</th><th style="padding:10px">برند</th><th style="padding:10px">موجودی (مترمربع)</th>
+        </tr></thead>
+        <tbody id="viewerInventoryRows"><tr><td colspan="6" style="padding:18px;text-align:center">هنوز موجودی دریافت نشده است.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="header">
+    <div class="header-inner">
+      <div class="logo-wrap">
+        <div class="logo-area"><img src="./amin-emblem.png" alt="نشان طلایی انبار امین" /></div>
+      </div>
+      <div class="header-title">
+        <h1>انبار کاشی امین میبد</h1>
+        <p class="subtitle-fa">انبار یزد</p>
+      </div>
+      <div style="width:52px"></div>
+    </div>
+  </div>
+
+  <div class="main" id="main">
+    <!-- ========== TAB: موجودی ========== -->
+    <div id="backupBanner" style="display:none;background:#fff7e6;border:1px solid #f5c518;border-radius:10px;padding:10px;margin:10px 12px;font-size:13px">
+      <div>وقت پشتیبان هفتگی است. اطلاعات فقط روی همین گوشی ذخیره می‌شود.</div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="backupJSON()">پشتیبان بگیر</button><button class="btn btn-outline btn-sm" onclick="hideBackupBanner()">بعداً</button></div>
+    </div>
+    <div style="margin:10px 12px;background:#fff;border-radius:10px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)">
+      <div style="display:flex;gap:6px"><input id="uniSearch" placeholder="جستجو: کالا، کد، سایز، مشتری، شماره حواله، همکار" oninput="runUniSearch()" style="flex:1" /><button type="button" class="btn btn-outline btn-sm" onclick="openScanner()" title="اسکن بارکد کالا">📷</button><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('uniSearch', runUniSearch)">🎤</button></div>
+      <div id="uniResults" style="margin-top:8px"></div>
+    </div>
+    <div class="tab-content active" id="tab-inventory">
+      <div id="seasonBanner"></div>
+      <div class="card" style="border:2px dashed #f59e0b;background:#fffbeb"><h3>🧭 راهنمای جایگاه</h3><div style="display:flex;gap:6px"><input id="locSearch" placeholder="اسم یا کد کالا را بنویسید" style="flex:1"><button class="btn btn-primary" onclick="showLocationGuide()">بیاب!</button></div><div id="locGuideOut" style="margin-top:8px"></div></div>
+      <div class="card"><h3>نقشه جایگاه</h3><div style="font-size:12px;color:var(--muted);margin-bottom:6px">هر کادر یک جایگاه است؛ پررنگ‌تر یعنی متراژ بیشتر.</div><button class="btn btn-outline btn-block" onclick="document.getElementById('locMap').innerHTML=locationMapHtml()">نمایش نقشه جایگاه</button><div id="locMap" style="margin-top:8px"></div></div>
+
+      <div class="card">
+        <h3>ورود فایل Base</h3>
+        <input type="file" id="excelFile" accept=".xlsx,.xls" onchange="handleExcelImport(event)" />
+        <p style="font-size:11px;color:var(--muted);margin:0">ورود فایل جدید موجودی قبلی و حواله‌ها را پاک می‌کند (با تأیید).</p>
+      </div>
+
+      <div class="card">
+        <h3>حواله ورودی (خرید از شرکت)</h3>
+        <p style="font-size:12px;color:var(--muted);margin:0 0 10px">ثبت ورود کالا به انبار — برای کالای جدید، گزینهٔ کالای موجود را خالی بگذارید و فیلدهای ستاره‌دار را کامل کنید.</p>
+        <div class="row">
+          <div><label>شماره رسید / فاکتور</label><input id="inNo" placeholder="شماره" /></div>
+          <div><label>تاریخ ورود</label><input id="inDate" type="date" onchange="updateInDateLabel()" /><div id="inDateLabel" style="font-size:12px;color:var(--navy);font-weight:600"></div></div>
+        </div>
+        <div class="row">
+          <div><label>شرکت / تأمین‌کننده</label><div style="display:flex;gap:6px"><input id="inSupplier" placeholder="مثلاً کاشی امین" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('inSupplier')">🎤</button></div></div>
+          <div><label>راننده و ماشین (رسید ورودی)</label><input id="inDriver" placeholder="نام راننده، ماشین، پلاک" /></div>
+          <div><label>توضیح</label><input id="inNotes" placeholder="اختیاری" /></div>
+        </div>
+        <div id="inItems"></div>
+        <button class="btn btn-outline btn-sm" onclick="addIncomingItemRow()" style="margin-bottom:8px">+ ردیف کالا</button>
+        <button class="btn btn-primary btn-block" onclick="saveIncoming()">ثبت حواله ورودی</button>
+        <div id="incomingsList" style="margin-top:14px"></div>
+      </div>
+
+      <div class="card">
+        <h3>افزودن کالای دستی</h3>
+        <div class="row">
+          <div><label>کد طرح</label><input id="mCode" placeholder="کد" /></div>
+          <div><label>نام طرح</label><input id="mName" placeholder="نام" /></div>
+        </div>
+        <div class="row">
+          <div><label>سایز</label><input id="mSize" placeholder="مثلاً 60×60" /></div>
+          <div><label>گرید</label><input id="mGrade" placeholder="درجه 1" /></div>
+        </div>
+        <div class="row">
+          <div><label>متراژ موجود</label><input id="mStock" type="number" step="0.01" /></div>
+          <div><label>متراژ هر کارتن</label><input id="mM2" type="number" step="0.01" oninput="calcManualFromPallets()" /></div>
+        </div>
+        <div class="row">
+          <div><label>کارتن در پالت</label><input id="mCpp" type="number" oninput="calcManualFromPallets()" /></div>
+          <div><label>تعداد پالت</label><input id="mPallets" type="number" step="0.01" placeholder="اختیاری" oninput="calcManualFromPallets()" /></div>
+        </div>
+        <div class="row">
+          <div><label>وزن هر کارتن (کیلو)</label><input id="mWgt" type="number" step="0.01" />
+            <label>ارزش هر متر مربع</label><input id="mVal" type="number" step="1" /></div>
+          <div></div>
+        </div>
+        <div class="row">
+          <div><label>جایگاه</label><input id="mLoc" /></div>
+          <div><label>توضیحات / برند</label><input id="mDesc" /></div>
+        </div>
+        <button class="btn btn-primary btn-block" onclick="addManualItem()">افزودن کالا</button>
+      </div>
+      <div class="card">
+        <div class="search-bar">
+          <div style="display:flex;gap:6px"><input id="invSearch" placeholder="جستجو: کد، نام، سایز، جایگاه..." oninput="renderInventory()" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('invSearch', renderInventory)">🎤</button></div>
+          <div class="filter-chips" id="brandFilters"></div>
+          <div class="filter-chips" id="invArchiveFilters" aria-label="فیلتر بایگانی کالا"></div>
+        </div>
+        <div class="stats" id="invStats"></div>
+        <div class="table-wrap inventory-table-wrap">
+          <table id="invTable">
+            <thead>
+              <tr>
+                <th>کد</th><th>نام</th><th>سایز</th><th>گرید</th>
+                <th>متراژ</th><th>کارتن</th><th>پالت</th><th>جایگاه</th>
+              </tr>
+            </thead>
+            <tbody id="invBody"></tbody>
+          </table>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn btn-outline btn-sm" onclick="openStockMovementHistory()">گردش موجودی</button>
+          <button class="btn btn-outline btn-sm" onclick="exportInventoryExcel()">خروجی اکسل موجودی</button>
+          <button class="btn btn-outline btn-sm" onclick="backupJSON()">پشتیبان JSON</button>
+          <button class="btn btn-outline btn-sm" onclick="document.getElementById('restoreFile').click()">بازیابی JSON</button>
+          <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="restoreJSON(event)" />
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== TAB: حواله جدید ========== -->
+    <div class="tab-content" id="tab-newwaybill">
+      <div class="card">
+        <h3>حواله خروجی جدید</h3>
+        <div class="row">
+          <div><label>شماره حواله *</label><div style="display:flex;gap:6px"><input id="wbNo" placeholder="شماره یکتا" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('wbNo')">🎤</button></div></div>
+          <div>
+            <label>تاریخ (شمسی)</label>
+            <input id="wbDate" type="date" onchange="updateWbDateLabel()" />
+            <div id="wbDateLabel" style="font-size:12px;color:var(--navy);font-weight:600;margin-top:2px"></div>
+            <label style="margin-top:6px">ساعت</label>
+            <input id="wbTime" type="time" />
+          </div>
+        </div>
+        <div class="row">
+          <div><label>نام مشتری *</label><div style="display:flex;gap:6px"><input id="wbCustomer" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('wbCustomer')">🎤</button></div></div>
+          <div><label>تماس مشتری</label><input id="wbPhone" type="tel" /></div>
+        </div>
+        <div class="row">
+          <div><label>شهر مقصد</label><div style="display:flex;gap:6px"><input id="wbCity" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('wbCity')">🎤</button></div></div>
+          <div><label>همکار / پخش‌کننده</label><input id="wbColleague" list="colleagueList" /></div>
+        </div>
+        <datalist id="colleagueList"></datalist>
+        <label>مشخصات راننده و ماشین</label>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="wbBreak" style="width:auto" /> حواله شکستگی / ضایعات (جدا گزارش ماهانه می‌شود)</label>
+        <input id="wbReason" placeholder="دلیل شکستگی (مثلاً ترک، حمل ناقص)" />
+        <label>نام راننده</label><input id="wbDriverName" placeholder="مثلاً آقای محمدی" />
+        <label>شماره تلفن راننده</label><input id="wbDriverPhone" type="tel" placeholder="09..." />
+        <label>ماشین / پلاک / توضیح</label>
+        <textarea id="wbDriver" rows="2" placeholder="نوع ماشین، پلاک، توضیح..."></textarea>
+        <h4 style="margin:12px 0 8px;font-size:14px">کالاهای حواله</h4>
+        <div id="wbItems"></div>
+        <button class="btn btn-outline btn-sm" onclick="addWaybillItemRow()" style="margin-bottom:10px">+ افزودن ردیف کالا</button>
+        <div class="stats" id="wbTotals"></div>
+        <button class="btn btn-primary btn-block" onclick="saveWaybill()">ثبت حواله</button>
+      </div>
+    </div>
+
+    <!-- ========== TAB: بارگیری مانده ========== -->
+    <div class="tab-content" id="tab-loading">
+      <div class="card">
+        <h3>بارگیری مانده</h3>
+        <p style="font-size:12px;color:var(--muted)">حواله‌هایی که هنوز مانده دارند. موجودی تغییر نمی‌کند.</p>
+        <div id="loadingList"></div>
+      </div>
+    </div>
+
+    <!-- ========== TAB: حواله‌ها ========== -->
+    <div class="tab-content" id="tab-waybills">
+      <div class="card">
+        <h3>لیست حواله‌ها</h3>
+        <div class="row">
+          <div><label>فیلتر همکار</label>
+            <select id="wbFilterColleague" onchange="renderWaybills()">
+              <option value="">همه</option>
+            </select>
+          </div>
+        </div>
+        <label for="wbSearch">جستجو در همه حواله‌های فعال</label>
+        <input id="wbSearch" type="search" placeholder="شماره، مشتری، شهر یا همکار" oninput="renderWaybills()" style="margin-bottom:8px">
+        <div id="waybillsList"></div>
+      </div>
+      <div class="card">
+        <h3>کارتکس همکار</h3>
+        <p style="font-size:12px;color:var(--muted)">بدون بخش مالی — فقط کالاهای بارشده</p>
+        <select id="kardexColleague" onchange="renderKardex()">
+          <option value="">انتخاب همکار...</option>
+        </select>
+        <div style="display:flex;gap:6px;align-items:center;margin:8px 0;flex-wrap:wrap">
+          <input type="month" id="kardexMonth" style="flex:1;min-width:140px" onchange="renderKardex()" />
+          <button class="btn btn-primary btn-sm" onclick="printKardex()">چاپ / PDF این ماه</button>
+        </div>
+        <div id="kardexTable"></div>
+        <button class="btn btn-outline btn-sm" onclick="exportKardexExcel()" style="margin-top:8px">خروجی اکسل کارتکس</button>
+      </div>
+    </div>
+
+    <!-- ========== TAB: موجودی روزانه ========== -->
+    <div class="tab-content" id="tab-daily">
+      <div class="card">
+        <h3>گزارش موجودی روزانه</h3>
+        <div class="row">
+          <div><label>متراژ از</label><input id="dailyFrom" type="number" step="0.01" placeholder="اختیاری" oninput="renderDaily()" /></div>
+          <div><label>متراژ تا</label><input id="dailyTo" type="number" step="0.01" placeholder="اختیاری" oninput="renderDaily()" /></div>
+        </div>
+        <div class="filter-chips">
+          <button class="chip active" onclick="setDailyRange(null,null,this)">کامل</button>
+          <button class="chip" onclick="setDailyRange(50,null,this)" data-chip-tpl="بالای {a}" data-chip-vals="50">بالای 50</button>
+          <button class="chip" onclick="setDailyRange(null,50,this)" data-chip-tpl="زیر {a}" data-chip-vals="50">زیر 50</button>
+          <button class="chip" onclick="setDailyRange(20,100,this)" data-chip-tpl="{a} تا {b}" data-chip-vals="20,100">20 تا 100</button>
+          <button class="chip" onclick="setDailyRange(200,500,this)" data-chip-tpl="{a} تا {b}" data-chip-vals="200,500">200 تا 500</button>
+        </div>
+        <div class="row">
+          <div><label>فیلتر شرکت</label>
+            <select id="dailyBrand" onchange="renderDaily()"><option value="">همه</option></select>
+          </div>
+          <div style="display:flex;align-items:flex-end;padding-bottom:10px">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+              <input type="checkbox" id="dailyPageBreak" onchange="renderDaily()" />
+              هر سایز در صفحه جدا
+            </label>
+          </div>
+        </div>
+        <div class="card" style="margin:8px 0"><label>توضیحات دستی این روز (در گزارش موجودی روزانه چاپ می‌شود)</label><textarea id="dayNote" rows="3" placeholder="مثلاً: امروز بارگیری کند بود، ماشین نرسید..." oninput="saveDayNote()"></textarea></div>
+        <div style="margin:6px 0"><button class="btn btn-outline btn-block" onclick="sendStockReport()">ارسال گزارش موجودی به کانال تلگرام</button></div>
+        <div class="stats" id="dailyStats"></div>
+        <div class="table-wrap daily-table-wrap" id="dailyTableWrap"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn btn-primary btn-sm" onclick="printDaily()">چاپ / ذخیره PDF</button>
+          <button class="btn btn-outline btn-sm" onclick="shareDailyPDF()">چاپ / PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== TAB: بیشتر (مغایرت، صندوق، ساعت کار) ========== -->
+    <div class="tab-content" id="tab-more">
+      <div class="card">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-outline btn-sm" onclick="openLedger()" style="border-color:#c9a227;color:#c9a227;font-weight:700">💰 دفتر حساب مشتریان</button>
+          <button class="btn btn-outline btn-sm" onclick="showMore('recon')">مغایرت با حسابداری</button>
+          <button class="btn btn-outline btn-sm" onclick="showMore('cash')">صندوق انبار</button>
+          <button class="btn btn-outline btn-sm" onclick="showMore('shift')">ساعت کار انباردارها</button>
+          <button class="btn btn-outline btn-sm" onclick="showMore('book')">دفترچه تلفن</button>
+          <button class="btn btn-outline btn-sm" onclick="showMore('import')">وارد کردن حواله از فایل</button>
+          <button class="btn btn-outline btn-sm" onclick="showMore('pick')">موجودی طرح‌های انتخابی</button>
+          <button class="btn btn-outline btn-sm" onclick="showMore('sizeref')">مشخصات سایزها</button>
+          <button class="btn btn-outline btn-sm" onclick="showMore('monthly')">گزارش ماهانه</button>
+          <button class="btn btn-outline btn-sm" onclick="showMore('whmap')">نقشه انبار</button>
+          <button class="btn btn-outline btn-sm" onclick="showMore('returns')">برگشتی مشتری</button>
+          <button class="btn btn-outline btn-sm" onclick="printBreakage()">گزارش شکستگی ماه</button>
+        </div>
+      </div>
+
+      <div id="more-book" class="more-part" style="display:none">
+        <div class="card">
+          <h3>دفترچه تلفن</h3>
+          <input id="bookSearch" placeholder="جستجوی نام، شهر یا شماره" oninput="renderBook()" />
+          <div class="row" style="margin-top:8px">
+            <div><label>نوع</label><select id="bookType"><option value="customer">مشتری</option><option value="driver">راننده</option><option value="colleague">همکار</option></select></div>
+            <div><label>نام</label><input id="bookName" placeholder="نام" /></div>
+          </div>
+          <label>شماره تلفن</label><input id="bookPhone" type="tel" placeholder="09..." />
+          <button class="btn btn-primary btn-block" onclick="saveBookEntry()">ذخیره شماره</button>
+          <label style="font-weight:700;margin-top:10px">ورود گروهی شماره‌ها</label>
+          <textarea id="bookBulk" rows="4" placeholder="هر خط: نام، شماره&#10;مثلاً: آقای محمدی، 09121234567"></textarea>
+          <button class="btn btn-outline btn-block" onclick="saveBookBulk_()">ذخیره همه با یک بار زدن</button>
+          <p style="font-size:11px;color:var(--muted);margin:6px 0 0">نام و شماره را با کاملا، ویرگول یا فاصله جدا کنید؛ با نوعِ انتخاب‌شده در منوی بالا ذخیره می‌شوند.</p>
+        </div>
+        <div class="card"><div id="bookList"></div></div>
+      </div>
+
+      <div id="more-pick" class="more-part" style="display:none">
+        <div class="card">
+          <h3>موجودی طرح‌های انتخابی</h3>
+          <input id="pickSearch" placeholder="جستجوی نام یا کد" oninput="renderPick()" />
+          <div style="display:flex;gap:6px;margin:6px 0"><button class="btn btn-outline btn-sm" onclick="pickAll(true)">انتخاب همه</button><button class="btn btn-outline btn-sm" onclick="pickAll(false)">پاک کردن انتخاب</button></div>
+          <div id="pickList" style="max-height:320px;overflow:auto"></div>
+          <button class="btn btn-primary btn-block" style="margin-top:8px" onclick="pickPrint()">نمایش / چاپ / PDF موجودی انتخابی</button>
+        </div>
+      </div>
+
+      <div id="more-whmap" class="more-part" style="display:none">
+        <div class="card">
+          <h3>🗺️ نقشه انبار (۷۰ × ۳۰ متر)</h3>
+          <div style="font-size:11px;color:#666;margin-bottom:6px">شش ردیف A، BR، BL، CR، CL و D؛ هر ردیف ۱۰ قسمت. جایگاه کالا را در «ویرایش کالا» یا همین‌جا به شکل A1 یا BR10 بنویسید؛ نقشه خودکار به‌روز می‌شود.</div>
+          <div style="display:flex;gap:6px"><input id="whSearch" placeholder="جستجوی کالا روی نقشه" oninput="whOnSearch()" style="flex:1"><button class="btn btn-outline" onclick="whClearHl()">پاک</button></div>
+          <div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-outline" style="flex:1" onclick="whToggleOrient()">چرخش نقشه ⟳</button><button class="btn btn-outline" style="flex:1" onclick="whToggleMirror()">برعکس چپ و راست ⇄</button></div>
+          <div id="whPanel" style="margin-top:8px"></div>
+          <div id="whMapBox" style="margin-top:8px"></div>
+          <div id="whUnplaced" style="margin-top:8px"></div>
+        </div>
+      </div>
+
+      <div id="more-monthly" class="more-part" style="display:none">
+        <div class="card">
+          <h3>گزارش ماهانه (شمسی)</h3>
+          <div id="mrMonthWrap"></div>
+          <div style="display:flex;gap:6px;margin-top:8px">
+            <button class="btn btn-primary" style="flex:1" onclick="showMonthly('out')">گزارش خروجی</button>
+            <button class="btn btn-primary" style="flex:1" onclick="showMonthly('in')">گزارش ورودی</button>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <button class="btn btn-outline" style="flex:1" onclick="shareMonthlyPdf('out')">PDF خروجی و ارسال</button>
+            <button class="btn btn-outline" style="flex:1" onclick="shareMonthlyPdf('in')">PDF ورودی و ارسال</button>
+          </div>
+          <div id="monthlyOut" style="margin-top:10px"></div>
+        </div>
+      </div>
+
+      <div id="more-sizeref" class="more-part" style="display:none">
+        <div class="card">
+          <h3>مشخصات سایزها (بدون موجودی)</h3>
+          <select id="sizeRefSel" onchange="sizeRefRender()"><option value="">همه سایزها</option></select>
+          <div id="sizeRefOut" style="margin-top:6px"></div>
+          <button class="btn btn-primary btn-block" style="margin-top:8px" onclick="sizeRefPrint()">چاپ / PDF مشخصات سایزها</button>
+        </div>
+      </div>
+
+      <div id="more-returns" class="more-part" style="display:none">
+        <div class="card">
+          <h3>برگشتی مشتری</h3>
+          <label>شماره حواله خروجی</label><input id="retRef" placeholder="مثلاً 7788" />
+          <label>کد کالا</label><input id="retCode" placeholder="مثلاً 960905" />
+          <div class="row"><div><label>تعداد</label><input id="retQty" type="number" step="0.01" /></div>
+          <div><label>واحد</label><select id="retUnit"><option value="carton">کارتن</option><option value="m2">متراژ</option><option value="sheet">برگ</option></select></div></div>
+          <label>دلیل برگشت</label><input id="retReason" placeholder="مثلاً شکستگی، اضافه" />
+          <button class="btn btn-primary btn-block" onclick="addReturn()">ثبت برگشتی</button>
+          <div id="retList" style="margin-top:10px"></div>
+        </div>
+      </div>
+
+      <div id="more-import" class="more-part" style="display:none">
+        <div class="card">
+          <h3>وارد کردن حواله از فایل یا متن</h3>
+          <p style="font-size:12px;color:#444;line-height:1.7">عکس حواله را با یک ابزار هوش مصنوعی (مثلاً Claude یا ChatGPT) به جدول متنی تبدیل کنید، بعد اینجا بچسبانید یا فایل CSV را انتخاب کنید. سطر اول باید همین عنوان‌ها باشد:<br><b>no,date,time,customer,phone,city,colleague,driver,driver_phone,vehicle,code,qty,unit</b><br>هر ردیف یک کالا است؛ ردیف‌های یک شماره حواله یک حواله می‌شوند. unit یکی از «کارتن» یا «متراژ» است. تاریخ به شکل 2026-11-21.</p>
+          <input type="file" id="impFile" accept=".csv,.txt,.tsv" onchange="loadImportFile(this)" />
+          <textarea id="impText" rows="7" placeholder="متن جدول را اینجا بچسبانید"></textarea>
+          <button class="btn btn-outline btn-block" onclick="previewImport()">بررسی</button>
+          <div id="impPreview" style="margin-top:8px"></div>
+          <button id="impGo" class="btn btn-primary btn-block" style="display:none;margin-top:8px" onclick="commitImport()">ثبت همه حواله‌ها</button>
+        </div>
+      </div>
+
+      <div id="more-recon" class="more-part">
+        <div class="card">
+          <h3>مغایرت‌گیری متراژ با فایل حسابداری</h3>
+          <p style="font-size:12px;color:var(--muted)">فایل اکسل یا CSV حسابداری را انتخاب کنید. ستون کد و ستون متراژ به‌صورت خودکار پیدا می‌شوند. اختلاف = موجودی برنامه − موجودی حسابداری.</p>
+          <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="reconByName" style="width:auto" /> مقایسه بر اساس نام و گرید (هم‌نام‌ها جمع می‌شوند، بدون کد)</label>
+        <input type="file" id="reconFile" accept=".xlsx,.xls,.csv" onchange="runRecon(this)" />
+          <div id="reconOut" style="margin-top:10px"></div>
+        </div>
+      </div>
+
+      <div id="more-cash" class="more-part" style="display:none">
+        <div class="card">
+          <h3>صندوق انبار (تومان)</h3>
+          <label>تاریخ</label><input id="cashDate" type="date" />
+          <label>نوع</label>
+          <select id="cashType" onchange="cashTypeChanged()">
+            <option value="in-barbari">دریافت از باربری (بار بزرگ)</option>
+            <option value="in-pallet">فروش پالت خالی</option>
+            <option value="in-other">سایر دریافت</option>
+            <option value="out-forklift">پرداخت به لیفتراک / چرثقیل</option>
+            <option value="out-breakfast">صبحانه / هزینه انبار</option>
+            <option value="out-other">سایر پرداخت</option>
+          </select>
+          <div id="cashPalletBox" style="display:none" class="row">
+            <div><label>تعداد پالت</label><input id="cashPalletQty" type="number" min="0" /></div>
+            <div><label>قیمت هر پالت</label><input id="cashPalletPrice" type="number" min="0" /></div>
+          </div>
+          <label>مبلغ (تومان)</label><input id="cashAmount" type="number" min="0" />
+          <label>توضیح</label><input id="cashNote" placeholder="مثلاً: بار شرکت فلان / راننده لیفتراک" />
+          <button class="btn btn-primary btn-block" onclick="addCash()">ثبت</button>
+        </div>
+        <div class="card">
+          <label>ماه گزارش</label><input type="month" id="cashMonth" onchange="renderCash()" />
+          <div id="cashSummary" style="margin-top:8px"></div>
+          <button class="btn btn-primary btn-block" style="margin-top:8px" onclick="printCashMonth()">گزارش ماهانه صندوق (چاپ / PDF)</button>
+        </div>
+        <div class="card"><div id="cashList"></div></div>
+      </div>
+
+      <div id="more-shift" class="more-part" style="display:none">
+        <div class="card">
+          <h3>ساعت کار انباردارها</h3>
+          <label>انباردار</label><select id="shiftKeeper"></select>
+          <div class="row">
+            <div><label>تاریخ</label><input id="shiftDate" type="date" /></div>
+            <div><label>بارگیری (تعداد)</label><input id="shiftLoads" type="number" min="0" /></div>
+          </div>
+          <div class="row">
+            <div><label>ساعت ورود</label><input id="shiftIn" type="time" /></div>
+            <div><label>ساعت خروج</label><input id="shiftOut" type="time" /></div>
+          </div>
+          <button class="btn btn-primary btn-block" onclick="addShift()">ثبت</button>
+        </div>
+        <div class="card">
+          <label>گزارش روز</label><input type="date" id="shiftReportDate" onchange="renderShifts()" />
+           <label style="margin-top:8px">یادداشت این روز (در گزارش کار انبار چاپ می‌شود)</label><textarea id="shiftNote" rows="3" oninput="saveShiftNote()"></textarea>
+          <div id="shiftList" style="margin-top:8px"></div>
+          <button class="btn btn-primary btn-block" style="margin-top:8px" onclick="printShiftDay()">گزارش پایان روز (چاپ / PDF)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== TAB: تنظیمات ========== -->
+    <div class="tab-content" id="tab-settings">
+       <div class="card" id="backupStatus"></div>
+       <div class="card"><h3>پیام‌ها و صدای برنامه</h3><div style="font-size:11px;color:#666;margin-bottom:6px">برای هر کار، متن یا صدای دلخواه خودتان را بگذارید. اگر خالی باشد، پیام پیش‌فرض نشان داده می‌شود.</div><div id="voiceCfgBox"></div></div>
+       <div class="card"><h3>لحن برنامه</h3><button id="toneBtn" class="btn btn-outline btn-block" onclick="toggleTone()">لحن دوستانه / رسمی</button><div style="font-size:11px;color:#666;margin-top:4px">حالت دوستانه پیام‌ها را گرم‌تر و شاد می‌کند.</div></div>
+       <div class="card"><h3>نمایش</h3><button id="themeBtn" class="btn btn-outline btn-block" onclick="toggleTheme()">حالت شب / روز</button><button id="accentBtn" class="btn btn-outline btn-block" onclick="toggleAccent()" style="margin-top:8px">💚 تم زمردی / زغالی</button><div style="font-size:11px;color:var(--muted);margin-top:4px">تم زمردی در حالت شب فعال است.</div></div>
+      <div class="card" id="fontColorCard">
+        <h3>🔤 فونت و رنگ نوشته‌ها</h3>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px">همه‌ی تنظیمات فونت و رنگ متن‌ها — برنامه، جدول‌ها، رسید و گزارش‌ها — یک‌جا.</div>
+        <label style="font-weight:700;margin-top:8px">فونت و نوشته‌ها</label>
+        <label>نوع فونت</label><select id="setFontFamily"><option value="Vazirmatn, Tahoma, sans-serif">Vazirmatn (پیش‌فرض)</option><option value="Tahoma, sans-serif">Tahoma</option><option value="Arial, sans-serif">Arial</option><option value="'Times New Roman', serif">Times New Roman</option><option value="Georgia, serif">Georgia</option></select>
+        <label>اندازه فونت (پیکسل)</label><input id="setFontSize" type="number" min="10" max="22" value="14" />
+        <label>رنگ نوشته‌ها</label><input id="setFontColor" type="color" value="#111111" />
+        <label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="setFontColorAuto" checked style="width:auto" /> رنگ نوشته‌ها از تم شب/روز پیروی کند (پیشنهاد می‌شود)</label>
+        <label>رنگ نوشته‌های سربرگ اصلی برنامه (بالای صفحه، جدا از بقیه)</label><input id="setAppHeaderColor" type="color" value="#ffffff" />
+        <div style="font-weight:700;margin-top:10px">رنگ‌های موجودی روزانه</div>
+        <label>رنگ نوشته نوار بالای هر شرکت</label><input id="setDBandText" type="color" value="#ffffff" />
+        <label>رنگ زمینه نوار هر سایز</label><input id="setDSizeBg" type="color" value="#f8f1e5" />
+        <label>رنگ نوشته نوار هر سایز</label><input id="setDSizeText" type="color" value="#241f18" />
+        <label>رنگ نوشته ردیف عنوان جدول</label><input id="setDHeadText" type="color" value="#ffffff" />
+        <div style="font-weight:700;margin-top:10px">فونت و رنگ جدول‌ها (رسید، موجودی روزانه)</div>
+        <label>نوع فونت جدول</label><select id="setTblFam"><option value="Vazirmatn, Tahoma, sans-serif">Vazirmatn</option><option value="Tahoma, Arial, sans-serif">Tahoma</option><option value="Arial, sans-serif">Arial</option><option value="'Times New Roman', serif">Times New Roman</option><option value="'Courier New', monospace">Courier New</option></select>
+        <label>اندازه فونت جدول (پیکسل)</label><input id="setTblSize" type="number" min="8" max="20" step="0.5" value="11.5" />
+        <label>ضخامت نوشته جدول</label><select id="setTblWeight"><option value="300">کم‌رنگ</option><option value="400">معمولی</option><option value="600">نیمه‌پررنگ</option><option value="700">پررنگ</option></select>
+        <label>رنگ نوشته جدول</label><input id="setTblColor" type="color" value="#111111" />
+        <label>ضخامت نوشته ردیف عنوان</label><select id="setTblHeadWeight"><option value="400">معمولی</option><option value="700" selected>پررنگ</option></select>
+        <label>رنگ نوشته ردیف عنوان</label><input id="setTblHeadColor" type="color" value="#ffffff" />
+        <label>رنگ زمینه ردیف عنوان</label><input id="setTblHeadBg" type="color" value="#2e2e32" />
+        <div style="font-weight:700;margin-top:10px">رنگ‌های گزارش و سربرگ</div><label>رنگ زمینه ردیف سایز (نوار هر سایز)</label><input id="setSizeRowBg" type="color" value="#f8f1e5" /><label>رنگ نوشته ردیف سایز</label><input id="setSizeRowTx" type="color" value="#241f18" /><label>زمینهٔ سربرگ مشکی زغالی (ثابت برای یکپارچگی لوگو)</label><input id="setLetterBg" type="color" value="#111110" disabled />
+        <div style="font-weight:700;margin-top:10px">رنگ سربرگ‌ها (جدا از رنگ برنامه)</div><label>رنگ نوشته‌های سربرگ (بالای گزارش‌ها و رسیدها)</label><input id="setLetterColor" type="color" value="#e9c46a" />
+        <label>رنگ نوشته توضیحات زیر حواله</label><input id="setNoteColor" type="color" value="#111111" />
+        <label>رنگ زمینه کادر توضیحات</label><input id="setNoteBg" type="color" value="#ffffff" />
+        <label>رنگ نوشته‌های تاریخ و ساعت موجودی روزانه</label><input id="setDailyColor" type="color" value="#e9c46a" />
+        <button class="btn btn-outline btn-block" onclick="saveFontSettings()">اعمال فونت</button>
+      </div>
+
+       
+      <div class="card" id="themePartsCard">
+        <h3>🎨 رنگ و فونت بخش‌های برنامه</h3>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px">رنگ هر بخش از این‌ها خوانده می‌شود و روی حالت شب و روز اعمال می‌شود. هر خانه را بزنید و رنگ دلخواه بگذارید.</div>
+        <div class="tp-sec">سربرگ‌ها و عنوان بخش‌ها</div>
+        <label>رنگ زمینه عنوان بخش‌ها (سربرگ)</label><input id="secHeadBg" type="color" value="#1d1d1f" />
+        <label>رنگ نوشته عنوان بخش‌ها</label><input id="secHeadTx" type="color" value="#ffffff" />
+        <div class="tp-sec">کارت‌ها و جداول هر بخش</div>
+        <label>رنگ زمینه کارت‌ها (بدنه بخش‌ها)</label><input id="cardBg" type="color" value="#ffffff" />
+        <label>رنگ نوشته کارت‌ها</label><input id="cardTx" type="color" value="#232326" />
+        <div class="tp-sec">نوار پایین (منوی برنامه)</div>
+        <label>رنگ زمینه نوار منو</label><input id="navBg" type="color" value="#ffffff" />
+        <label>رنگ نوشته منوی غیرفعال</label><input id="navTx" type="color" value="#3f3f46" />
+        <label>رنگ منوی فعال</label><input id="navOn" type="color" value="#1d1d1f" />
+        <div class="tp-sec">نوار بارگیری مانده و پشتیبان‌گیری</div>
+        <label>رنگ زمینه نوار</label><input id="barBg" type="color" value="#ffffff" />
+        <label>رنگ نوشته نوار</label><input id="barTx" type="color" value="#3f3f46" />
+        <label>رنگ رنگ‌پررنگ نوار</label><input id="barOn" type="color" value="#1d1d1f" />
+        <label>رنگ زمینه پر تیک بارگیری</label><input id="loadBg" type="color" value="#1d1d1f" />
+        <label>رنگ نوشته تیک بارگیری</label><input id="loadTx" type="color" value="#ffffff" />
+        <div class="tp-sec">فوتر داخلی برنامه</div>
+        <label>رنگ نوشته فوتر</label><input id="footTx" type="color" value="#6b6b70" />
+        <label>رنگ زمینه فوتر</label><input id="footBg" type="color" value="#ececec" />
+        <label>اندازه فونت فوتر (پیکسل)</label><input id="footSz" type="number" min="9" max="20" value="12" />
+        <button class="btn btn-primary btn-block" onclick="saveThemeParts()" style="margin-top:10px">اعمال رنگ‌های بخش‌ها</button>
+        <button class="btn btn-outline btn-block" onclick="resetThemeParts()" style="margin-top:6px">بازگشت به رنگ‌های پیش‌فرض</button>
+      </div>
+
+      <div class="card" id="reviewCard" style="border:2px solid #c9a227">
+         <h3>بازبینی اطلاعات (برای مقایسه بعد از بازیابی)</h3>
+         <div style="font-size:12px;color:#555;margin-bottom:6px">اگر برنامه پاک شد یا روی گوشی جدید بازیابی کردید، با این خلاصه مطمئن می‌شوید همه‌چیز برگشته است.</div>
+         <button class="btn btn-primary btn-block" onclick="showReviewSummary()">نمایش خلاصه اطلاعات</button>
+         <button class="btn btn-outline btn-block" style="margin-top:6px" onclick="copyReviewSummary()">کپی خلاصه</button>
+         <div id="reviewSummary" style="margin-top:8px;font-size:12.5px;white-space:pre-line;background:#fbf6ea;border-radius:8px;padding:8px"></div>
+       </div>
+       
+      <div class="card">
+        <h3>تنظیمات انبار</h3>
+        <label>👤 نام مسئول انبار (بالای گزارش‌ها)</label>
+        <input id="setManager" placeholder="مثلاً: پارسائیان" />
+        <label>🧾 نام ثبت‌کنندهٔ گردش کالا (برای حالت آفلاین)</label>
+        <input id="setAuditActor" placeholder="نام انباردار / ثبت‌کننده" />
+        <label>👷 انباردار اول</label>
+        <input id="setKeeper1" placeholder="نام انباردار اول" />
+        <label>👷 انباردار دوم</label>
+        <input id="setKeeper2" placeholder="نام انباردار دوم" />
+        <label>📍 لینک لوکیشن گوگل مپ</label>
+        <input id="setMap" placeholder="https://maps.google.com/..." />
+        <label>📍 آدرس انبار (برای نقشه)</label>
+        <textarea id="setAddress" rows="2"></textarea>
+        <label>نام تنظیم‌کننده</label>
+        <input id="setPreparer" value="Parsaeian" />
+        
+        <label>📱 شماره موبایل مسئول انبار</label>
+        <input id="setPhone" placeholder="شماره مسئول انبار (روی سربرگ و رسید چاپ می‌شود)" />
+        <label>توضیحات زیر حواله (چند خطی، روی رسید چاپ می‌شود)</label>
+        <textarea id="setFooter" rows="2" placeholder="مثلاً: بار پس از خروج از انبار به عهده خریدار است."></textarea>
+        
+        
+        <label>متن زیر لوگو در سربرگ (لاتین)</label><input id="setLetterLatin" placeholder="AMIN TILE" />
+        <label>متن زیر عنوان سربرگ (لاتین)</label><input id="setLetterSub" placeholder="Yazd Warehouse" />
+        <label>تاریخ سربرگ موجودی روزانه</label><input id="setDailyDate" placeholder="مثلاً ۲۱ آبان ۱۴۰۵" />
+        <label>ساعت سربرگ موجودی روزانه</label><input id="setDailyTime" placeholder="مثلاً ۰۸:۰۰" />
+        
+        <label>نام تنظیم‌کننده در موجودی روزانه: بالا یا پایین گزارش</label><select id="setPrepPos"><option value="top">بالای گزارش</option><option value="bottom">پایین گزارش</option></select>
+        <label>امضا یا مهر تنظیم‌کننده (فایل PNG شفاف، اختیاری)</label>
+        <input id="setPrepSig" type="file" accept="image/png" onchange="savePrepSig(this)" /><button class="btn btn-outline btn-sm" style="margin-top:4px" onclick="clearImg('prepSig')">حذف این تصویر</button>
+        <div id="prepSigState" style="font-size:12px;color:#444"></div>
+        <label>لوگوی کم‌رنگ پایین صفحه گزارش روزانه و حواله (PNG)</label>
+        <input id="setFootLogo" type="file" accept="image/png" onchange="saveFootLogo(this)" /><button class="btn btn-outline btn-sm" style="margin-top:4px" onclick="clearImg('footLogo')">حذف این تصویر</button>
+        <label>میزان کم‌رنگی لوگو (درصد)</label><input id="setFootOpacity" type="range" min="5" max="60" value="15" />
+        <label>اندازه لوگوی پایین صفحه (درصد عرض)</label><input id="setFootSize" type="range" min="15" max="100" value="55" />
+        <label>ترتیب سایزها در گزارش موجودی (هر سایز در یک خط، از بالا به پایین)</label>
+        <textarea id="setSizeOrder" rows="5" placeholder="30×30&#10;60×60&#10;60×120"></textarea>
+        <label>تغییر سایز همه کالاها: سایز فعلی</label><input id="setSizeFrom" placeholder="مثلاً 120×60" />
+        <label>سایز درست</label><input id="setSizeTo" placeholder="مثلاً 60×120" />
+        <button class="btn btn-outline btn-block" onclick="renameSizes()">اعمال روی همه کالاهای این سایز</button>
+        <label style="font-weight:700;margin-top:10px">ستون‌های گزارش و رسید (تیک بزنید)</label><div id="colsBoxes"></div>
+        <label>قالب پیامک به مشتری</label>
+        <textarea id="setSms" rows="4"></textarea>
+        <label>آدرس ارسال خودکار به کانال (اختیاری)</label>
+        <input id="setWebhook" placeholder="آدرس Web App از Google Apps Script" />
+        <p style="font-size:11px;color:var(--muted)">متغیرها: {customer} {no} {address} {map}</p>
+        <h4 style="margin:14px 0 8px;font-size:14px">حداقل موجودی هر سایز (متر)</h4>
+        <div id="minStockList"></div>
+        <button class="btn btn-outline btn-sm" onclick="addMinStockRow()">+ افزودن سایز</button>
+        <label>نمایش اعداد</label>
+        <select id="setDigits"><option value="fa">اعداد فارسی (۱۲۳)</option><option value="en">اعداد انگلیسی (123)</option></select>
+        <label>نوع تاریخ</label>
+        <select id="setCalendar"><option value="shamsi">شمسی</option><option value="miladi">میلادی</option></select>
+        <div id="storageInfo" style="font-size:12px;color:#555;margin:6px 0"></div>
+        <label>امضای مسئول انبار (یک بار ذخیره می‌شود)</label>
+        <input id="setStockSig" type="file" accept="image/*" onchange="saveStockSig(this)" /><button class="btn btn-outline btn-sm" style="margin-top:4px" onclick="clearImg('stockSig')">حذف این تصویر</button>
+        <label>امضای دیجیتال تحویل‌گیرنده (اختیاری، برای رسید)</label>
+        <input id="setCustSig" type="file" accept="image/*" onchange="saveCustSig(this)" /><button class="btn btn-outline btn-sm" style="margin-top:4px" onclick="clearImg('custSig')">حذف این تصویر</button>
+        <label>متن وسط سربرگ (طلایی)</label>
+        <input id="setHeaderMain" placeholder="انبار کاشی امین میبد" />
+        <label>زیرنویس وسط سربرگ (طلایی)</label>
+        <input id="setHeaderSub" placeholder="استان یزد (خالقیه)" />
+        <button class="btn btn-primary btn-block" style="margin-top:12px" onclick="saveSettings()">ذخیره تنظیمات</button>
+      </div>
+      <div class="card">
+        <h3>پشتیبان و داده</h3>
+        <button class="btn btn-outline btn-block" style="margin-bottom:8px" onclick="runHealthCheck_()">🩺 بررسی سلامت داده</button>
+        <button class="btn btn-outline btn-block" onclick="backupJSON()">دانلود پشتیبان JSON</button>
+        <button class="btn btn-outline btn-block" style="margin-top:8px" onclick="document.getElementById('restoreFile2').click()">بازیابی از JSON</button>
+        <input type="file" id="restoreFile2" accept=".json" style="display:none" onchange="restoreJSON(event)" />
+        <button class="btn btn-danger btn-block" style="margin-top:8px" onclick="clearAllData()">پاک کردن همه داده‌ها</button>
+      </div>
+      <div class="card">
+        <p style="font-size:12px;color:var(--muted);text-align:center">
+          نسخه amin_v4 • داده فقط روی این گوشی ذخیره می‌شود<br>
+          برای نصب به‌عنوان اپ: منوی مرورگر → افزودن به صفحه اصلی
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation -->
+  
+    <!-- فوتر داخلی برنامه -->
+    <footer class="app-footer" id="appFooter">
+      <div class="fbrand">✦ انبار امین ✦</div>
+      <div id="appVersionLabel">مدیریت انبار کاشی — نسخه ۵.۹.۵</div>
+    </footer>
+<nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="inventory" onclick="switchTab('inventory')">
+      <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 4l9 5.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg></span>
+      <span class="nav-lbl">موجودی</span>
+    </button>
+    <button class="nav-btn" data-tab="newwaybill" onclick="switchTab('newwaybill')">
+      <span class="nav-ico nav-ico-accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 8v8M8 12h8"/></svg></span>
+      <span class="nav-lbl">حواله</span>
+    </button>
+    <button class="nav-btn" data-tab="loading" onclick="switchTab('loading')">
+      <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h13l3-7H7l-1.5 4"/><circle cx="7.5" cy="19.5" r="1.5"/><circle cx="15.5" cy="19.5" r="1.5"/><path d="M16 10V6h3"/></svg></span>
+      <span class="nav-lbl">بارگیری</span>
+    </button>
+    <button class="nav-btn" data-tab="waybills" onclick="switchTab('waybills')">
+      <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></svg></span>
+      <span class="nav-lbl">فهرست</span>
+    </button>
+    <button class="nav-btn" data-tab="daily" onclick="switchTab('daily')">
+      <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-5"/><path d="M12 16V8"/><path d="M16 16v-3"/></svg></span>
+      <span class="nav-lbl">گزارش</span>
+    </button>
+    <button class="nav-btn" data-tab="more" onclick="switchTab('more')">
+      <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+      <span class="nav-lbl">بیشتر</span>
+    </button>
+    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+      <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></span>
+      <span class="nav-lbl">تنظیم</span>
+    </button>
+  </nav>
+
+  <!-- Signature Modal -->
+  <div class="modal-overlay" id="sigModal">
+    <div class="modal">
+      <button class="close-modal" onclick="closeSigModal()">×</button>
+      <h3>امضای حواله</h3>
+      <p style="font-size:12px;color:var(--muted)" id="sigInfo"></p>
+      <div class="sig-label">امضای تحویل‌گیرنده (مشتری)</div>
+      <div class="sig-box" onclick="openFullSig('customer')"><canvas id="sigCustomer"></canvas></div>
+      <button class="btn btn-outline btn-sm" onclick="clearSig('customer')">پاک کردن</button>
+      <div class="sig-label" style="margin-top:12px">امضای مسئول انبار</div>
+      <div class="sig-box" id="sigWhBox" onclick="openFullSig('warehouse')"><canvas id="sigWarehouse"></canvas></div>
+      <button class="btn btn-outline btn-sm" onclick="clearSig('warehouse')">پاک کردن</button>
+      <div class="row" style="margin-top:14px">
+        <button class="btn btn-primary" onclick="saveSignatures()">ثبت امضاها</button>
+        <button class="btn btn-outline" onclick="printReceiptFromSig()">چاپ رسید</button>
+        <button class="btn btn-outline" onclick="sharePDFFromSig()">چاپ / PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Modal -->
+  <div class="modal-overlay" id="loadModal">
+    <div class="modal">
+      <button class="close-modal" onclick="closeLoadModal()">×</button>
+      <h3>ثبت بارگیری مانده</h3>
+      <div id="loadModalBody"></div>
+      <button class="btn btn-primary btn-block" style="margin-top:12px" onclick="confirmLoading()">ثبت بارگیری</button>
+    </div>
+  </div>
+
+  <!-- Receipt (for print) -->
+  <div id="receipt" style="display:none"></div>
+  <div id="pdf-temp"></div>
+  <div class="toast" id="toast"></div>
+
+  
+  <script>
+  /* بارگذاری تنبل کتابخانه‌های سنگین — سرعت باز شدن اولیه */
+  window.__loadScript = function (src) {
+    return new Promise(function (resolve, reject) {
+      if (document.querySelector('script[data-src="' + src + '"]') || document.querySelector('script[src="' + src + '"]')) {
+        resolve(); return;
+      }
+      var s = document.createElement('script');
+      s.src = src; s.async = true; s.dataset.src = src;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('fail ' + src)); };
+      document.head.appendChild(s);
+    });
+  };
+  window.loadHeavyLibs = function () {
+    if (window.__heavyPromise) return window.__heavyPromise;
+    window.__heavyPromise = Promise.all([
+      window.__loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'),
+      window.__loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'),
+      window.__loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4')
+    ]).catch(function () { return null; });
+    return window.__heavyPromise;
+  };
+  // پیش‌بارگذاری آرام بعد از اولین رندر
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(function () { window.loadHeavyLibs(); }, { timeout: 4000 });
+  } else {
+    setTimeout(function () { window.loadHeavyLibs(); }, 2500);
+  }
+  </script>
+
+  <script src="./lib/health.js" defer></script>
+  <script src="./app.js" defer></script>
+  <script src="./addons.js" defer></script>
+  <script src="./scanner.js" defer></script>
+</body>
+</html>

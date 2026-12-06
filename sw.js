@@ -1,0 +1,59 @@
+const CACHE = 'amin-anbar-v5.9.5';
+const FILES = [
+  './',
+  './index.html',
+  './styles.css',
+  './app.js',
+  './addons.js',
+  './scanner.js',
+  './html5-qrcode.min.js',
+  './logo.js',
+  './amin-logo.jpg',
+  './amin-emblem.png',
+  './cloud-config.js',
+  './manifest.json',
+  './viewer.html',
+  './share.html',
+  './icon-192.png',
+  './icon-512.png'
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches.open(CACHE).then(async (cache) => {
+      await Promise.all(FILES.map((url) => cache.add(url).catch(() => {})));
+    }).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  e.respondWith(
+    fetch(e.request).then((res) => {
+      if (res && res.ok && res.type === 'basic') {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy));
+      }
+      return res;
+    }).catch(() =>
+      caches.match(e.request).then((m) =>
+        m || (e.request.mode === 'navigate' ? caches.match('./index.html') : Promise.reject())
+      )
+    )
+  );
+});
