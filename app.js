@@ -8,6 +8,7 @@
       return fn();
     }
     const STORAGE_KEY = 'amin_v4';
+    const APP_VERSION = '5.9.5';
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
     const LOGO_HAFEZ = window.LOGO_HAFEZ || "";
@@ -129,6 +130,43 @@
       if (el) el.textContent = txt;
       return kb;
     }
+    // نشانه‌گذاری «ذخیره نشد»: اگر حافظه پر باشد کاربر باید بداند داده‌اش ذخیره نشده
+    function markUnsaved_(on, err) {
+      try {
+        const banner = document.getElementById('unsavedBanner');
+        if (on) {
+          localStorage.setItem('amin_last_save_failed', new Date().toISOString());
+          if (banner) { banner.style.display = 'block'; }
+          else {
+            const b = document.createElement('div');
+            b.id = 'unsavedBanner';
+            b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:100050;background:#b42318;color:#fff;padding:10px;text-align:center;font-size:14px;line-height:1.6';
+            b.textContent = 'تغییرات ذخیره نشد (حافظه پر است). همین حالا از «پشتیبان» خروجی بگیرید.';
+            document.body.appendChild(b);
+          }
+        } else {
+          localStorage.removeItem('amin_last_save_failed');
+          if (banner) banner.style.display = 'none';
+        }
+      } catch (e) {}
+    }
+    // حذف پشتیبان‌های قدیمیِ پیش از دریافت از ابر؛ حجم آزادشده (کیلوبایت) برمی‌گردد
+    function pruneOldBackups_() {
+      try {
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.indexOf('amin_backup_before_pull_') === 0) keys.push(k);
+        }
+        if (keys.length <= 1) return '0';
+        keys.sort();                                     // نام‌ها تاریخ ISO دارند
+        const remove = keys.slice(0, keys.length - 1);    // جدیدترین پشتیبان می‌ماند
+        let freed = 0;
+        remove.forEach(k => { freed += String(localStorage.getItem(k) || '').length; localStorage.removeItem(k); });
+        return String(Math.max(1, Math.round(freed / 1024)));
+      } catch (e) { return '0'; }
+    }
+
     function saveState() {
       const previousMovements = Array.isArray(state.stockMovements) ? state.stockMovements.slice() : null;
       try {
@@ -158,11 +196,26 @@
         }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         stockAuditBaseline_ = stockSnapshot_();
+        try { if (localStorage.getItem('amin_last_save_failed')) markUnsaved_(false); } catch (e) {}
       } catch (e) {
         state.stockMovements = previousMovements || [];
         if (e.name === 'QuotaExceededError') {
-          toast('حافظه پر است! عکس‌ها یا داده‌های قدیمی را پاک کنید.');
+          // ۱) پشتیبان‌های قدیمیِ قبل از دریافت از ابر پاک می‌شوند ۲) یک‌بار دیگر تلاش می‌کنیم
+          const freed = pruneOldBackups_();
+          let retried = false;
+          if (freed !== '0') {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); retried = true; } catch (e2) {}
+          }
+          if (retried) {
+            stockAuditBaseline_ = stockSnapshot_();
+            markUnsaved_(false);
+            toast('حافظه پر شده بود؛ پشتیبان قدیمی پاک شد (' + freed + ' کیلوبایت) و اطلاعات ذخیره شد.');
+          } else {
+            markUnsaved_(true, e);
+            toast('اخطار: حافظه پر است و تغییرات ذخیره نشد. پیش از بستن برنامه خروجی پشتیبان بگیرید.');
+          }
         } else {
+          markUnsaved_(true, e);
           toast('خطا در ذخیره: ' + e.message);
         }
       }
@@ -185,7 +238,7 @@
       overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.48);z-index:100020;display:flex;align-items:flex-end;justify-content:center';
       overlay.innerHTML = '<div style="background:#fff;border-radius:18px 18px 0 0;padding:14px;width:100%;max-width:980px;max-height:92vh;overflow:auto;direction:rtl">' +
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong style="color:#1d1d1f;font-size:16px">گردش موجودی کالا</strong><button id="smClose" class="btn btn-outline btn-sm">بستن</button></div>' +
-        '<div style="font-size:12px;color:#6b6b70;margin:6px 0">آخرین ۵۰۰ تغییر؛ گردش خودکار از نصب این نسخه به بعد ثبت می‌شود. برای حواله‌های قدیمی، کارتکس هر کالا را ببینید.</div>' +
+        '<div style="font-size:12px;color:#6b6b70;margin:6px 0">آخرین ' + faNum(500, 0) + ' تغییر؛ گردش خودکار از نصب این نسخه به بعد ثبت می‌شود. برای حواله‌های قدیمی، کارتکس هر کالا را ببینید.</div>' +
         '<input id="smSearch" placeholder="جستجوی کد، نام کالا، دلیل، شماره حواله یا ثبت‌کننده" style="width:100%;margin:6px 0 10px">' +
         '<div id="smRows" style="overflow:auto"></div></div>';
       document.body.appendChild(overlay);
@@ -233,6 +286,85 @@
       return Number(n).toLocaleString(en ? 'en-US' : 'fa-IR', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
     }
 
+    const FA_DIGIT_CHARS = '۰۱۲۳۴۵۶۷۸۹';
+    const AR_DIGIT_CHARS = '٠١٢٣٤٥٦٧٨٩';
+
+    // هر رقم فارسی/عربی را به لاتین برمی‌گرداند (برای حالت «اعداد انگلیسی»)
+    function toLatinDigits_(str) {
+      return String(str == null ? '' : str)
+        .replace(/[۰-۹٠-٩]/g, ch => {
+          const fa = FA_DIGIT_CHARS.indexOf(ch);
+          if (fa >= 0) return String(fa);
+          const ar = AR_DIGIT_CHARS.indexOf(ch);
+          return ar >= 0 ? String(ar) : ch;
+        })
+        .replace(/\u066B/g, '.')
+        .replace(/\u066C/g, ',');
+    }
+    function toFaDigits_(str) {
+      return String(str == null ? '' : str).replace(/[0-9]/g, d => FA_DIGIT_CHARS[+d]);
+    }
+    function digitsAreLatin_() {
+      return !!(state.settings && state.settings.digits === 'en');
+    }
+    // عدد/رشته را با ارقام همان حالتِ انتخابی برمی‌گرداند
+    function digitText_(str) {
+      return digitsAreLatin_() ? toLatinDigits_(str) : toFaDigits_(str);
+    }
+    window.toLatinDigits_ = toLatinDigits_;
+    window.toFaDigits_ = toFaDigits_;
+    window.digitText_ = digitText_;
+
+    // در حالت «اعداد انگلیسی» هر رقم فارسیِ جامانده در متن‌ها و مقدار فیلدها لاتین می‌شود
+    function digitsLatin_(root) {
+      if (!digitsAreLatin_()) return 0;
+      const rootEl = root || (document.body || document.documentElement);
+      if (!rootEl || !rootEl.querySelectorAll) return 0;
+      let changed = 0;
+      try {
+        const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            const p = node.parentElement;
+            if (!p) return NodeFilter.FILTER_REJECT;
+            if (/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(p.tagName)) return NodeFilter.FILTER_REJECT;
+            return /[۰-۹٠-٩]/.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+          }
+        });
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach(node => {
+          const next = toLatinDigits_(node.nodeValue);
+          if (next !== node.nodeValue) { node.nodeValue = next; changed++; }
+        });
+      } catch (e) {}
+      try {
+        rootEl.querySelectorAll('input, textarea').forEach(el => {
+          if (el === document.activeElement) return;
+          const type = (el.getAttribute('type') || '').toLowerCase();
+          if (type === 'date' || type === 'password' || type === 'file') return;
+          const val = el.value == null ? '' : el.value;
+          if (/[۰-۹٠-٩]/.test(val)) { el.value = toLatinDigits_(val); changed++; }
+        });
+      } catch (e) {}
+      return changed;
+    }
+    window.digitsLatin_ = digitsLatin_;
+
+    // متن‌های ثابتی که داخلشان عدد دارند (چیپ‌های گزارش روز، نسخه‌ی پابرگ)
+    function applyNumLabels_() {
+      try {
+        document.querySelectorAll('[data-chip-vals]').forEach(el => {
+          const tpl = el.getAttribute('data-chip-tpl') || '';
+          const vals = String(el.getAttribute('data-chip-vals') || '').split(',').filter(Boolean).map(v => digitText_(v));
+          let i = 0;
+          el.textContent = tpl.replace(/\{([a-z])\}/g, () => (vals[i++] || ''));
+        });
+        const v = document.getElementById('appVersionLabel');
+        if (v) v.textContent = 'مدیریت انبار کاشی — نسخه ' + digitText_(APP_VERSION);
+      } catch (e) {}
+    }
+    window.applyNumLabels_ = applyNumLabels_;
+
     function faDate(d, withTime = false) {
       try {
         const dt = d ? new Date(d) : new Date();
@@ -272,6 +404,12 @@
     function sheetM2(size) {
       const nums = String(size || '').replace(/[*xX]/g, '×').split('×').map(s => parseFloat(String(s).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
       return nums.length === 2 && nums[0] > 0 && nums[1] > 0 ? +(nums[0] * nums[1] / 10000).toFixed(4) : 0;
+    }
+    function historicalM2Missing_(line) {
+      return !(Number(line && line.m2PerCarton) > 0) && !(Number(line && line.m2) > 0);
+    }
+    function historicalM2Notice_(lines) {
+      return (lines || []).some(historicalM2Missing_) ? '<div style="color:#9a3412;background:#fff7ed;padding:7px;margin:6px 0">هشدار: نرخ تاریخی برخی ردیف‌ها موجود نیست؛ متراژ آنها با نرخ فعلی محاسبه شده و باید با سند اصلی تطبیق داده شود.</div>' : '';
     }
     function fmtC(n) {
       const x = Number(n) || 0;
@@ -346,7 +484,7 @@
       let tc = 0, tm = 0, tk = 0;
       state.waybills.forEach(w => (w.items || []).forEach(l => {
         if (l.itemId !== id) return;
-        const m2 = l.cartons * (it.m2PerCarton || 0), kg = l.cartons * (it.weightPerCarton || 0);
+        const m2 = recordedWaybillM2_(l, it), kg = l.cartons * (it.weightPerCarton || 0);
         tc += l.cartons; tm += m2; tk += kg;
         rows.push({ date: w.date, no: w.no, customer: w.customer, colleague: w.colleague, cartons: l.cartons, m2, kg });
       }));
@@ -803,13 +941,45 @@
         }).join('');
     }
 
+    // اگر برگرداندن یک رسید موجودی را منفی می‌کند، حذف باید رد شود؛ نه اینکه بی‌صدا صفر شود
+    function incomingReversalBlockers_(lines, extraLines) {
+      const needs = new Map();
+      [...(lines || []), ...(extraLines || [])].forEach(l => {
+        if (!l || !l.itemId) return;
+        const item = state.items.find(i => i.id === l.itemId);
+        if (!item) return;
+        const amount = Number(l.m2) || ((Number(l.cartons) || 0) * (Number(item.m2PerCarton) || 0)) || 0;
+        needs.set(l.itemId, (needs.get(l.itemId) || 0) + amount);
+      });
+      const bad = [];
+      needs.forEach((amount, itemId) => {
+        const item = state.items.find(i => i.id === itemId);
+        if (!item) return;
+        const after = +((Number(item.stockM2) || 0) - amount).toFixed(4);
+        if (after < -ITEM_STOCK_ZERO_EPSILON) bad.push({ item, after, amount });
+      });
+      return bad;
+    }
+
+    function incomingBlockMessage_(bad) {
+      const first = bad[0];
+      const more = bad.length > 1 ? ' (و ' + faNum(bad.length - 1, 0) + ' کالای دیگر)' : '';
+      return 'حذف رسید ممکن نیست؛ موجودی «' + (first.item.name || first.item.code) + '» ' + faNum(first.item.stockM2) +
+        ' متر است ولی این رسید ' + faNum(first.amount) + ' متر دارد' + more +
+        '. اول حواله‌های مرتبط را بررسی یا موجودی را اصلاح کنید.';
+    }
+
     function deleteIncoming(id) {
       if (!confirm('حذف حواله ورودی و کم کردن از موجودی؟')) return;
       const rec = (state.incomings || []).find(r => r.id === id);
-      if (!rec) return;
+      if (!rec) return false;
+      const bad = incomingReversalBlockers_(rec.items, []);
+      if (bad.length) { toast(incomingBlockMessage_(bad)); return false; }
       rec.items.forEach(l => {
         const item = state.items.find(i => i.id === l.itemId);
-        if (item) item.stockM2 = Math.max(0, (item.stockM2 || 0) - (l.m2 || 0));
+        if (!item) return;
+        const next = +((Number(item.stockM2) || 0) - (Number(l.m2) || 0)).toFixed(4);
+        item.stockM2 = Math.abs(next) <= ITEM_STOCK_ZERO_EPSILON ? 0 : next;
       });
       state.incomings = state.incomings.filter(r => r.id !== id);
       saveStateWithAudit_({ type: 'incoming-reversal', reason: 'حذف حواله ورودی و کسر از موجودی', reference: rec.no });
@@ -957,7 +1127,7 @@
         if (!(cartons > 0)) { toast('واحد یا تعداد واردشده برای «' + item.name + '» معتبر نیست'); hasError = true; return; }
         const neededM2 = cartons * Number(item.m2PerCarton);
         requiredM2ByItem.set(id, (requiredM2ByItem.get(id) || 0) + neededM2);
-        lines.push({ itemId: id, cartons, loaded: 0, value: cartons * Number(item.m2PerCarton) * (Number(item.valuePerM2) || 0) });
+        lines.push({ itemId: id, cartons, loaded: 0, m2PerCarton: Number(item.m2PerCarton), value: cartons * Number(item.m2PerCarton) * (Number(item.valuePerM2) || 0) });
       });
       if (hasError) return;
       if (!lines.length) { toast('حداقل یک کالا اضافه کنید'); return; }
@@ -1023,13 +1193,24 @@
       toast('حواله ثبت شد؛ امضا را در مرحله بارگیری بگیرید');
     }
 
+    function recordedWaybillM2_(line, item) {
+      const cartons = Number(line && line.cartons) || 0;
+      const rate = Number(line && line.m2PerCarton);
+      if (Number.isFinite(rate) && rate > 0) return +(cartons * rate).toFixed(4);
+      const savedM2 = Number(line && line.m2);
+      if (Number.isFinite(savedM2) && savedM2 > 0) return savedM2;
+      return +(cartons * (Number(item && item.m2PerCarton) || 0)).toFixed(4);
+    }
+    function missingWaybillRate_(line) {
+      return !(Number(line.m2PerCarton) > 0) && !(Number(line.m2) > 0);
+    }
     function getWaybillTotals(wb) {
       let totalCartons = 0, totalLoaded = 0, totalM2 = 0, totalWgt = 0;
       wb.items.forEach(l => {
         const item = state.items.find(i => i.id === l.itemId) || {};
         totalCartons += l.cartons;
         totalLoaded += (l.loaded || 0);
-        totalM2 += l.cartons * (item.m2PerCarton || 0);
+        totalM2 += recordedWaybillM2_(l, item);
         totalWgt += l.cartons * (item.weightPerCarton || 0);
       });
       return { totalCartons, totalLoaded, remain: totalCartons - totalLoaded, totalM2, totalWgt };
@@ -1051,11 +1232,11 @@
       const quantitiesM2 = new Map();
       for (const line of (wb.items || [])) {
         const item = itemById.get(line.itemId);
-        if (!item || !(Number(item.m2PerCarton) > 0) || !(Number(line.cartons) >= 0)) {
+        if (!item || (!(Number(line.m2PerCarton) > 0) && !(Number(line.m2) > 0) && !(Number(item.m2PerCarton) > 0)) || !(Number(line.cartons) >= 0)) {
           toast('حذف رد شد؛ یکی از کالاها یا مقادیر سند معتبر نیست');
           return false;
         }
-        const amount = Number(line.cartons) * Number(item.m2PerCarton);
+        const amount = recordedWaybillM2_(line, item);
         if (!Number.isFinite(amount)) { toast('حذف رد شد؛ متراژ سند معتبر نیست'); return false; }
         quantitiesM2.set(line.itemId, (quantitiesM2.get(line.itemId) || 0) + amount);
       }
@@ -1069,6 +1250,7 @@
           }
         }
       }
+      if ((wb.items || []).some(missingWaybillRate_) && !confirm('هشدار: نرخ تاریخی بعضی ردیف‌ها ثبت نشده است. برگشت موجودی با نرخ فعلی کالا محاسبه می‌شود و ممکن است نادرست باشد. فقط پس از بررسی سند کاغذی ادامه دهید.')) return false;
       if (!confirm(isReturn ? 'حذف رکورد برگشتی و کسر مقدار برگشتی از موجودی؟' : 'حذف حواله؟ متراژ به موجودی برمی‌گردد.')) return false;
       quantitiesM2.forEach((amount, itemId) => {
         const item = itemById.get(itemId);
@@ -1122,15 +1304,16 @@
           const cartons = +qty.toFixed(4);
           newCartons.set(itemId, (newCartons.get(itemId) || 0) + cartons);
           requiredM2.set(itemId, (requiredM2.get(itemId) || 0) + cartons * Number(item.m2PerCarton));
-          newLines.push({ itemId, cartons, loaded: 0, value: cartons * Number(item.m2PerCarton) * (Number(item.valuePerM2) || 0) });
+          newLines.push({ itemId, cartons, loaded: 0, m2PerCarton: Number(item.m2PerCarton), value: cartons * Number(item.m2PerCarton) * (Number(item.valuePerM2) || 0) });
         });
         if (invalid) return;
         if (!newLines.length) { toast('حداقل یک کالا با تعداد لازم است'); return; }
+        if ((wb.items || []).some(missingWaybillRate_) && !confirm('هشدار: نرخ تاریخی بعضی ردیف‌ها ثبت نشده است. بازگردانی با نرخ فعلی محاسبه می‌شود و ممکن است نادرست باشد. فقط پس از بررسی سند ادامه دهید.')) return;
         const stockAfterRestore = new Map();
         for (const line of (wb.items || [])) {
           const item = itemById.get(line.itemId);
           if (!item || !(Number(item.m2PerCarton) > 0) || !(Number(line.cartons) >= 0)) { toast('ویرایش رد شد؛ کالای قبلی یا مقدار آن نامعتبر است'); return; }
-          stockAfterRestore.set(line.itemId, (stockAfterRestore.get(line.itemId) || (Number(item.stockM2) || 0)) + Number(line.cartons) * Number(item.m2PerCarton));
+          stockAfterRestore.set(line.itemId, (stockAfterRestore.get(line.itemId) || (Number(item.stockM2) || 0)) + recordedWaybillM2_(line, item));
         }
         for (const [itemId, amount] of requiredM2) {
           const item = itemById.get(itemId), available = stockAfterRestore.has(itemId) ? stockAfterRestore.get(itemId) : (Number(item.stockM2) || 0);
@@ -1203,7 +1386,7 @@
           const m2 = cartons * Number(item.m2PerCarton);
           if (!Number.isFinite(m2) || m2 < 0) { toast('متراژ برگشتی معتبر نیست'); return; }
           stockDelta.set(itemId, (stockDelta.get(itemId) || 0) + m2);
-          items.push({ itemId, cartons: +cartons.toFixed(4), loaded: 0, value: 0 });
+          items.push({ itemId, cartons: +cartons.toFixed(4), loaded: 0, m2PerCarton: Number(item.m2PerCarton), value: 0 });
         }
         const count = (state.waybills || []).filter(r => r.kind === 'return' && r.returnOf === wb.id).length + (state.returns || []).filter(r => String(r.refNo) === String(wb.no)).length + 1;
         const ret = { id: uid(), no: wb.no + '-R' + count, date: todayISO(), time: nowTime(), customer: wb.customer, phone: wb.phone, city: wb.city, colleague: wb.colleague, driverName: '', driverPhone: '', driverInfo: '', kind: 'return', returnOf: wb.id, reason, items, pickups: [], signCustomer: '', signatures: {} };
@@ -1230,15 +1413,33 @@
       toast('حواله تکراری آماده شد؛ شماره و تعداد را تنظیم و ثبت کنید');
     }
 
+    // صفحه‌بندی فقط برای نمایش است؛ داده‌ها، چاپ و خروجی‌ها کامل باقی می‌مانند.
+    let waybillPage_ = 0, waybillFilterKey_ = '';
+    const waybillPageSize_ = 50;
+    function waybillSearchText_(value) {
+      return String(value || '').toLowerCase().replace(/[۰-۹٠-٩]/g, c =>
+        String('۰۱۲۳۴۵۶۷۸۹'.includes(c) ? '۰۱۲۳۴۵۶۷۸۹'.indexOf(c) : '٠١٢٣٤٥٦٧٨٩'.indexOf(c)))
+        .replace(/ي/g, 'ی').replace(/ك/g, 'ک').trim();
+    }
+    function changeWaybillPage_(delta) {
+      waybillPage_ += delta;
+      window.renderWaybills();
+    }
     function renderWaybills() {
       const filter = document.getElementById('wbFilterColleague')?.value || '';
-      const list = state.waybills.filter(w => !filter || w.colleague === filter);
+      const query = waybillSearchText_(document.getElementById('wbSearch')?.value);
+      const key = JSON.stringify([filter, query]);
+      if (key !== waybillFilterKey_) { waybillPage_ = 0; waybillFilterKey_ = key; }
+      const list = state.waybills.filter(w => (!filter || w.colleague === filter) &&
+        (!query || [w.no, w.customer, w.city, w.colleague, w.date].some(v => waybillSearchText_(v).includes(query))));
+      const pages = Math.max(1, Math.ceil(list.length / waybillPageSize_));
+      waybillPage_ = Math.max(0, Math.min(waybillPage_, pages - 1));
       const container = document.getElementById('waybillsList');
       if (!list.length) {
-        container.innerHTML = '<div class="empty">حواله‌ای ثبت نشده</div>';
+        container.innerHTML = '<div class="empty">' + (query || filter ? 'حواله‌ای مطابق جستجو پیدا نشد' : 'حواله‌ای ثبت نشده') + '</div>';
         return;
       }
-      container.innerHTML = list.map(wb => {
+      container.innerHTML = list.slice(waybillPage_ * waybillPageSize_, (waybillPage_ + 1) * waybillPageSize_).map(wb => {
         const t = getWaybillTotals(wb);
         const status = t.remain <= 0 ? '<span class="badge badge-done">تکمیل</span>' :
           t.totalLoaded > 0 ? '<span class="badge badge-pending">ناقص</span>' :
@@ -1270,7 +1471,10 @@
           '<button class="btn btn-danger btn-sm" onclick="deleteWaybill(\'' + wb.id + '\')">حذف</button>' +
           '</div></details>' +
           '</div></div>';
-      }).join('');
+      }).join('') + (pages > 1 ? '<div class="row" style="justify-content:center;align-items:center;gap:8px;margin:12px 0" aria-label="صفحه‌های حواله">' +
+        '<button class="btn btn-outline btn-sm" onclick="changeWaybillPage_(-1)"' + (waybillPage_ === 0 ? ' disabled' : '') + '>صفحه قبل</button>' +
+        '<span aria-live="polite">صفحه ' + faNum(waybillPage_ + 1, 0) + ' از ' + faNum(pages, 0) + ' · ' + faNum(list.length, 0) + ' حواله</span>' +
+        '<button class="btn btn-outline btn-sm" onclick="changeWaybillPage_(1)"' + (waybillPage_ === pages - 1 ? ' disabled' : '') + '>صفحه بعد</button></div>' : '');
     }
 
 
@@ -1518,7 +1722,7 @@
         const item = itemById.get(itemId), available = Number(item.stockM2) || 0;
         if (amount > available + ITEM_STOCK_ZERO_EPSILON) { toast('ثبت واردسازی رد شد؛ موجودی «' + item.name + '» پس از پیش‌نمایش تغییر کرده یا کافی نیست (نیاز: ' + faNum(amount) + '، موجود: ' + faNum(available) + ')'); return false; }
       }
-      const created = plan.map(p => ({ id: uid(), no: String(p.no).trim(), date: p.date, time: p.time, customer: p.customer, phone: p.phone, city: p.city, colleague: p.colleague, driverName: p.driverName, driverPhone: p.driverPhone, driverInfo: p.driverInfo, kind: 'sale', reason: '', items: p.lines.map(line => ({ ...line })), pickups: [], signCustomer: '', signatures: { customer: null } }));
+      const created = plan.map(p => ({ id: uid(), no: String(p.no).trim(), date: p.date, time: p.time, customer: p.customer, phone: p.phone, city: p.city, colleague: p.colleague, driverName: p.driverName, driverPhone: p.driverPhone, driverInfo: p.driverInfo, kind: 'sale', reason: '', items: p.lines.map(line => ({ ...line, m2PerCarton: Number(itemById.get(line.itemId).m2PerCarton) })), pickups: [], signCustomer: '', signatures: { customer: null } }));
       requiredM2.forEach((amount, itemId) => { const item = itemById.get(itemId); const next = (Number(item.stockM2) || 0) - amount; item.stockM2 = next <= ITEM_STOCK_ZERO_EPSILON ? 0 : +next.toFixed(4); });
       created.forEach(wb => state.waybills.unshift(wb));
       saveStateWithAudit_({ type: 'outbound', reason: 'ثبت حواله‌های خروجی از فایل', reference: created.map(p => p.no).join('، ') }); renderAll();
@@ -1686,7 +1890,7 @@
         if (w.kind !== 'breakage' || !(w.date || '').startsWith(month)) return;
         (w.items || []).forEach(l => {
           const it = state.items.find(i => i.id === l.itemId) || {};
-          rowsData.push({ date: w.date, no: w.no, code: it.code || '', name: it.name || '', size: it.size || '', cartons: l.cartons, m2: l.cartons * (it.m2PerCarton || 0), value: l.cartons * (it.m2PerCarton || 0) * (it.valuePerM2 || 0), reason: w.reason || '' });
+          rowsData.push({ date: w.date, no: w.no, code: it.code || '', name: it.name || '', size: it.size || '', cartons: l.cartons, m2: recordedWaybillM2_(l, it), value: (Number(l.value) > 0 ? Number(l.value) : recordedWaybillM2_(l, it) * (it.valuePerM2 || 0)), reason: w.reason || '' });
         });
       });
       rowsData.sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -1702,7 +1906,7 @@
         '<table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr><th style="' + th + '">تاریخ</th><th style="' + th + '">حواله</th><th style="' + th + '">کد</th><th style="' + th + '">نام طرح</th><th style="' + th + '">سایز</th><th style="' + th + '">کارتن</th><th style="' + th + '">متراژ</th><th style="' + th + '">ارزش</th><th style="' + th + '">دلیل</th></tr></thead>' +
         '<tbody>' + (rows || '<tr><td colspan="9" style="' + td + '">شکستگی ثبت نشده</td></tr>') + '</tbody>' +
         '<tfoot><tr style="font-weight:700"><td colspan="5" style="' + td + '">جمع</td><td style="' + td + '">' + fmtC(tc) + '</td><td style="' + td + '">' + faNum(tm) + '</td><td style="' + td + '">' + faNum(tv) + '</td><td style="' + td + '"></td></tr></tfoot></table></div>';
-      printHtmlNow(html);
+      printHtmlNow(historicalM2Notice_((state.waybills || []).filter(w => w.kind === 'breakage' && (w.date || '').startsWith(month)).flatMap(w => w.items || [])) + html);
     }
 
     function printKardex() {
@@ -1715,7 +1919,7 @@
         if (month && !(w.date || '').startsWith(month)) return;
         (w.items || []).forEach(l => {
           const it = state.items.find(i => i.id === l.itemId) || {};
-          rowsData.push({ date: w.date, no: w.no, customer: w.customer, code: it.code || '', name: it.name || '', size: it.size || '', grade: it.grade || '', cartons: l.cartons, m2: l.cartons * (it.m2PerCarton || 0), kg: l.cartons * (it.weightPerCarton || 0) });
+          rowsData.push({ date: w.date, no: w.no, customer: w.customer, code: it.code || '', name: it.name || '', size: it.size || '', grade: it.grade || '', cartons: l.cartons, m2: recordedWaybillM2_(l, it), kg: l.cartons * (it.weightPerCarton || 0) });
         });
       });
       rowsData.sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -1732,7 +1936,7 @@
         '<table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr><th style="' + th + '">تاریخ</th><th style="' + th + '">حواله</th><th style="' + th + '">مشتری</th><th style="' + th + '">کد</th><th style="' + th + '">نام طرح</th><th style="' + th + '">سایز</th><th style="' + th + '">گرید</th><th style="' + th + '">کارتن</th><th style="' + th + '">متراژ</th><th style="' + th + '">وزن (کیلو)</th></tr></thead>' +
         '<tbody>' + (rows || '<tr><td colspan="10" style="' + td + '">حواله‌ای نیست</td></tr>') + '</tbody>' +
         '<tfoot><tr style="font-weight:700"><td colspan="7" style="' + td + '">جمع</td><td style="' + td + '">' + fmtC(tc) + '</td><td style="' + td + '">' + faNum(tm) + '</td><td style="' + td + '">' + faNum(tk) + '</td></tr></tfoot></table></div>';
-      printHtmlNow(html);
+      printHtmlNow(historicalM2Notice_((state.waybills || []).filter(w => (w.colleague || '') === col && (!month || (w.date || '').startsWith(month))).flatMap(w => w.items || [])) + html);
     }
 
     function renderKardex() {
@@ -1741,14 +1945,16 @@
       if (!col) { container.innerHTML = ''; return; }
       const newBtn = '<button class="btn btn-primary btn-sm" style="margin-bottom:8px" onclick="newWaybillFor(\'' + esc(col) + '\')">+ حواله جدید برای ' + esc(col) + '</button>';
       const map = {};
+      const itemsById = new Map(state.items.map(item => [item.id, item]));
       state.waybills.filter(w => w.colleague === col).forEach(wb => {
         wb.items.forEach(l => {
-          const item = state.items.find(i => i.id === l.itemId);
+          const item = itemsById.get(l.itemId);
           if (!item) return;
           if (!map[l.itemId]) {
-            map[l.itemId] = { item, total: 0, loaded: 0 };
+            map[l.itemId] = { item, total: 0, loaded: 0, m2: 0 };
           }
           map[l.itemId].total += l.cartons;
+          map[l.itemId].m2 += recordedWaybillM2_(l, item);
           map[l.itemId].loaded += (l.loaded || 0);
         });
       });
@@ -1760,7 +1966,7 @@
       let totalC = 0, totalL = 0, totalM = 0, totalW = 0;
       let html = '<div class="table-wrap"><table><thead><tr><th>کد</th><th>نام</th><th>سایز</th><th>کل کارتن</th><th>بارگیری‌شده</th><th>متراژ</th><th>وزن</th></tr></thead><tbody>';
       rows.forEach(r => {
-        const m2 = r.total * (r.item.m2PerCarton || 0);
+        const m2 = r.m2;
         const wgt = r.total * (r.item.weightPerCarton || 0);
         totalC += r.total; totalL += r.loaded; totalM += m2; totalW += wgt;
         html += '<tr><td>' + esc(r.item.code) + '</td><td>' + esc(r.item.name) + '</td><td>' + esc(r.item.size) +
@@ -1770,19 +1976,21 @@
       html += '<tr style="font-weight:700;background:#f7f2e9"><td colspan="3">جمع</td><td>' + faNum(totalC, 0) +
         '</td><td>' + faNum(totalL, 0) + '</td><td>' + faNum(totalM) + '</td><td>' + faNum(totalW) + '</td></tr>';
       html += '</tbody></table></div>';
-      container.innerHTML = newBtn + html;
+      container.innerHTML = newBtn + historicalM2Notice_((state.waybills || []).filter(w => w.colleague === col).flatMap(w => w.items || [])) + html;
     }
 
     function exportKardexExcel() {
       const col = document.getElementById('kardexColleague')?.value;
       if (!col) { toast('همکار را انتخاب کنید'); return; }
+      if (((state.waybills || []).filter(w => w.colleague === col).flatMap(w => w.items || [])).some(historicalM2Missing_) && !confirm('هشدار: نرخ تاریخی برخی ردیف‌ها ثبت نشده است؛ متراژ این ردیف‌ها با نرخ فعلی کالا محاسبه می‌شود. ادامه می‌دهید؟')) return;
       const map = {};
       state.waybills.filter(w => w.colleague === col).forEach(wb => {
         wb.items.forEach(l => {
           const item = state.items.find(i => i.id === l.itemId);
           if (!item) return;
-          if (!map[l.itemId]) map[l.itemId] = { item, total: 0, loaded: 0 };
+          if (!map[l.itemId]) map[l.itemId] = { item, total: 0, loaded: 0, m2: 0 };
           map[l.itemId].total += l.cartons;
+          map[l.itemId].m2 += recordedWaybillM2_(l, item);
           map[l.itemId].loaded += (l.loaded || 0);
         });
       });
@@ -1792,7 +2000,7 @@
         'سایز': r.item.size,
         'کل کارتن': r.total,
         'بارگیری‌شده': r.loaded,
-        'متراژ': r.total * (r.item.m2PerCarton || 0),
+        'متراژ': +r.m2.toFixed(4),
         'وزن': r.total * (r.item.weightPerCarton || 0)
       }));
       const ws = XLSX.utils.json_to_sheet(data);
@@ -1804,11 +2012,12 @@
     function exportWaybillExcel(id) {
       const wb = state.waybills.find(w => w.id === id);
       if (!wb) return;
+      if ((wb.items || []).some(historicalM2Missing_) && !confirm('هشدار: نرخ تاریخی برخی ردیف‌ها ثبت نشده است؛ متراژ این ردیف‌ها با نرخ فعلی کالا محاسبه می‌شود. ادامه می‌دهید؟')) return;
       const data = [];
       let sumC = 0, sumM = 0, sumW = 0;
       wb.items.forEach(l => {
         const item = state.items.find(i => i.id === l.itemId) || {};
-        const m2 = l.cartons * (item.m2PerCarton || 0);
+        const m2 = recordedWaybillM2_(l, item);
         const wgt = l.cartons * (item.weightPerCarton || 0);
         sumC += l.cartons; sumM += m2; sumW += wgt;
         data.push({
@@ -2196,7 +2405,7 @@
       let rows = '';
       wb.items.forEach(l => {
         const item = state.items.find(i => i.id === l.itemId) || {};
-        const m2 = l.cartons * (item.m2PerCarton || 0);
+        const m2 = recordedWaybillM2_(l, item);
         const wgt = l.cartons * (item.weightPerCarton || 0);
         const remain = l.cartons - (l.loaded || 0);
         if (isLoading) {
@@ -2293,7 +2502,11 @@
     }
 
     function pad2(n) { return String(n).padStart(2, '0'); }
-    function nowTime() { const d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+    function nowTime() {
+      const d = new Date();
+      const t = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+      return digitsAreLatin_() ? t : toFaDigits_(t);
+    }
     function dateTextOf(iso) {
       const d = iso ? new Date(iso + 'T12:00:00') : new Date();
       return d.toLocaleDateString(calLocale(), { year: 'numeric', month: 'long', day: 'numeric' });
@@ -2356,9 +2569,9 @@
       const td = 'border:1px solid #d4d4d8;padding:5px;text-align:center';
       const rows = (wb.items || []).map((l, ri) => {
         const it = state.items.find(i => i.id === l.itemId) || {};
-        const m2 = l.cartons * (it.m2PerCarton || 0);
+        const m2 = recordedWaybillM2_(l, it);
         const w = l.cartons * (it.weightPerCarton || 0);
-        const lv = m2 * (it.valuePerM2 || 0);
+        const lv = (Number(l.value) > 0) ? Number(l.value) : m2 * (it.valuePerM2 || 0);
         const remain = l.cartons - (l.loaded || 0);
         c += l.cartons; m += m2; kg += w; vsum += lv;
         const ctx = { cartons: l.cartons, m2, w, lv };
@@ -2380,6 +2593,7 @@
         watermarkHtml() +
         '<div style="position:relative;z-index:1">' +
         receiptHeaderHtml(title, wb.date, 'تاریخ حواله', wb.time, false) +
+        historicalM2Notice_(wb.items) +
         '<div style="display:flex;justify-content:space-between;margin:10px 2px;font-size:13px"><span>شماره حواله: <b>' + esc(wb.no) + '</b></span><span>تاریخ حواله: <b>' + dateTextOf(wb.date) + '</b>' + (wb.time ? ' · ساعت: <b>' + esc(wb.time) + '</b>' : '') + '</span></div>' +
         '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;margin:0 2px 8px;border:1px solid #e4e4e7;border-radius:8px;padding:7px 9px;background:#fafafa"><span>مشتری: <b>' + esc(wb.customer || '') + '</b> · تماس: ' + esc(wb.phone || wb.customerTel || '-') + ' · شهر مقصد: ' + esc(wb.city || '-') + (wb.colleague ? ' · همکار: ' + esc(wb.colleague) : '') + '</span><span>تاریخ ثبت: <b>' + dateTextOf(todayISO()) + '</b> · ساعت: <b>' + nowTime() + '</b></span></div>' +
         '<table style="width:100%;border-collapse:collapse;font-size:11.5px"><thead><tr>' +
@@ -2460,27 +2674,38 @@
     }
     function itemOf_(id) { return (state.items || []).find(i => i.id === id) || null; }
     function monthlyOutgoing_(y, m) {
+      let missingHistorical = false;
       const rows = {}; let cartons = 0, m2 = 0, value = 0, bills = 0, ret = 0, retM2 = 0, brk = 0, brkM2 = 0;
       const custs = {};
       (state.waybills || []).forEach(w => {
         const k = jalaliYM(w.date); if (k.y !== y || k.m !== m) return;
-        if (w.kind === 'return') { (w.items || []).forEach(l => { const it = itemOf_(l.itemId) || {}; ret += Number(l.cartons) || 0; retM2 += (Number(l.cartons) || 0) * (Number(it.m2PerCarton) || 0); }); return; }
+        if ((w.items || []).some(historicalM2Missing_)) missingHistorical = true;
+        if (w.kind === 'return') { (w.items || []).forEach(l => { const it = itemOf_(l.itemId) || {}; ret += Number(l.cartons) || 0; retM2 += recordedWaybillM2_(l, it); }); return; }
         const isBrk = w.kind === 'breakage';
         bills++;
         (w.items || []).forEach(l => {
           const it = itemOf_(l.itemId) || {};
-          const c = Number(l.cartons) || 0, mm = c * (Number(it.m2PerCarton) || 0), v = mm * (Number(it.valuePerM2) || 0);
+          const c = Number(l.cartons) || 0, mm = recordedWaybillM2_(l, it), v = (Number(l.value) > 0 ? Number(l.value) : mm * (Number(it.valuePerM2) || 0));
           if (isBrk) { brk += c; brkM2 += mm; return; }
           const key = (it.name || l.name || '—') + '|' + (it.size || l.size || '') + '|' + (it.grade || '');
           rows[key] = rows[key] || { name: it.name || l.name || '—', size: it.size || l.size || '', grade: it.grade || '', c: 0, m2: 0 };
           rows[key].c += c; rows[key].m2 += mm;
           cartons += c; m2 += mm; value += v;
         });
-        if (!isBrk) { const cn = w.customer || '—'; custs[cn] = (custs[cn] || 0) + (w.items || []).reduce((s, l) => { const it = itemOf_(l.itemId) || {}; return s + (Number(l.cartons) || 0) * (Number(it.m2PerCarton) || 0); }, 0); }
+        if (!isBrk) { const cn = w.customer || '—'; custs[cn] = (custs[cn] || 0) + (w.items || []).reduce((s, l) => { const it = itemOf_(l.itemId) || {}; return s + recordedWaybillM2_(l, it); }, 0); }
+      });
+      const billReturnIds = new Set((state.waybills || []).filter(w => w.kind === 'return').map(w => w.id));
+      (state.returns || []).forEach(r => {
+        if (!r.date || billReturnIds.has(r.id)) return;
+        const k = jalaliYM(r.date); if (k.y !== y || k.m !== m) return;
+        const it = itemOf_(r.itemId) || {};
+        if (!(Number(r.m2) > 0)) missingHistorical = true;
+        ret += Number(r.cartons) || 0;
+        retM2 += Number(r.m2) > 0 ? Number(r.m2) : (Number(r.cartons) || 0) * (Number(it.m2PerCarton) || 0);
       });
       const list = Object.values(rows).sort((a, b) => b.m2 - a.m2);
       const topCust = Object.keys(custs).sort((a, b) => custs[b] - custs[a]).slice(0, 3);
-      return { list, cartons, m2, value, bills, ret, retM2, brk, brkM2, topCust, customers: Object.keys(custs).length };
+      return { missingHistorical, list, cartons, m2, value, bills, ret, retM2, brk, brkM2, topCust, customers: Object.keys(custs).length };
     }
     function monthlyIncoming_(y, m) {
       const rows = {}; let cartons = 0, m2 = 0, count = 0; const sup = {};
@@ -2505,6 +2730,7 @@
       let body, summary, extra = '';
       if (kind === 'out') {
         const o = monthlyOutgoing_(p.y, p.m);
+        if (o.missingHistorical) extra += '<div style="color:#9a3412;background:#fff7ed;padding:7px">هشدار: متراژ برخی اسناد قدیمی با نرخ فعلی محاسبه شده؛ با سند اصلی تطبیق دهید.</div>';
         body = o.list.map(r => '<tr><td style="' + td + ';text-align:right">' + esc(r.name) + ' <span style="color:#888;font-size:10px">' + esc(r.size) + (r.grade ? ' · ' + esc(gradeShow(r.grade)) : '') + '</span></td><td style="' + td + '">' + fmtC(Math.round(r.c)) + '</td><td style="' + td + '">' + faNum(r.m2, 2) + '</td></tr>').join('');
         summary = 'حواله‌ها: ' + faNum(o.bills, 0) + ' · جمع کارتن: ' + fmtC(Math.round(o.cartons)) + ' · جمع متراژ: ' + faNum(o.m2, 2) + ' · ارزش: ' + faNum(Math.round(o.value)) + ' · مشتری: ' + faNum(o.customers, 0);
         if (o.list.length) extra += '<div style="margin-top:8px"><b>پرفروش‌ترین طرح‌ها:</b> ' + o.list.slice(0, 3).map(r => esc(r.name) + ' (' + faNum(r.m2, 2) + ' متر)').join('، ') + '</div>';
@@ -3394,7 +3620,13 @@
       printHtmlNow(html);
     }
 
+    function printDigits_(html) {
+      return digitsAreLatin_() ? toLatinDigits_(html) : String(html == null ? '' : html);
+    }
+    window.printDigits_ = printDigits_;
+
     function printHtmlNow(html) {
+      html = printDigits_(html);
       let st = document.getElementById('printCss');
       if (!st) { st = document.createElement('style'); st.id = 'printCss'; document.head.appendChild(st); }
       st.textContent = '@media print { html, body, body.theme-dark, #receipt { color:#111 !important; font-family:' + ((state.settings.font && state.settings.font.family) || 'Vazirmatn, Tahoma, sans-serif') + ' !important; font-size:' + ((state.settings.font && state.settings.font.size) || 14) + 'px !important; background:#fff !important; }' +
@@ -3700,6 +3932,8 @@
     // ==================== SETTINGS ====================
     function saveSettings() {
       state.settings.digits = document.getElementById('setDigits')?.value || 'fa';
+      try { applyNumLabels_(); } catch (e) {}
+      try { digitsLatin_(); } catch (e) {}
       state.settings.calendar = document.getElementById('setCalendar')?.value || 'shamsi';
       state.settings.headerMain = (document.getElementById('setHeaderMain')?.value || '').trim();
       state.settings.headerSub = (document.getElementById('setHeaderSub')?.value || '').trim();
@@ -3958,6 +4192,8 @@
       if (tab === 'waybills') { updateColleagueFilters(); renderWaybills(); renderKardex(); }
       if (tab === 'daily') { updateBrandFilters(); renderDaily(); }
       if (tab === 'settings') loadSettingsToForm();
+      try { applyNumLabels_(); } catch (e) {}
+      try { digitsLatin_(); } catch (e) {}
     }
 
     function updateColleagueFilters() {
@@ -3981,15 +4217,24 @@
       if (cur) sel.value = cur;
     }
 
+    // تب فعال است؟ رندر فهرست‌های سنگین فقط وقتی معنا دارد که دیده شوند.
+    function tabIsActive_(name) {
+      const el = document.getElementById('tab-' + name);
+      return !el || el.classList.contains('active');
+    }
+
     function renderAll() {
-      renderInventory();
-      renderIncomings();
-      renderLoading();
+      // هر تب هنگام باز شدن در switchTab هم رندر می‌شود؛ رندرِ تب‌های پنهان کارِ
+      // تکراری و گران است (با ۲۰۰۰ حواله ~۱.۵ ثانیه). پس فقط تب فعال رندر می‌شود.
+      if (tabIsActive_('inventory')) { renderInventory(); renderIncomings(); }
       updateColleagueFilters();
-      renderWaybills();
+      if (tabIsActive_('waybills')) renderWaybills();
       updateBrandFilters();
-      renderDaily();
+      if (tabIsActive_('daily')) renderDaily();
+      if (tabIsActive_('loading')) renderLoading();
       if (window.renderGoalTools_) { try { window.renderGoalTools_(); } catch (e) {} }
+      try { applyNumLabels_(); } catch (e) {}
+      try { digitsLatin_(); } catch (e) {}
     }
 
 
@@ -4200,7 +4445,6 @@
 
     // ==================== INIT ====================
     document.getElementById('wbDate').value = todayISO();
-    updateWbDateLabel();
     (function(){
       const cfg = window.WAREHOUSE_CLOUD_CONFIG || {};
       const hasKey = typeof cfg.anonKey === 'string' && cfg.anonKey.trim() !== '' && !/PASTE_/.test(cfg.anonKey);
@@ -4210,6 +4454,18 @@
       }
     })();
     loadState();
+    // هر تغییری در صفحه (مودال، لیست تازه، رندر مجدد) ارقام را با تنظیم هماهنگ می‌کند
+    if (typeof MutationObserver === 'function' && document.body) {
+      let queued_ = false;
+      const obs_ = new MutationObserver(() => {
+        if (queued_ || !digitsAreLatin_()) return;
+        queued_ = true;
+        setTimeout(() => { queued_ = false; try { digitsLatin_(); } catch (e) {} }, 0);
+      });
+      try { obs_.observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e) {}
+    }
+    updateWbDateLabel();
+    if (document.getElementById('inDate') && document.getElementById('inDate').value) updateInDateLabel();
     renderAll();
     applyFont();
     applyStoredTheme();

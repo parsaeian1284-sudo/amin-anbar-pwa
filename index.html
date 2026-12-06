@@ -250,6 +250,8 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
             </select>
           </div>
         </div>
+        <label for="wbSearch">جستجو در همه حواله‌های فعال</label>
+        <input id="wbSearch" type="search" placeholder="شماره، مشتری، شهر یا همکار" oninput="renderWaybills()" style="margin-bottom:8px">
         <div id="waybillsList"></div>
       </div>
       <div class="card">
@@ -277,10 +279,10 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
         </div>
         <div class="filter-chips">
           <button class="chip active" onclick="setDailyRange(null,null,this)">کامل</button>
-          <button class="chip" onclick="setDailyRange(50,null,this)">بالای ۵۰</button>
-          <button class="chip" onclick="setDailyRange(null,50,this)">زیر ۵۰</button>
-          <button class="chip" onclick="setDailyRange(20,100,this)">۲۰ تا ۱۰۰</button>
-          <button class="chip" onclick="setDailyRange(200,500,this)">۲۰۰ تا ۵۰۰</button>
+          <button class="chip" onclick="setDailyRange(50,null,this)" data-chip-tpl="بالای {a}" data-chip-vals="50">بالای 50</button>
+          <button class="chip" onclick="setDailyRange(null,50,this)" data-chip-tpl="زیر {a}" data-chip-vals="50">زیر 50</button>
+          <button class="chip" onclick="setDailyRange(20,100,this)" data-chip-tpl="{a} تا {b}" data-chip-vals="20,100">20 تا 100</button>
+          <button class="chip" onclick="setDailyRange(200,500,this)" data-chip-tpl="{a} تا {b}" data-chip-vals="200,500">200 تا 500</button>
         </div>
         <div class="row">
           <div><label>فیلتر شرکت</label>
@@ -614,6 +616,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
       </div>
       <div class="card">
         <h3>پشتیبان و داده</h3>
+        <button class="btn btn-outline btn-block" style="margin-bottom:8px" onclick="runHealthCheck_()">🩺 بررسی سلامت داده</button>
         <button class="btn btn-outline btn-block" onclick="backupJSON()">دانلود پشتیبان JSON</button>
         <button class="btn btn-outline btn-block" style="margin-top:8px" onclick="document.getElementById('restoreFile2').click()">بازیابی از JSON</button>
         <input type="file" id="restoreFile2" accept=".json" style="display:none" onchange="restoreJSON(event)" />
@@ -633,7 +636,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
     <!-- فوتر داخلی برنامه -->
     <footer class="app-footer" id="appFooter">
       <div class="fbrand">✦ انبار امین ✦</div>
-      <div>مدیریت انبار کاشی — نسخه ۵.۸.۲</div>
+      <div id="appVersionLabel">مدیریت انبار کاشی — نسخه ۵.۹.۵</div>
     </footer>
 <nav class="bottom-nav">
     <button class="nav-btn active" data-tab="inventory" onclick="switchTab('inventory')">
@@ -733,6 +736,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
   }
   </script>
 
+  <script src="./lib/health.js" defer></script>
   <script src="./app.js" defer></script>
   <script src="./addons.js" defer></script>
   <script src="./scanner.js" defer></script>

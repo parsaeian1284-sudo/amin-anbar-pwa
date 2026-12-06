@@ -1,4 +1,4 @@
-const CACHE = 'amin-anbar-v5.8.2-dashfix';
+const CACHE = 'amin-anbar-v5.9.5';
 const FILES = [
   './',
   './index.html',

@@ -253,10 +253,15 @@
     const idx = (wb.trips || []).indexOf(trip);
     const td = 'border:1px solid #d4d4d8;padding:5px;text-align:center;font-size:12px';
     const th = 'border:1px solid #1d1d1f;padding:6px;background:#2e2e32;color:#fff;font-size:12px';
+    let missingTripRate = false;
     const rows = (trip.lines || []).map(l => {
       const it = (state.items || []).find(x => x.id === l.itemId) || {};
+      const source = l.idx != null && Number.isInteger(Number(l.idx)) && (wb.items || [])[Number(l.idx)]?.itemId === l.itemId ? wb.items[Number(l.idx)] : null;
+      const recordedRate = Number(source?.m2PerCarton) > 0 ? Number(source.m2PerCarton) : (Number(source?.m2) > 0 && Number(source?.cartons) > 0 ? Number(source.m2) / Number(source.cartons) : 0);
+      if (!recordedRate) missingTripRate = true;
+      const rate = recordedRate || (Number(it.m2PerCarton) || 0);
       const remain = l.remainingAfter == null ? '—' : faNum(l.remainingAfter, 0) + ' کارتن' + (l.reason ? ' · ' + esc(l.reason) : '');
-      return '<tr><td style="' + td + '">' + esc(it.code || '') + '</td><td style="' + td + ';text-align:right">' + esc(it.name || '') + '</td><td style="' + td + '">' + esc(it.size || '') + '</td><td style="' + td + '">' + esc(gradeShow(it.grade)) + '</td><td style="' + td + '">' + faNum(l.cartons, 0) + '</td><td style="' + td + '">' + faNum(Math.round((Number(l.cartons) || 0) * (Number(it.m2PerCarton) || 0) * 100) / 100, 2) + '</td><td style="' + td + ';font-size:11px">' + remain + '</td></tr>';
+      return '<tr><td style="' + td + '">' + esc(it.code || '') + '</td><td style="' + td + ';text-align:right">' + esc(it.name || '') + '</td><td style="' + td + '">' + esc(it.size || '') + '</td><td style="' + td + '">' + esc(gradeShow(it.grade)) + '</td><td style="' + td + '">' + faNum(l.cartons, 0) + '</td><td style="' + td + '">' + faNum(Math.round((Number(l.cartons) || 0) * rate * 100) / 100, 2) + '</td><td style="' + td + ';font-size:11px">' + remain + '</td></tr>';
     }).join('');
     const cnt = (trip.lines || []).reduce((s, l) => s + (Number(l.cartons) || 0), 0);
     const cumul = (wb.trips || []).slice(0, idx + 1).reduce((s, t) => s + (t.lines || []).reduce((a, l) => a + (Number(l.cartons) || 0), 0), 0);
@@ -266,6 +271,7 @@
     const info = (k, v) => '<div style="font-size:12px"><span style="color:#6b6b70">' + k + ':</span> <b>' + esc(v || '—') + '</b></div>';
     return '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#fff;color:#111;padding:10px">' +
       receiptHeaderHtml('برگه بارگیری', trip.date, 'تاریخ بارگیری', trip.time, false) +
+      (missingTripRate ? '<div style="color:#9a3412;background:#fff7ed;padding:7px">هشدار: نرخ تاریخی برخی ردیف‌ها مشخص نیست؛ متراژ با نرخ فعلی محاسبه شده است.</div>' : '') +
       '<div style="display:flex;justify-content:space-between;margin:10px 2px;font-size:13px"><span>شماره حواله اصلی: <b>' + esc(wb.no) + '</b></span><span>برگه بارگیری: <b>' + esc(wb.no) + '-B' + faNum(idx + 1, 0) + '</b></span></div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;border:1px solid #e5e7eb;border-radius:10px;padding:8px;margin-bottom:8px">' +
         info('مشتری', wb.customer) + info('تلفن مشتری', wb.phone) + info('شهر مقصد', wb.city) + info('همکار', wb.colleague) +
@@ -786,7 +792,8 @@
     const pct = Math.min(100, Math.round((loaded / total) * 100));
     const cls = loaded <= 0 ? 'empty' : loaded >= total ? 'done' : 'partial';
     const label = loaded <= 0 ? 'بارگیری‌نشده' : loaded >= total ? 'کامل بارگیری شد' : 'در حال بارگیری';
-    return '<div class="load-bar-meta"><span>' + label + '</span><span>' + loaded + ' / ' + total + ' کارتن (' + pct + '%)</span></div>' +
+    const numTxt = (typeof window.digitText_ === 'function') ? window.digitText_ : (v => String(v));
+    return '<div class="load-bar-meta"><span>' + label + '</span><span>' + numTxt(loaded) + ' / ' + numTxt(total) + ' کارتن (' + numTxt(pct) + '%)</span></div>' +
       '<div class="load-bar ' + cls + '"><span style="width:' + pct + '%"></span></div>';
   }
 
@@ -1849,7 +1856,7 @@
     if (c.loadedCartons > 0) messages.push('امروز ' + c.loadedCartons + ' کارتن از انبار خارج شد.');
     if (c.todayIn > 0) messages.push(c.todayIn + ' ورودی ثبت شد.');
     if (c.openLoad === 0 && c.lowN === 0) messages.push('انبار امروز منظم جلو رفته — آفرین.');
-    else if (c.openLoad > 0) messages.push(c.openLoad + ' حواله هنوز بارگیری کامل نشده.');
+    else if (c.openLoad > 0) messages.push(((typeof window.digitText_ === 'function') ? window.digitText_(c.openLoad) : c.openLoad) + ' حواله هنوز بارگیری کامل نشده.');
     if (c.lowN > 0) messages.push(c.lowN + ' قلم نزدیک اتمام است؛ برای سفارش از کارخانه چک کن.');
     if (!messages.length) messages.push('هنوز حرکت امروز ثبت نشده. اولین حواله یا ورودی را بزن تا امتیاز بالا برود.');
 
@@ -2795,4 +2802,60 @@ window.unitToCartons_ = unitToCartons_;
       ensureBtn().style.display = 'block';
     }, 2500);
   });
+})();
+
+/* ===== v5.9.1 — بررسی 건강 داده‌ی انبار (فقط گزارش، بدون تغییر داده) ===== */
+(function () {
+  'use strict';
+  const esc_ = s => (typeof esc === 'function' ? esc(s) : String(s == null ? '' : s));
+  const num_ = (n, d = 0) => (typeof faNum === 'function' ? faNum(n, d) : String(n));
+  const fa0_ = n => (typeof window.digitText_ === 'function' ? window.digitText_(String(Math.round(Number(n) || 0))) : String(Math.round(Number(n) || 0)));
+
+  function rowHtml_(it) {
+    const isErr = it.level === 'error';
+    const bg = isErr ? '#fef2f2' : '#fffbeb';
+    const bd = isErr ? '#fecaca' : '#fde68a';
+    const tx = isErr ? '#8f1d2c' : '#7a4d05';
+    return '<div style="padding:7px 9px;border-radius:8px;margin-bottom:6px;font-size:12px;line-height:1.9;background:' + bg + ';border:1px solid ' + bd + ';color:' + tx + '">' +
+      (isErr ? '⛔ ' : '⚠️ ') + esc_(it.message) + '</div>';
+  }
+
+  window.runHealthCheck_ = function () {
+    if (!window.Health || typeof window.Health.checkState !== 'function') {
+      if (typeof toast === 'function') toast('ابزار بررسی آماده نیست؛ صفحه را یک بار ببندید و باز کنید');
+      return;
+    }
+    let issues = [];
+    try { issues = window.Health.checkState(state) || []; }
+    catch (e) { if (typeof toast === 'function') toast('بررسی انجام نشد: ' + e.message); return; }
+
+    const sum = window.Health.summarize(issues);
+    const errors = issues.filter(i => i.level === 'error');
+    const warns = issues.filter(i => i.level === 'warn');
+
+    const body = sum.ok
+      ? '<div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;border-radius:10px;padding:12px;font-size:13px;text-align:center">' +
+        '✅ هیچ ایرادی پیدا نشد.<br><span style="font-size:12px">' + fa0_((state.items || []).length) + ' کالا · ' +
+        fa0_((state.waybills || []).length) + ' حواله · ' + fa0_((state.incomings || []).length) + ' رسید ورودی بررسی شد.</span></div>'
+      : '<div style="font-size:13px;margin-bottom:8px">' +
+        (errors.length ? '<b style="color:#8f1d2c">' + fa0_(errors.length) + ' خطا</b>' : '') +
+        (errors.length && warns.length ? ' · ' : '') +
+        (warns.length ? '<b style="color:#7a4d05">' + fa0_(warns.length) + ' هشدار</b>' : '') + '</div>' +
+        errors.map(rowHtml_).join('') + warns.map(rowHtml_).join('');
+
+    const ov = document.createElement('div');
+    ov.id = 'healthOv';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100030;display:flex;align-items:flex-end;justify-content:center';
+    ov.innerHTML = '<div class="hc-panel" style="border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:560px;max-height:88vh;overflow:auto;direction:rtl">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
+        '<b class="hc-title" style="font-size:15px">🩺 بررسی سلامت داده</b>' +
+        '<button id="hcClose" class="btn btn-outline btn-sm" type="button">بستن</button></div>' +
+      '<div class="hc-note" style="font-size:11px;margin-bottom:10px">فقط گزارش است — هیچ داده‌ای تغییر نکرد.</div>' +
+      body + '</div>';
+    document.body.appendChild(ov);
+    const close = () => ov.remove();
+    ov.querySelector('#hcClose').onclick = close;
+    ov.addEventListener('click', e => { if (e.target === ov) close(); });
+    try { if (typeof window.digitsLatin_ === 'function') window.digitsLatin_(ov); } catch (e) {}
+  };
 })();

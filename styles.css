@@ -2792,3 +2792,22 @@ body.theme-dark .ds-tool { color: #e9cd7c; }
 .wb-more > summary { list-style: none; cursor: pointer; border: 1px dashed color-mix(in srgb, var(--muted) 65%, transparent); border-radius: 8px; padding: 4px 10px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 .wb-more > summary::-webkit-details-marker { display: none; }
 .wb-more .wb-more-body { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+
+/* v5.9.0 — کارت «اتصال آنلاین» در تم روز هم زمینهٔ تیره دارد؛ متنش باید روشن بماند */
+#cloudPanel .cloud-login-brand strong,
+#cloudPanel .cloud-login-brand,
+#cloudPanel #cloudStatus {
+  color: #f3ecdb !important;
+}
+#cloudPanel #cloudStatus {
+  background: rgba(255, 255, 255, .07) !important;
+  border: 1px solid #3d3d42 !important;
+}
+
+/* v5.9.1 — پنجره‌ی «بررسی سلامت داده» در تم روز و شب خوانا باشد */
+.hc-panel { background: #ffffff !important; color: #1d1d1f !important; box-shadow: 0 -8px 28px rgba(0,0,0,.28); }
+.hc-title { color: #8f1d2c !important; }
+.hc-note { color: #5c5750 !important; }
+body.theme-dark .hc-panel { background: #1c1c1f !important; color: #e9e5da !important; border: 1px solid #3d3d42 !important; }
+body.theme-dark .hc-title { color: #f2a9b3 !important; }
+body.theme-dark .hc-note { color: #c9c3b4 !important; }
