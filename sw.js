@@ -1,4 +1,4 @@
-const CACHE = 'amin-anbar-v5.9.5';
+const CACHE = 'amin-anbar-v5.9.10';
 const FILES = [
   './',
   './index.html',
@@ -11,6 +11,8 @@ const FILES = [
   './amin-logo.jpg',
   './amin-emblem.png',
   './cloud-config.js',
+  './lib/health.js',
+  './lib/stock.js',
   './manifest.json',
   './viewer.html',
   './share.html',
@@ -47,7 +49,7 @@ self.addEventListener('fetch', (e) => {
     fetch(e.request).then((res) => {
       if (res && res.ok && res.type === 'basic') {
         const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
       }
       return res;
     }).catch(() =>
