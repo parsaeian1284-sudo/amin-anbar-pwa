@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#101012" />
   <title>موجودی عمومی انبار امین</title>
-  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" referrerpolicy="no-referrer" />
   <style>
     body{font-family:Vazirmatn,Tahoma,sans-serif;margin:0;background:#f5f2eb;color:#1f2937;font-size:14px}
     .top{background:#101012;color:#e9c46a;padding:14px 12px;border-bottom:3px solid #c9a227}
@@ -43,6 +43,17 @@
   const $ = id => document.getElementById(id);
   const fmt = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
   const escHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const FA_D = '۰۱۲۳۴۵۶۷۸۹', AR_D = '٠١٢٣٤٥٦٧٨٩';
+  const normQ = s => String(s == null ? '' : s)
+    .replace(/[۰-۹]/g, d => String(FA_D.indexOf(d)))
+    .replace(/[٠-٩]/g, d => String(AR_D.indexOf(d)))
+    .replace(/ي/g, 'ی').replace(/ك/g, 'ک')
+    .trim().toLowerCase();
+  const sizeKey = s => {
+    const p = normQ(s).replace(/[*x]/g, '×').split('×');
+    const a = parseFloat(p[0]), b = parseFloat(p[1]);
+    return (Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0) ? (a * b) : Infinity;
+  };
   let rows = [];
 
   function status(text, isErr) {
@@ -56,7 +67,12 @@
     try {
       const raw = location.hash.replace(/^#/, '');
       if (!raw) return null;
-      const json = decodeURIComponent(escape(atob(raw.replace(/-/g, '+').replace(/_/g, '/'))));
+      let b64 = raw.replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const json = new TextDecoder('utf-8').decode(bytes);
       return JSON.parse(json);
     } catch (e) {
       return null;
@@ -64,13 +80,13 @@
   }
 
   function render() {
-    const q = ($('q').value || '').trim().toLowerCase();
+    const q = normQ($('q').value || '');
     const fs = $('fSize').value;
     let list = rows.filter(r =>
-      (!q || String(r.code).toLowerCase().includes(q) || String(r.name).toLowerCase().includes(q)) &&
+      (!q || normQ(r.code).includes(q) || normQ(r.name).includes(q)) &&
       (!fs || r.size === fs)
     );
-    list.sort((a, b) => String(a.size).localeCompare(String(b.size), 'fa') || String(a.name).localeCompare(String(b.name), 'fa'));
+    list.sort((a, b) => (sizeKey(a.size) - sizeKey(b.size)) || String(a.size).localeCompare(String(b.size), 'fa') || String(a.name).localeCompare(String(b.name), 'fa'));
     let html = '', last = null, body = '';
     const table = b => '<table><thead><tr><th>کد</th><th>نام طرح</th><th>سایز</th><th>درجه</th><th>متراژ</th></tr></thead><tbody>' + b + '</tbody></table>';
     list.forEach(r => {
@@ -110,7 +126,7 @@
   const expStr = data.exp ? new Date(Number(data.exp)).toLocaleString('fa-IR') : 'بدون انقضا';
   $('meta').textContent = (data.title || 'موجودی عمومی') + ' — اعتبار تا ' + expStr + ' — ' + rows.length + ' کالا';
   $('filters').style.display = '';
-  const sizes = [...new Set(rows.map(r => r.size).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fa'));
+  const sizes = [...new Set(rows.map(r => r.size).filter(Boolean))].sort((a, b) => (sizeKey(a) - sizeKey(b)) || a.localeCompare(b, 'fa'));
   sizes.forEach(s => {
     const o = document.createElement('option');
     o.value = s; o.textContent = s;
