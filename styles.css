@@ -2808,6 +2808,10 @@ body.theme-dark .ds-tool { color: #e9cd7c; }
 .hc-panel { background: #ffffff !important; color: #1d1d1f !important; box-shadow: 0 -8px 28px rgba(0,0,0,.28); }
 .hc-title { color: #8f1d2c !important; }
 .hc-note { color: #5c5750 !important; }
+.hc-sum-err { color: #8f1d2c !important; }
+.hc-sum-warn { color: #7a4d05 !important; }
 body.theme-dark .hc-panel { background: #1c1c1f !important; color: #e9e5da !important; border: 1px solid #3d3d42 !important; }
 body.theme-dark .hc-title { color: #f2a9b3 !important; }
 body.theme-dark .hc-note { color: #c9c3b4 !important; }
+body.theme-dark .hc-sum-err { color: #fca5a5 !important; }
+body.theme-dark .hc-sum-warn { color: #fcd34d !important; }

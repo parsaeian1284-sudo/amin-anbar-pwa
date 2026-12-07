@@ -52,18 +52,34 @@ test('حذف برگشتی که موجودی را منفی می‌کند رد م�
   assert.ok(Math.abs(stockOf(window) - 2) < 1e-9, 'موجودی نباید تغییر کند');
 });
 
-test('برگشتی برای کالای بدون «متراژ کارتن» موجودی را NaN نمی‌کند', async () => {
+test('برگشتی برای کالای بدون «متراژ کارتن» و بدون نرخ تاریخی موجودی را NaN نمی‌کند', async () => {
   const s = seed();
   s.items[0].m2PerCarton = 0;
+  delete s.waybills[0].items[0].m2PerCarton;
+  delete s.waybills[0].items[0].m2;
+  delete s.waybills[0].items[0].rate;
   const { window } = await bootPage(s);
   window.document.getElementById('retRef').value = 'WB-101';
   window.document.getElementById('retCode').value = 'AM1';
   window.document.getElementById('retQty').value = '2';
   const before = stockOf(window);
-  window.addReturn();
+  const ok = window.addReturn();
   const after = stockOf(window);
+  assert.strictEqual(ok, false, 'برگشتی بدون نرخ باید رد شود');
   assert.ok(Number.isFinite(after), 'موجودی NaN شد');
   assert.strictEqual(after, before, 'موجودی نباید تغییر کند');
+});
+
+test('برگشتی دستی با وجود نرخ تاریخی روی حواله، با نرخ ثبت‌شده محاسبه می‌شود', async () => {
+  const s = seed();
+  s.items[0].m2PerCarton = 1.6;
+  const { window } = await bootPage(s);
+  window.document.getElementById('retRef').value = 'WB-101';
+  window.document.getElementById('retCode').value = 'AM1';
+  window.document.getElementById('retQty').value = '2';
+  const ok = window.addReturn();
+  assert.strictEqual(ok, true);
+  assert.ok(Math.abs(stockOf(window) - 24.48) < 1e-9);
 });
 
 test('حواله‌ی بارگیری‌شده حذف نمی‌شود (موجودی مغایرت پیدا نکند)', async () => {
