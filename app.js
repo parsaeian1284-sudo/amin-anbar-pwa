@@ -3087,7 +3087,7 @@
       localStorage.setItem('themeDark', on ? '1' : '0');
       if (typeof loadThemePartsToForm === 'function') loadThemePartsToForm();
     }
-    function applyStoredTheme() { document.body.classList.toggle('theme-dark', localStorage.getItem('themeDark') !== '0'); if (localStorage.getItem('themeAccent') === 'emerald') document.body.classList.add('emerald'); }
+    function applyStoredTheme() { document.body.classList.toggle('theme-dark', localStorage.getItem('themeDark') !== '0'); if (localStorage.getItem('themeAccent') !== 'classic') document.body.classList.add('emerald'); }
     function locationMapHtml() {
       const groups = {};
       (state.items || []).forEach(i => {
@@ -4987,7 +4987,7 @@
     function toggleAccent() {
       var on = document.body.classList.toggle('emerald');
       localStorage.setItem('themeAccent', on ? 'emerald' : 'classic');
-      toast(on ? 'تم زمردی-طلایی فعال شد' : 'تم زغالی کلاسیک فعال شد');
+      toast(on ? 'تم فیروزه‌ای-طلایی فعال شد' : 'تم زغالی کلاسیک فعال شد');
     }
     function countUpStats_() {
       try {

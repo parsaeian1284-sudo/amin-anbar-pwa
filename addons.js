@@ -29,7 +29,9 @@
     const t = $('tab-settings'); if (!t || $('letterCard')) return;
     const card = document.createElement('div'); card.className = 'card'; card.id = 'letterCard';
     card.innerHTML = '<h3>🖼️ سربرگ و لوگو</h3><div style="font-size:11px;color:#666;margin-bottom:6px">رنگ، فونت، لوگو و متن‌های سربرگ اصلی برنامه، جدول‌ها و گزارش‌ها.</div>';
-    const ids = ['setAppHeaderColor','setLetterBg','setLetterColor','setLetterLatin','setLetterSub','setHeaderMain','setHeaderSub','setFootLogo','setFootOpacity','setFootSize','setPrepSig','setStockSig','setTblFam','setTblSize','setTblWeight','setTblColor','setTblHeadWeight','setTblHeadColor','setTblHeadBg'];
+    // فونت برنامه، فونت چاپ و دو رنگ کاربردی در جدول تنظیمات خودشان قرار دارند؛
+    // نباید هنگام ساخت کارت سربرگ از جدول جدا شوند.
+    const ids = ['setLetterLatin','setLetterSub','setHeaderMain','setHeaderSub','setFootLogo','setFootOpacity','setFootSize','setPrepSig','setStockSig'];
     ids.forEach(id => {
       const el = $(id); if (!el) return;
       const wrap = el.closest('label') ? el.closest('label') : el;
@@ -2259,7 +2261,13 @@
 
     box.innerHTML =
       '<div class="dash-wrap">' +
-      '<div class="dash-hero"><h2>' + brandTitle() + '</h2><p>' + dateLabel + ' · نمای کلی موجودی، حواله و هشدارها</p></div>' +
+      '<div class="dash-hero"><div class="dash-hero-top"><span class="dash-eyebrow">مرکز عملیات انبار</span><span class="dash-live"><i></i> زنده</span></div><h2>' + brandTitle() + '</h2><p>' + dateLabel + ' · نمای کلی موجودی، حواله و هشدارها</p><div class="dash-hero-foot"><span>امروز چه چیزی را جلو ببریم؟</span><button type="button" class="dash-assist-btn" onclick="var a=document.getElementById(\'aiFab\');if(a)a.click()">✦ راهنمای امین</button></div></div>' +
+      '<div class="dash-quick-grid">' +
+      '<button type="button" class="dash-quick quick-in" onclick="switchTab(\'inventory\');setTimeout(function(){var e=document.getElementById(\'inventoryEntryPanel\');if(e)e.scrollIntoView({behavior:\'smooth\',block:\'start\'});},80)"><span class="dash-quick-icon">↙</span><span><b>ورود کالا</b><small>ثبت رسید جدید</small></span></button>' +
+      '<button type="button" class="dash-quick quick-out" onclick="switchTab(\'newwaybill\')"><span class="dash-quick-icon">↗</span><span><b>خروج کالا</b><small>حواله تازه</small></span></button>' +
+      '<button type="button" class="dash-quick quick-scan" onclick="openScanner()"><span class="dash-quick-icon">⌗</span><span><b>اسکن سریع</b><small>پیدا کردن کالا</small></span></button>' +
+      '<button type="button" class="dash-quick quick-map" onclick="switchTab(\'more\');setTimeout(function(){var e=document.getElementById(\'more-whmap\');if(e)e.scrollIntoView({behavior:\'smooth\',block:\'start\'});},80)"><span class="dash-quick-icon">⌖</span><span><b>نقشه انبار</b><small>جایگاه‌ها</small></span></button>' +
+      '</div>' +
       '<div class="dash-kpis">' +
       '<div class="dash-kpi"><div class="k">موجودی کل</div><div class="v">' + fa0(m.totalM2) + '</div><div class="s">متر مربع · ' + fa0(m.skus) + ' کالا</div></div>' +
       '<div class="dash-kpi ' + (m.openLoad.length ? 'warn' : 'ok') + '"><div class="k">مانده بارگیری</div><div class="v">' + fa0(m.openLoad.length) + '</div><div class="s">حواله باز</div></div>' +
