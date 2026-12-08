@@ -1,6 +1,7 @@
 /* ============================================================
-   assistant.js — رابط کاربری دستیار هوشمند آفلاین و رایگان انبار امین
-   بدون هیچ API خارجی یا هزینه؛ متصل به توابع اصلی app.js و addons.js
+   assistant.js — رابط کاربری دستیار هوشمند هیبریدی انبار امین
+   پشتیبانی هم‌زمان از Gemini + Groq (آنلاین با Failover) + آفلاین
+   متصل به توابع اصلی app.js و addons.js (بدون ثبت خودکار بدون تأیید)
    ============================================================ */
 (function () {
   'use strict';
@@ -8,8 +9,23 @@
   var Core = window.AminAssistantCore;
   if (!Core) return;
 
+  var PROV_KEY = 'amin_ai_provider_v1';
+  var VALID_PROVS = { auto: 1, gemini: 1, groq: 1, offline: 1 };
+
+  function loadProvider_() {
+    try {
+      var v = String(localStorage.getItem(PROV_KEY) || 'auto');
+      return VALID_PROVS[v] ? v : 'auto';
+    } catch (e) { return 'auto'; }
+  }
+
   var ctx = {
     mode: 'idle',          // 'idle' | 'waybill'
+    provider: loadProvider_(),
+    serverStatus: null,    // { gemini: bool, groq: bool, vision: bool, primary: string }
+    statusChecked: false,
+    notConfiguredHintShown: false,
+    activeEngineTag: '',
     pendingChoices: Object.create(null),
     shareBoxes: Object.create(null),
     seq: 0,
@@ -17,6 +33,49 @@
     micActive: false,
     initialized: false
   };
+
+  function getCloudClient_() {
+    try {
+      if (typeof cloudClient !== 'undefined' && cloudClient) return cloudClient;
+    } catch (e) {}
+    return window.cloudClient || null;
+  }
+
+  async function getAuthToken_() {
+    var cl = getCloudClient_();
+    if (!cl || !cl.auth || typeof cl.auth.getSession !== 'function') return '';
+    try {
+      var r = await cl.auth.getSession();
+      return (r && r.data && r.data.session && r.data.session.access_token) || '';
+    } catch (e) { return ''; }
+  }
+
+  function compactCatalog_() {
+    var st = getState_();
+    return (st.items || [])
+      .filter(function (i) { return i && !i.archived; })
+      .slice(0, 150)
+      .map(function (i) {
+        return {
+          code: String(i.code || ''),
+          name: String(i.name || ''),
+          size: String(i.size || ''),
+          grade: String(i.grade || ''),
+          brand: String(i.brand || '')
+        };
+      });
+  }
+
+  function engineTagHtml_(tag) {
+    if (!tag) return '';
+    return '<div class="ai-engine-tag">' + esc_(tag) + '</div>';
+  }
+
+  function formatEngineTag_(provider, failover) {
+    if (provider === 'gemini') return failover ? '✨ Gemini (پشتیبان)' : '✨ Gemini';
+    if (provider === 'groq') return failover ? '⚡ Groq (پشتیبان)' : '⚡ Groq';
+    return failover ? '🔒 آفلاین (پشتیبان)' : '🔒 آفلاین';
+  }
 
   function getState_() {
     try {
@@ -184,12 +243,19 @@
           '<div class="ai-head">' +
             '<div class="ai-head-info">' +
               '<div class="ai-title">دستیار هوشمند انبار</div>' +
-              '<div class="ai-sub">رایگان · آفلاین · متنی و صوتی</div>' +
+              '<div class="ai-sub" id="aiSubText">Gemini · Groq · آفلاین (رایگان)</div>' +
             '</div>' +
             '<div class="ai-head-acts">' +
               '<button type="button" class="ai-icon-btn" id="aiClearBtn" title="پاک کردن گفتگو">پاک</button>' +
               '<button type="button" class="ai-icon-btn ai-close-btn" id="aiCloseBtn" aria-label="بستن">×</button>' +
             '</div>' +
+          '</div>' +
+          '<div class="ai-prov-bar" id="aiProvBar" role="group" aria-label="انتخاب موتور دستیار">' +
+            '<span class="ai-prov-lbl">موتور:</span>' +
+            '<button type="button" class="ai-prov-btn" data-prov="auto">خودکار</button>' +
+            '<button type="button" class="ai-prov-btn" data-prov="gemini"><span class="ai-dot" data-dot="gemini"></span>Gemini</button>' +
+            '<button type="button" class="ai-prov-btn" data-prov="groq"><span class="ai-dot" data-dot="groq"></span>Groq</button>' +
+            '<button type="button" class="ai-prov-btn" data-prov="offline">آفلاین</button>' +
           '</div>' +
           '<div class="ai-mode-bar" id="aiModeBar" style="display:none">' +
             '<span id="aiModeText">حالت پر کردن حواله فعال است</span>' +
@@ -211,6 +277,8 @@
           '<div class="ai-msgs" id="aiMsgs"></div>' +
           '<form class="ai-bar" id="aiForm">' +
             '<button type="button" class="ai-mic-btn" id="aiMicBtn" title="دستور صوتی فارسی" aria-label="ورود صوتی">🎤</button>' +
+            '<button type="button" class="ai-mic-btn" id="aiImgBtn" title="خواندن عکس حواله با Gemini" aria-label="خواندن عکس حواله">📷</button>' +
+            '<input type="file" id="aiImgInput" accept="image/jpeg,image/png,image/webp,image/*" style="display:none" />' +
             '<input id="aiInput" type="text" autocomplete="off" placeholder="مثلاً: آبادیس درجه 1 چقدره؟ یا حواله جدید..." />' +
             '<button type="submit" class="ai-send-btn" id="aiSendBtn">ارسال</button>' +
           '</form>' +
@@ -246,10 +314,74 @@
         inp.value = '';
         ask(val);
       });
+      sheet.querySelector('#aiProvBar').addEventListener('click', function (e) {
+        var b = e.target.closest('.ai-prov-btn');
+        if (!b) return;
+        setProvider(b.getAttribute('data-prov'));
+      });
       sheet.querySelector('#aiMicBtn').addEventListener('click', startMic_);
+      sheet.querySelector('#aiImgBtn').addEventListener('click', function () {
+        var fi = document.getElementById('aiImgInput');
+        if (fi) { fi.value = ''; fi.click(); }
+      });
+      sheet.querySelector('#aiImgInput').addEventListener('change', function (e) {
+        var f = e.target && e.target.files && e.target.files[0];
+        if (f) handleImageFile(f);
+      });
       sheet.querySelector('#aiMsgs').addEventListener('click', onMsgAction_);
       document.body.appendChild(sheet);
+      syncProviderUI_();
     }
+  }
+
+  function syncProviderUI_() {
+    document.querySelectorAll('#aiProvBar .ai-prov-btn').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-prov') === ctx.provider);
+    });
+    if (ctx.serverStatus) {
+      ['gemini', 'groq'].forEach(function (k) {
+        var dot = document.querySelector('#aiProvBar .ai-dot[data-dot="' + k + '"]');
+        if (!dot) return;
+        dot.classList.toggle('on', Boolean(ctx.serverStatus[k]));
+        dot.classList.toggle('off', !ctx.serverStatus[k]);
+      });
+    }
+  }
+
+  function setProvider(p) {
+    if (!VALID_PROVS[p]) return ctx.provider;
+    ctx.provider = p;
+    try { localStorage.setItem(PROV_KEY, p); } catch (e) {}
+    syncProviderUI_();
+    return ctx.provider;
+  }
+
+  async function refreshServerStatus_() {
+    if (ctx.statusChecked) return ctx.serverStatus;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+    if (typeof fetch !== 'function') return null;
+    var token = await getAuthToken_();
+    if (!token) return null;
+    ctx.statusChecked = true;
+    try {
+      var r = await fetch('/api/assistant', {
+        method: 'GET',
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      if (!r.ok) return null;
+      var j = await r.json().catch(function () { return null; });
+      if (j && j.ok && j.providers) {
+        ctx.serverStatus = {
+          gemini: Boolean(j.providers.gemini),
+          groq: Boolean(j.providers.groq),
+          vision: Boolean(j.vision),
+          primary: j.primary || 'gemini'
+        };
+        syncProviderUI_();
+        return ctx.serverStatus;
+      }
+    } catch (e) {}
+    return null;
   }
 
   function setMode_(m) {
@@ -278,19 +410,21 @@
     if (!box) return null;
     var div = document.createElement('div');
     div.className = 'ai-msg ai-msg-bot';
-    div.innerHTML = html;
+    div.innerHTML = engineTagHtml_(ctx.activeEngineTag) + html;
     box.appendChild(div);
     scrollBottom_();
     return div;
   }
 
   function renderWelcome_() {
+    var prevTag = ctx.activeEngineTag;
+    ctx.activeEngineTag = '';
     var exNum = num_(1, 0);
     var exQty = num_(20, 0);
     var exNo = num_(8850, 0);
     var exM2 = num_(50, 0);
     appendBot_(
-      '<div class="ai-lead">سلام! من دستیار <b>رایگان و آفلاین</b> انبار امین هستم. تایپ کنید یا روی 🎤 بزنید و بگویید:</div>' +
+      '<div class="ai-lead">سلام! من دستیار <b>رایگان و ترکیبی</b> انبار امین هستم (<b>Gemini + Groq + آفلاین</b>). تایپ کنید، روی 🎤 بزنید یا با 📷 عکس حواله بفرستید:</div>' +
       '<ul class="ai-help-list">' +
         '<li><b>استعلام کالا:</b> «آبادیس درجه ' + esc_(exNum) + ' چقدره؟» یا کد/سایز کالا</li>' +
         '<li><b>حواله خروجی:</b> «حواله جدید ' + esc_(exNo) + ' مشتری رضایی شهر یزد» و بعد «' + esc_(exQty) + ' کارتن آبادیس درجه ' + esc_(exNum) + '» و «ثبت کن»</li>' +
@@ -299,6 +433,7 @@
         '<li><b>گزارش و ارسال:</b> «گزارش روزانه بالای ' + esc_(exM2) + ' چاپ کن» یا «حواله ' + esc_(exNo) + ' بفرست برای مشتری»</li>' +
       '</ul>'
     );
+    ctx.activeEngineTag = prevTag;
   }
 
   function renderHelp_() {
@@ -817,6 +952,11 @@
     var st = getState_();
 
     if (cmd.intent === 'empty') return;
+
+    if (cmd.intent === 'reply') {
+      appendBot_('<div class="ai-lead">' + esc_(cmd.message || '') + '</div>');
+      return;
+    }
 
     if (cmd.intent === 'help') {
       renderHelp_();
@@ -1425,15 +1565,141 @@
     }
   }
 
+  // ---- فشرده‌سازی و خواندن عکس حواله با Gemini ----
+  function compressImageFile_(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('خواندن فایل تصویر ناموفق بود')); };
+      reader.onload = function () {
+        var dataUrl = String(reader.result || '');
+        var origMime = (file && file.type && /^image\/(jpeg|png|webp)$/i.test(file.type)) ? file.type.toLowerCase() : 'image/jpeg';
+        var b64Raw = dataUrl.replace(/^data:[^;]+;base64,/, '');
+        if (typeof Image === 'undefined') {
+          resolve({ mimeType: origMime, imageBase64: b64Raw });
+          return;
+        }
+        var img = new Image();
+        var settled = false;
+        var fallback = function () {
+          if (settled) return;
+          settled = true;
+          resolve({ mimeType: origMime, imageBase64: b64Raw });
+        };
+        var tmr = setTimeout(fallback, 1500);
+        img.onerror = function () { clearTimeout(tmr); fallback(); };
+        img.onload = function () {
+          clearTimeout(tmr);
+          if (settled) return;
+          settled = true;
+          try {
+            var maxW = 1600;
+            var w = img.naturalWidth || img.width || 0;
+            var h = img.naturalHeight || img.height || 0;
+            if (!w || !h) { resolve({ mimeType: origMime, imageBase64: b64Raw }); return; }
+            var scale = w > maxW ? (maxW / w) : 1;
+            var cw = Math.max(1, Math.round(w * scale));
+            var ch = Math.max(1, Math.round(h * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = cw;
+            canvas.height = ch;
+            var c2d = canvas.getContext('2d');
+            if (!c2d) { resolve({ mimeType: origMime, imageBase64: b64Raw }); return; }
+            c2d.drawImage(img, 0, 0, cw, ch);
+            var outUrl = canvas.toDataURL('image/jpeg', 0.82);
+            var outB64 = String(outUrl || '').replace(/^data:[^;]+;base64,/, '');
+            if (outB64 && outB64.length > 32) resolve({ mimeType: 'image/jpeg', imageBase64: outB64 });
+            else resolve({ mimeType: origMime, imageBase64: b64Raw });
+          } catch (e) {
+            resolve({ mimeType: origMime, imageBase64: b64Raw });
+          }
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleImageFile(file) {
+    ensureUI_();
+    var sheet = document.getElementById('aiSheet');
+    if (sheet && sheet.style.display === 'none') sheet.style.display = 'flex';
+    if (!file) return null;
+    if (ctx.provider === 'offline') {
+      ctx.activeEngineTag = '';
+      appendBot_('<div class="ai-warn">برای خواندن عکس حواله، موتور را روی <b>خودکار</b> یا <b>Gemini</b> بگذارید.</div>');
+      return null;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      ctx.activeEngineTag = '';
+      appendBot_('<div class="ai-warn">اتصال اینترنت برقرار نیست؛ خواندن عکس حواله نیاز به اینترنت و کلید Gemini دارد.</div>');
+      return null;
+    }
+    var token = await getAuthToken_();
+    if (!token) {
+      ctx.activeEngineTag = '';
+      appendBot_('<div class="ai-warn">برای خواندن عکس حواله، ابتدا با حساب <b>مدیر</b> در اتصال آنلاین وارد شوید.</div>');
+      return null;
+    }
+    appendUser_('📷 عکس حواله: ' + (file.name || 'تصویر'));
+    ctx.activeEngineTag = '';
+    var pending = appendBot_('<div class="ai-thinking">در حال خواندن تصویر حواله با Gemini...</div>');
+    try {
+      var imgData = await compressImageFile_(file);
+      var res = await fetch('/api/assistant', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify({
+          kind: 'image',
+          mimeType: imgData.mimeType,
+          imageBase64: imgData.imageBase64,
+          catalog: compactCatalog_()
+        })
+      });
+      var json = await res.json().catch(function () { return null; });
+      if (pending && pending.parentNode) pending.remove();
+      if (!res.ok || !json || !json.ok || !json.data) {
+        ctx.activeEngineTag = '';
+        appendBot_('<div class="ai-warn">' + esc_((json && json.error) || 'خواندن عکس حواله ناموفق بود.') + '</div>');
+        return null;
+      }
+      if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
+      setMode_('waybill');
+      ctx.activeEngineTag = formatEngineTag_('gemini', false);
+      var parts = ['<div class="ai-ok">✓ اطلاعات عکس حواله استخراج و در فرم پیش‌پر شد (لطفاً پیش از ثبت، تمام اعداد را بررسی کنید).</div>'];
+      var d = json.data;
+      if (d.notes) parts.push('<div class="ai-tiny">تذکر مدل: ' + esc_(d.notes) + '</div>');
+      var applied = applyWbFields_(d.fields || {});
+      if (applied.autoPhoneMsg) parts.push('<div class="ai-tiny">' + esc_(applied.autoPhoneMsg) + '</div>');
+      if (Array.isArray(d.lines) && d.lines.length) {
+        var lr = processLinesForWb_(d.lines);
+        parts = parts.concat(lr.addedHtml, lr.errHtml, lr.choiceHtml);
+      }
+      parts.push(wbStatusCardHtml_('پیش‌نمایش حواله استخراج‌شده از عکس', false));
+      appendBot_(parts.join(''));
+      ctx.activeEngineTag = '';
+      return d;
+    } catch (err) {
+      if (pending && pending.parentNode) pending.remove();
+      ctx.activeEngineTag = '';
+      appendBot_('<div class="ai-warn">خطا در ارسال تصویر به سرور؛ دوباره تلاش کنید.</div>');
+      return null;
+    }
+  }
+
   // ---- API عمومی ----
   function open() {
     ensureUI_();
+    syncProviderUI_();
     var msgs = document.getElementById('aiMsgs');
     if (msgs && !msgs.children.length) renderWelcome_();
     var sheet = document.getElementById('aiSheet');
     if (sheet) sheet.style.display = 'flex';
     var inp = document.getElementById('aiInput');
     if (inp) { try { inp.focus(); } catch (e) {} }
+    refreshServerStatus_();
   }
 
   function close() {
@@ -1462,16 +1728,91 @@
     renderWelcome_();
   }
 
+  function runOffline_(clean, isFailover, extraNote) {
+    ctx.activeEngineTag = formatEngineTag_('offline', Boolean(isFailover));
+    var cmd = Core.parseCommand(clean, { mode: ctx.mode });
+    handleCommand_(cmd);
+    if (extraNote) {
+      ctx.activeEngineTag = '';
+      appendBot_('<div class="ai-tiny">' + esc_(extraNote) + '</div>');
+    }
+    ctx.activeEngineTag = '';
+    return cmd;
+  }
+
+  async function askOnlineAsync_(clean, pendingEl) {
+    try {
+      var token = await getAuthToken_();
+      if (!token) {
+        if (pendingEl && pendingEl.parentNode) pendingEl.remove();
+        return runOffline_(clean, false, '');
+      }
+      // حفاظت حریم خصوصی: شماره‌های تلفن قبل از خروج از گوشی ماسک می‌شوند
+      var redacted = Core.redactPhones(clean);
+      var res = await fetch('/api/assistant', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify({
+          kind: 'text',
+          provider: ctx.provider,
+          mode: ctx.mode,
+          text: redacted.text,
+          catalog: compactCatalog_()
+        })
+      });
+      var json = await res.json().catch(function () { return null; });
+      if (pendingEl && pendingEl.parentNode) pendingEl.remove();
+
+      if (res.ok && json && json.ok && json.plan) {
+        var aiCmd = Core.normalizeAiPlan(json.plan, clean, redacted.map);
+        if (aiCmd) {
+          ctx.activeEngineTag = formatEngineTag_(json.provider, Boolean(json.failover));
+          handleCommand_(aiCmd);
+          ctx.activeEngineTag = '';
+          return aiCmd;
+        }
+      }
+
+      var hint = '';
+      if (json && json.notConfigured && !ctx.notConfiguredHintShown) {
+        ctx.notConfiguredHintShown = true;
+        hint = 'راهنما: برای فعال شدن موتور آنلاین، متغیرهای GEMINI_API_KEY و/یا GROQ_API_KEY را در تنظیمات Environment Variables پنل Vercel اضافه و دوباره دیپلوی کنید.';
+      }
+      return runOffline_(clean, true, hint);
+    } catch (err) {
+      if (pendingEl && pendingEl.parentNode) pendingEl.remove();
+      return runOffline_(clean, true, '');
+    }
+  }
+
+  function canTryOnline_() {
+    if (ctx.provider === 'offline') return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+    if (typeof fetch !== 'function') return false;
+    var cl = getCloudClient_();
+    return Boolean(cl && cl.auth && typeof cl.auth.getSession === 'function');
+  }
+
   function ask(text) {
     ensureUI_();
+    syncProviderUI_();
     var sheet = document.getElementById('aiSheet');
     if (sheet && sheet.style.display === 'none') sheet.style.display = 'flex';
     var clean = String(text || '').trim();
     if (!clean) return null;
     appendUser_(clean);
-    var cmd = Core.parseCommand(clean, { mode: ctx.mode });
-    handleCommand_(cmd);
-    return cmd;
+
+    // مسیر آفلاین فوری و هم‌زمان (وقتی آفلاین انتخاب شده یا نشست ابری فعال نیست)
+    if (!canTryOnline_()) {
+      return runOffline_(clean, false, '');
+    }
+
+    ctx.activeEngineTag = '';
+    var pending = appendBot_('<div class="ai-thinking">در حال پردازش...</div>');
+    return askOnlineAsync_(clean, pending);
   }
 
   window.AminAssistant = {
@@ -1480,6 +1821,10 @@
     toggle: toggle,
     reset: reset,
     ask: ask,
+    handleImageFile: handleImageFile,
+    setProvider: setProvider,
+    getProvider: function () { return ctx.provider; },
+    refreshStatus: refreshServerStatus_,
     parse: function (t) { return Core.parseCommand(t, { mode: ctx.mode }); },
     getMode: function () { return ctx.mode; }
   };
