@@ -3157,7 +3157,7 @@
     const __toastOrig = toast;
     toast = function (m) { __toastOrig(m); if (/ثبت شد|ذخیره شد|منتشر شد|تأیید شد|فرستاده شد/.test(String(m))) playSfx('ok'); };
     const __renderAllOrig = renderAll;
-    renderAll = function () { __renderAllOrig(); setSeasonBanner(); renderBackupStatus(); refreshWaybillHints(); };
+    renderAll = function () { __renderAllOrig(); setSeasonBanner(); renderBackupStatus(); refreshWaybillHints(); const vb = document.getElementById('voiceCfgBox'); if (vb && !vb.dataset.ready) { renderVoiceCfg(); vb.dataset.ready = '1'; } };
 
 
     // ===== راهنمای جایگاه + لحن دوستانه =====
@@ -3255,10 +3255,6 @@
           (c.audio ? '<div style="font-size:11px;color:#15803d;margin-top:4px">● صدای فایل دارد</div>' : '') +
           '</div>';
       }).join('');
-    }
-    function ensureVoiceCfg_() {
-      const box = document.getElementById('voiceCfgBox');
-      if (box && !box.dataset.ready) { renderVoiceCfg(); box.dataset.ready = '1'; }
     }
     function saveVoice(ev) {
       const cfg = voiceCfg_();
@@ -4544,7 +4540,7 @@
       if (tab === 'loading') renderLoading();
       if (tab === 'waybills') { updateColleagueFilters(); renderWaybills(); renderKardex(); }
       if (tab === 'daily') { updateBrandFilters(); renderDaily(); }
-      if (tab === 'settings') { loadSettingsToForm(); ensureVoiceCfg_(); }
+      if (tab === 'settings') loadSettingsToForm();
       try { applyNumLabels_(); } catch (e) {}
       try { digitsLatin_(); } catch (e) {}
     }
