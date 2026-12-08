@@ -10,7 +10,7 @@
       });
     }
     const STORAGE_KEY = 'amin_v4';
-    const APP_VERSION = '5.9.11';
+    const APP_VERSION = '5.9.12';
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
     const LOGO_HAFEZ = window.LOGO_HAFEZ || "";
@@ -597,8 +597,15 @@
       const sheets = document.getElementById('mSPC').value;
       const size = document.getElementById('mSize').value.trim();
       const hint = document.getElementById('mSPCHint');
-      if (!String(sheets).trim()) { hint.textContent = ''; return; }
-      const m = Stock.m2PerCartonFromSheets(sheets, sheetM2(size));
+      const sm = sheetM2(size);
+      if (!String(sheets).trim()) {
+        const hasM2 = parseFloat(toEnNum(document.getElementById('mM2')?.value)) > 0;
+        hint.textContent = (sm > 0 && !hasM2)
+          ? ('هر برگ = ' + faNum(sm, 4) + ' متر مربع؛ تعداد برگ در کارتن را وارد کنید یا متراژ کارتن را دستی بنویسید')
+          : '';
+        return;
+      }
+      const m = Stock.m2PerCartonFromSheets(sheets, sm);
       if (m > 0) {
         document.getElementById('mM2').value = m;
         calcManualFromPallets();
@@ -2022,18 +2029,27 @@
       const out = document.getElementById('impPreview');
       document.getElementById('impGo').style.display = 'none';
       window._impPlan = null;
-      const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+      const lines = text.replace(/^\uFEFF/, '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
       if (lines.length < 2) { out.innerHTML = '<div class="muted">متن کافی نیست. سطر اول باید عنوان ستون‌ها باشد.</div>'; return; }
       const delim = lines[0].includes('\t') ? '\t' : ',';
       const head = lines[0].split(delim).map(s => s.trim().toLowerCase());
-      const need = ['no', 'customer', 'code', 'qty', 'unit'];
+      const need = ['no', 'date', 'customer', 'code', 'qty', 'unit'];
       const miss = need.filter(k => !head.includes(k));
       if (miss.length) { out.innerHTML = '<div style="color:#b42318">ستون‌های لازم نیست: ' + miss.join('، ') + '</div>'; return; }
       const errors = [];
       const groups = new Map();
       lines.slice(1).forEach((l, idx) => {
+        const lineNo = idx + 2;
         const cells = l.split(delim);
-        const o = { line: idx + 2 };
+        if (delim === ',' && cells.length !== head.length) {
+          errors.push('سطر ' + lineNo + ': تعداد ستون‌ها نمی‌خواند (' + cells.length + ' به جای ' + head.length + ' — کاما در متن؟ از تب استفاده کن یا با Excel ذخیره کن)');
+          return;
+        }
+        if (delim === '\t' && cells.length > head.length) {
+          errors.push('سطر ' + lineNo + ': تعداد ستون‌ها بیشتر از سرستون است (' + cells.length + ' به جای ' + head.length + ')');
+          return;
+        }
+        const o = { line: lineNo };
         head.forEach((k, i) => o[k] = (cells[i] || '').trim());
         const key = toEnNum(o.no);
         if (!key) { errors.push('سطر ' + o.line + ': شماره حواله خالی است'); return; }
@@ -2046,6 +2062,15 @@
         const first = rows[0];
         if (state.waybills.some(w => String(w.no) === no)) { errors.push('حواله ' + no + ' قبلاً ثبت شده'); return; }
         if (!first.customer) { errors.push('حواله ' + no + ': نام مشتری خالی است'); return; }
+        const rawDate = toEnNum(first.date || '').trim();
+        const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate);
+        let validDate = false;
+        if (dm) {
+          const yy = Number(dm[1]), mm = Number(dm[2]), dd = Number(dm[3]);
+          const dt = new Date(Date.UTC(yy, mm - 1, dd));
+          validDate = dt.getUTCFullYear() === yy && (dt.getUTCMonth() + 1) === mm && dt.getUTCDate() === dd;
+        }
+        if (!validDate) { errors.push('حواله ' + no + ': تاریخ معتبر نیست (فرمت لازم: YYYY-MM-DD، مثلاً 2026-11-21)'); return; }
         const lines2 = [];
         let ok = true;
         rows.forEach(r => {
@@ -2066,8 +2091,7 @@
           lines2.push({ itemId: it.id, cartons, loaded: 0, value: cartons * (it.m2PerCarton || 0) * (it.valuePerM2 || 0) });
         });
         if (ok && lines2.length) {
-          const dateIso = /^\d{4}-\d{2}-\d{2}$/.test(toEnNum(first.date)) ? toEnNum(first.date) : todayISO();
-          plan.push({ no, date: dateIso, time: toEnNum(first.time) || '', customer: first.customer, phone: toEnNum(first.phone) || first.phone || '', city: first.city || '', colleague: first.colleague || '', driverName: first.driver || '', driverPhone: toEnNum(first.driver_phone) || '', driverInfo: first.vehicle || '', lines: lines2 });
+          plan.push({ no, date: rawDate, time: toEnNum(first.time) || '', customer: first.customer, phone: toEnNum(first.phone) || first.phone || '', city: first.city || '', colleague: first.colleague || '', driverName: first.driver || '', driverPhone: toEnNum(first.driver_phone) || '', driverInfo: first.vehicle || '', lines: lines2 });
         }
       });
       Object.keys(need2).forEach(id => {

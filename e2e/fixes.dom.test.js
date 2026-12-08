@@ -246,7 +246,7 @@ test('incEdit پنل ورود موجودی را باز و قابل مشاهده 
   }
 });
 
-test('هم‌ترازی نسخه ۵.۹.۱۱، نبود فایل‌های بلااستفاده، کنتراست سلامت و referrerpolicy', () => {
+test('هم‌ترازی نسخه در تمام فایل‌ها، نبود فایل‌های بلااستفاده، کنتراست سلامت و referrerpolicy', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -257,11 +257,12 @@ test('هم‌ترازی نسخه ۵.۹.۱۱، نبود فایل‌های بلا�
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
 
-  assert.strictEqual(pkg.version, '5.9.11');
-  assert.ok(manifest.description.includes('5.9.11'));
-  assert.ok(html.includes('v5.9.11'));
-  assert.ok(app.includes("APP_VERSION = '5.9.11'"));
-  assert.ok(sw.includes("amin-anbar-v5.9.11"));
+  const v = pkg.version;
+  assert.match(v, /^\d+\.\d+\.\d+$/);
+  assert.ok(manifest.description.includes(v), 'manifest.json باید با package.json هم‌نسخه باشد');
+  assert.ok(html.includes('v' + v), 'index.html باید با package.json هم‌نسخه باشد');
+  assert.ok(app.includes("APP_VERSION = '" + v + "'"), 'app.js باید با package.json هم‌نسخه باشد');
+  assert.ok(sw.includes('amin-anbar-v' + v), 'sw.js باید با package.json هم‌نسخه باشد');
   assert.ok(!sw.includes('amin-logo.jpg'));
   assert.ok(!sw.includes('self.skipWaiting())'), 'نصب SW نباید بدون تأیید کاربر skipWaiting کند');
   assert.ok(!app.includes('buildReceiptHtmlOld'));
