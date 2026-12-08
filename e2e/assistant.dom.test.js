@@ -1,0 +1,147 @@
+/* ============================================================
+   تست‌های E2E دستیار هوشمند آفلاین و رایگان — انبار امین
+   اجرا: node --test e2e/assistant.dom.test.js
+   ============================================================ */
+const test = require('node:test');
+const assert = require('node:assert');
+const { seed, bootPage, visibleText, stopSoon, FA_DIGIT } = require('./harness');
+
+test.after(stopSoon);
+
+function richSeed() {
+  const s = seed();
+  s.items.push({
+    id: 'i2', code: 'AM1', name: 'آبادیس', size: '60×60', grade: '2', grade2: '2',
+    brand: 'امین', stockM2: 7.2, m2PerCarton: 1.44, valuePerM2: 180000, weightPerCarton: 22, location: 'A2'
+  });
+  s.items.push({
+    id: 'i3', code: 'KV9', name: 'کویر طوسی', size: '60×120', grade: '1', grade2: '1',
+    brand: 'حافظ', stockM2: 144, m2PerCarton: 1.44, valuePerM2: 320000, weightPerCarton: 28, location: 'B4'
+  });
+  s.items[0].brand = 'امین';
+  s.waybills[0].phone = '09131112233';
+  s.book = { customers: { 'آقای حسینی': { phone: '09137778899' } }, colleagues: {}, drivers: {} };
+  return s;
+}
+
+test('استعلام سریع طرح و درجه دقیقاً موجودی همان درجه را برمی‌گرداند', async () => {
+  const { window, errors } = await bootPage(richSeed());
+  assert.ok(window.document.getElementById('aiFab'), 'دکمه شناور دستیار ساخته نشد');
+
+  window.AminAssistant.ask('طرح ابادیس درجه ۲ چقدر هست؟');
+  const txt = window.document.getElementById('aiMsgs').textContent;
+  assert.ok(txt.includes('آبادیس'), 'نام طرح دیده نشد');
+  assert.ok(/7\.2|۷[./٫]۲/.test(txt), 'متراژ درجه ۲ (7.2) دیده نشد: ' + txt);
+  assert.ok(!/21\.6|۲۱[./٫]۶/.test(txt), 'متراژ درجه ۱ نباید قاطی درجه ۲ شود');
+  assert.strictEqual(errors.length, 0, errors.join('; '));
+});
+
+test('پر کردن فرم حواله خروجی (یک‌جا + رفع ابهام درجه + ثبت تنها پس از تأیید دستی)', async () => {
+  const { window } = await bootPage(richSeed());
+  const doc = window.document;
+
+  // ۱) پر کردن فیلدها با تکمیل خودکار شماره مشتری از دفترچه تلفن
+  window.AminAssistant.ask('حواله جدید 8890 مشتری آقای حسینی شهر یزد همکار کریمی');
+  assert.strictEqual(doc.getElementById('wbNo').value, '8890');
+  assert.strictEqual(doc.getElementById('wbCustomer').value, 'آقای حسینی');
+  assert.strictEqual(doc.getElementById('wbCity').value, 'یزد');
+  assert.strictEqual(doc.getElementById('wbColleague').value, 'کریمی');
+  assert.strictEqual(doc.getElementById('wbPhone').value, '09137778899');
+  assert.strictEqual(window.AminAssistant.getMode(), 'waybill');
+
+  // ۲) افزودن کالای مبهم (دو درجه دارد) → باید دکمه انتخاب بیاورد و مستقیم اضافه نکند
+  window.AminAssistant.ask('2 کارتن آبادیس');
+  const choices = doc.querySelectorAll('#aiMsgs button[data-action="wb-pick-item"]');
+  assert.strictEqual(choices.length, 2, 'باید دو گزینه برای درجه ۱ و ۲ نمایش داده شود');
+  // انتخاب درجه ۱ (i1)
+  doc.querySelector('#aiMsgs button[data-action="wb-pick-item"][data-id="i1"]').click();
+
+  // ۳) گفتن «ثبت کن» نباید بی‌تأیید حواله را ثبت کند
+  const beforeCount = window.eval('state.waybills.length');
+  window.AminAssistant.ask('ثبت کن');
+  assert.strictEqual(window.eval('state.waybills.length'), beforeCount, 'نباید بدون کلیک تأیید ذخیره شود');
+
+  // ۴) کلیک روی دکمه تأیید و ثبت حواله
+  const saveBtns = doc.querySelectorAll('#aiMsgs button[data-action="wb-confirm-save"]');
+  assert.ok(saveBtns.length > 0, 'دکمه تأیید و ثبت حواله نمایش داده نشد');
+  saveBtns[saveBtns.length - 1].click();
+
+  assert.strictEqual(window.eval('state.waybills.length'), beforeCount + 1, 'حواله پس از تأیید ثبت نشد');
+  const stockAfter = window.eval('state.items.find(i => i.id === "i1").stockM2');
+  assert.ok(Math.abs(stockAfter - (21.6 - 2.88)) < 0.001, 'موجودی دقیق کم نشد: ' + stockAfter);
+});
+
+test('بارگیری: لیست مانده و پیش‌پر کردن تعداد در فرم openTripModal', async () => {
+  const { window } = await bootPage(richSeed());
+  const doc = window.document;
+
+  window.AminAssistant.ask('بارکیری مانده');
+  assert.ok(doc.getElementById('aiMsgs').textContent.includes('WB-101'));
+
+  window.AminAssistant.ask('حواله 101 رو 2 کارتن آبادیس بارگیری کن');
+  const preBtn = doc.querySelector('#aiMsgs button[data-action="wb-load-prefill"]');
+  assert.ok(preBtn, 'دکمه پیش‌پر کردن بارگیری نیامد');
+  preBtn.click();
+
+  const qtyInp = doc.querySelector('.tp-line[data-li="0"] .tp-qty');
+  assert.ok(qtyInp, 'فرم بارگیری مرحله‌ای باز نشد');
+  assert.strictEqual(qtyInp.value, '2', 'تعداد بارگیری پیش‌پر نشد');
+});
+
+test('جستجوی حواله‌های خروجی و رسیدهای ورودی', async () => {
+  const { window } = await bootPage(richSeed());
+  const doc = window.document;
+
+  window.AminAssistant.ask('حواله رضایی');
+  assert.ok(doc.getElementById('aiMsgs').textContent.includes('WB-101'));
+
+  window.AminAssistant.ask('حواله ورودی کاشی امین');
+  assert.ok(doc.getElementById('aiMsgs').textContent.includes('IN-55'));
+});
+
+test('گزارش روزانه: اعمال فیلتر، چاپ و ارسال واتساپ به شماره مشتری و جلوگیری از XSS', async () => {
+  const s = richSeed();
+  s.items[2].name = 'کویر <img src=x onerror=window.__xss=1>';
+  const { window } = await bootPage(s);
+  const doc = window.document;
+
+  const opened = [];
+  window.open = (url, target, feat) => { opened.push({ url, target, feat }); return null; };
+  let printed = 0;
+  window.printDaily = () => { printed++; };
+
+  window.AminAssistant.ask('گزارش روزانه بالای 50 بفرس به 09139876543');
+  assert.strictEqual(window.__xss, undefined, 'XSS در دستیار اجرا شد!');
+  assert.strictEqual(doc.getElementById('dailyFrom').value, '50');
+
+  const phoneInp = doc.querySelector('#aiMsgs .ai-share-phone');
+  assert.strictEqual(phoneInp.value, '09139876543');
+  const shareTxt = doc.querySelector('#aiMsgs .ai-share-text').value;
+  assert.ok(shareTxt.includes('کویر') && !shareTxt.includes('آبادیس'), 'فیلتر بالای 50 در متن گزارش رعایت نشد: ' + shareTxt);
+
+  doc.querySelector('#aiMsgs button[data-action="share-wa"]').click();
+  assert.strictEqual(opened.length, 1);
+  assert.ok(opened[0].url.startsWith('https://wa.me/989139876543?text='), 'لینک واتساپ نامعتبر: ' + opened[0].url);
+  assert.ok(String(opened[0].feat || '').includes('noopener'));
+
+  doc.querySelector('#aiMsgs button[data-action="daily-print"]').click();
+  assert.strictEqual(printed, 1, 'printDaily صدا زده نشد');
+});
+
+test('ارسال حواله برای مشتری شماره را خودکار از حواله می‌گیرد و در حالت اعداد انگلیسی رقم فارسی ندارد', async () => {
+  const s = richSeed();
+  s.settings.digits = 'en';
+  const { window } = await bootPage(s);
+  const doc = window.document;
+
+  window.AminAssistant.open();
+  window.AminAssistant.ask('راهنما');
+  window.AminAssistant.ask('خلاصه امروز');
+  window.AminAssistant.ask('حواله 101 بفرست برای مشتری');
+
+  const phoneInp = doc.querySelector('#aiMsgs .ai-share-phone');
+  assert.strictEqual(phoneInp.value, '09131112233');
+
+  const aiText = doc.getElementById('aiFab').textContent + ' ' + doc.getElementById('aiSheet').textContent;
+  assert.strictEqual(FA_DIGIT.test(aiText), false, 'در حالت اعداد انگلیسی نباید در دستیار رقم فارسی دیده شود: ' + (aiText.match(FA_DIGIT) || [])[0]);
+});

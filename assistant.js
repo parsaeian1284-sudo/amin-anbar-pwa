@@ -1,0 +1,1504 @@
+/* ============================================================
+   assistant.js — رابط کاربری دستیار هوشمند آفلاین و رایگان انبار امین
+   بدون هیچ API خارجی یا هزینه؛ متصل به توابع اصلی app.js و addons.js
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var Core = window.AminAssistantCore;
+  if (!Core) return;
+
+  var ctx = {
+    mode: 'idle',          // 'idle' | 'waybill'
+    pendingChoices: Object.create(null),
+    shareBoxes: Object.create(null),
+    seq: 0,
+    micRec: null,
+    micActive: false,
+    initialized: false
+  };
+
+  function getState_() {
+    try {
+      if (typeof state !== 'undefined' && state) return state;
+    } catch (e) {}
+    return { items: [], waybills: [], incomings: [], returns: [], settings: {} };
+  }
+
+  function esc_(s) {
+    if (typeof window.esc === 'function') return window.esc(s);
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function num_(n, dec) {
+    if (typeof window.faNum === 'function') return window.faNum(n, dec);
+    var v = Number(n) || 0;
+    return dec === 0 ? String(Math.round(v)) : String(Math.round(v * 100) / 100);
+  }
+
+  function ctn_(n) {
+    if (typeof window.fmtC === 'function') return window.fmtC(n);
+    return num_(n);
+  }
+
+  function todayIso_() {
+    if (typeof window.todayISO === 'function') return window.todayISO();
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function dateLbl_(iso) {
+    if (!iso) return '—';
+    try {
+      if (typeof window.dateTextOf === 'function') return window.dateTextOf(iso);
+    } catch (e) {}
+    return String(iso);
+  }
+
+  function gradeLbl_(g) {
+    if (typeof window.gradeShow === 'function') return window.gradeShow(g);
+    return String(g == null ? '' : g).replace(/^درجه\s*/, '');
+  }
+
+  function toast_(msg) {
+    if (typeof window.toast === 'function') window.toast(msg);
+  }
+
+  function headerName_() {
+    var st = getState_();
+    return (st.settings && st.settings.headerMain) || 'انبار کاشی امین میبد';
+  }
+
+  function unitFa_(u) {
+    if (u === 'm2') return 'متر مربع';
+    if (u === 'sheet') return 'برگ';
+    return 'کارتن';
+  }
+
+  function itemStockParts_(it) {
+    var m2 = Number(it.stockM2) || 0;
+    var rate = Number(it.m2PerCarton) || 0;
+    var parts = null;
+    try {
+      if (window.Stock && typeof window.Stock.remainderParts === 'function') {
+        var sm = typeof window.sheetM2 === 'function' ? window.sheetM2(it.size) : 0;
+        parts = window.Stock.remainderParts(m2, rate, sm, it.sheetsPerCarton);
+      }
+    } catch (e) {}
+    if (!parts) {
+      var c = rate > 0 ? Math.floor((m2 + 1e-6) / rate) : 0;
+      parts = { cartons: c, sheets: 0, looseM2: Math.max(0, m2 - c * rate) };
+    }
+    var cpp = Number(it.cartonsPerPallet) || 0;
+    var pallets = (cpp > 0 && parts.cartons > 0) ? Math.floor(parts.cartons / cpp) : 0;
+    var remC = (cpp > 0 && parts.cartons > 0) ? (parts.cartons - pallets * cpp) : parts.cartons;
+    return {
+      m2: m2,
+      rate: rate,
+      cartons: parts.cartons || 0,
+      sheets: parts.sheets || 0,
+      looseM2: parts.looseM2 || 0,
+      pallets: pallets,
+      remCartons: remC,
+      cpp: cpp
+    };
+  }
+
+  function wbTotals_(wb) {
+    var st = getState_();
+    var byId = Object.create(null);
+    (st.items || []).forEach(function (i) { if (i && i.id) byId[i.id] = i; });
+    var cartons = 0, loaded = 0, m2 = 0;
+    (wb.items || []).forEach(function (l) {
+      if (!l) return;
+      var it = byId[l.itemId] || {};
+      var c = Number(l.cartons) || 0;
+      var ld = Number(l.loaded) || 0;
+      var rate = Number(l.m2PerCarton || it.m2PerCarton) || 0;
+      var lm2 = (Number(l.m2PerCarton) > 0) ? c * rate : (Number(l.m2) > 0 ? Number(l.m2) : c * rate);
+      cartons += c;
+      loaded += ld;
+      m2 += lm2;
+    });
+    return { cartons: cartons, loaded: loaded, remaining: Math.max(0, cartons - loaded), m2: m2 };
+  }
+
+  function incTotals_(rec) {
+    var st = getState_();
+    var byId = Object.create(null);
+    (st.items || []).forEach(function (i) { if (i && i.id) byId[i.id] = i; });
+    var cartons = 0, m2 = 0;
+    (rec.items || []).forEach(function (l) {
+      if (!l) return;
+      var it = byId[l.itemId] || {};
+      var c = Number(l.cartons) || 0;
+      var rate = Number(l.m2PerCarton || it.m2PerCarton) || 0;
+      cartons += c;
+      m2 += Number(l.m2) > 0 ? Number(l.m2) : (c * rate);
+    });
+    return { cartons: cartons, m2: m2 };
+  }
+
+  function minStockThreshold_(it) {
+    var st = getState_();
+    var map = (st.settings && st.settings.minStock) || {};
+    var v = Number(map[it.id] != null ? map[it.id] : map[it.code]);
+    if (isFinite(v) && v > 0) return v;
+    return 0;
+  }
+
+  // ---- ساخت DOM دستیار ----
+  function ensureUI_() {
+    if (ctx.initialized && document.getElementById('aiFab') && document.getElementById('aiSheet')) return;
+    ctx.initialized = true;
+
+    var fab = document.getElementById('aiFab');
+    if (!fab) {
+      fab = document.createElement('button');
+      fab.id = 'aiFab';
+      fab.type = 'button';
+      fab.className = 'ai-fab no-print';
+      fab.setAttribute('aria-label', 'باز کردن دستیار هوشمند انبار');
+      fab.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/>' +
+          '<path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>' +
+        '</svg>' +
+        '<span>دستیار</span>';
+      fab.addEventListener('click', toggle);
+      document.body.appendChild(fab);
+    }
+
+    var sheet = document.getElementById('aiSheet');
+    if (!sheet) {
+      sheet = document.createElement('div');
+      sheet.id = 'aiSheet';
+      sheet.className = 'ai-sheet-backdrop no-print';
+      sheet.style.display = 'none';
+      sheet.setAttribute('role', 'dialog');
+      sheet.setAttribute('aria-modal', 'true');
+      sheet.setAttribute('aria-label', 'دستیار هوشمند انبار امین');
+      sheet.innerHTML =
+        '<div class="ai-sheet">' +
+          '<div class="ai-head">' +
+            '<div class="ai-head-info">' +
+              '<div class="ai-title">دستیار هوشمند انبار</div>' +
+              '<div class="ai-sub">رایگان · آفلاین · متنی و صوتی</div>' +
+            '</div>' +
+            '<div class="ai-head-acts">' +
+              '<button type="button" class="ai-icon-btn" id="aiClearBtn" title="پاک کردن گفتگو">پاک</button>' +
+              '<button type="button" class="ai-icon-btn ai-close-btn" id="aiCloseBtn" aria-label="بستن">×</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ai-mode-bar" id="aiModeBar" style="display:none">' +
+            '<span id="aiModeText">حالت پر کردن حواله فعال است</span>' +
+            '<div class="ai-mode-btns">' +
+              '<button type="button" class="ai-mini-btn" id="aiGoWbBtn">مشاهده فرم</button>' +
+              '<button type="button" class="ai-mini-btn" id="aiExitModeBtn">پایان</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="ai-chips" id="aiChips">' +
+            '<button type="button" class="ai-chip" data-cmd="خلاصه امروز">خلاصه امروز</button>' +
+            '<button type="button" class="ai-chip" data-cmd="کم موجودها">کم‌موجودها</button>' +
+            '<button type="button" class="ai-chip" data-cmd="بارگیری مانده">بارگیری مانده</button>' +
+            '<button type="button" class="ai-chip" data-cmd="حواله جدید">حواله جدید</button>' +
+            '<button type="button" class="ai-chip" data-cmd="لیست حواله ها">حواله‌های خروجی</button>' +
+            '<button type="button" class="ai-chip" data-cmd="رسیدهای ورودی">حواله‌های ورودی</button>' +
+            '<button type="button" class="ai-chip" data-cmd="گزارش روزانه">گزارش روزانه</button>' +
+            '<button type="button" class="ai-chip" data-cmd="راهنما">راهنما</button>' +
+          '</div>' +
+          '<div class="ai-msgs" id="aiMsgs"></div>' +
+          '<form class="ai-bar" id="aiForm">' +
+            '<button type="button" class="ai-mic-btn" id="aiMicBtn" title="دستور صوتی فارسی" aria-label="ورود صوتی">🎤</button>' +
+            '<input id="aiInput" type="text" autocomplete="off" placeholder="مثلاً: آبادیس درجه 1 چقدره؟ یا حواله جدید..." />' +
+            '<button type="submit" class="ai-send-btn" id="aiSendBtn">ارسال</button>' +
+          '</form>' +
+        '</div>';
+
+      sheet.addEventListener('click', function (e) {
+        if (e.target === sheet) close();
+      });
+      sheet.querySelector('#aiCloseBtn').addEventListener('click', close);
+      sheet.querySelector('#aiClearBtn').addEventListener('click', function () {
+        reset();
+      });
+      sheet.querySelector('#aiGoWbBtn').addEventListener('click', function () {
+        if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
+        close();
+      });
+      sheet.querySelector('#aiExitModeBtn').addEventListener('click', function () {
+        setMode_('idle');
+        appendBot_('<div class="ai-note">از حالت پر کردن حواله خارج شدید. اطلاعات واردشده در فرم باقی ماند.</div>');
+      });
+      sheet.querySelector('#aiChips').addEventListener('click', function (e) {
+        var btn = e.target.closest('.ai-chip');
+        if (!btn) return;
+        var cmd = btn.getAttribute('data-cmd');
+        if (cmd) ask(cmd);
+      });
+      sheet.querySelector('#aiForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var inp = document.getElementById('aiInput');
+        if (!inp) return;
+        var val = inp.value.trim();
+        if (!val) return;
+        inp.value = '';
+        ask(val);
+      });
+      sheet.querySelector('#aiMicBtn').addEventListener('click', startMic_);
+      sheet.querySelector('#aiMsgs').addEventListener('click', onMsgAction_);
+      document.body.appendChild(sheet);
+    }
+  }
+
+  function setMode_(m) {
+    ctx.mode = m;
+    var bar = document.getElementById('aiModeBar');
+    if (bar) bar.style.display = (m === 'waybill') ? 'flex' : 'none';
+  }
+
+  function scrollBottom_() {
+    var box = document.getElementById('aiMsgs');
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+
+  function appendUser_(text) {
+    var box = document.getElementById('aiMsgs');
+    if (!box) return;
+    var div = document.createElement('div');
+    div.className = 'ai-msg ai-msg-user';
+    div.textContent = text;
+    box.appendChild(div);
+    scrollBottom_();
+  }
+
+  function appendBot_(html) {
+    var box = document.getElementById('aiMsgs');
+    if (!box) return null;
+    var div = document.createElement('div');
+    div.className = 'ai-msg ai-msg-bot';
+    div.innerHTML = html;
+    box.appendChild(div);
+    scrollBottom_();
+    return div;
+  }
+
+  function renderWelcome_() {
+    var exNum = num_(1, 0);
+    var exQty = num_(20, 0);
+    var exNo = num_(8850, 0);
+    var exM2 = num_(50, 0);
+    appendBot_(
+      '<div class="ai-lead">سلام! من دستیار <b>رایگان و آفلاین</b> انبار امین هستم. تایپ کنید یا روی 🎤 بزنید و بگویید:</div>' +
+      '<ul class="ai-help-list">' +
+        '<li><b>استعلام کالا:</b> «آبادیس درجه ' + esc_(exNum) + ' چقدره؟» یا کد/سایز کالا</li>' +
+        '<li><b>حواله خروجی:</b> «حواله جدید ' + esc_(exNo) + ' مشتری رضایی شهر یزد» و بعد «' + esc_(exQty) + ' کارتن آبادیس درجه ' + esc_(exNum) + '» و «ثبت کن»</li>' +
+        '<li><b>بارگیری:</b> «بارگیری مانده» یا «بارگیری حواله ' + esc_(exNo) + '»</li>' +
+        '<li><b>جستجو:</b> «حواله رضایی» یا «حواله ورودی امین»</li>' +
+        '<li><b>گزارش و ارسال:</b> «گزارش روزانه بالای ' + esc_(exM2) + ' چاپ کن» یا «حواله ' + esc_(exNo) + ' بفرست برای مشتری»</li>' +
+      '</ul>'
+    );
+  }
+
+  function renderHelp_() {
+    var n1 = num_(1, 0), n2 = num_(2, 0), n10 = num_(10, 0), n50 = num_(50, 0), n100 = num_(100, 0);
+    var exPhone = num_(9131234567, 0);
+    if (exPhone.length === 10) exPhone = num_(0, 0) + exPhone;
+    appendBot_(
+      '<div class="ai-lead"><b>راهنمای سریع دستورها</b></div>' +
+      '<div class="ai-card">' +
+        '<div class="ai-card-title">استعلام و تشخیص کالا</div>' +
+        '<div class="ai-muted">• طرح آبادیس درجه ' + esc_(n1) + ' چقدر هست؟<br>• کد AM1<br>• سایز ' + esc_(num_(60, 0)) + '×' + esc_(num_(60, 0)) + ' چیا داریم؟<br>• کم‌موجودها / زیر ' + esc_(n50) + ' متر</div>' +
+      '</div>' +
+      '<div class="ai-card">' +
+        '<div class="ai-card-title">پر کردن و ثبت حواله خروجی</div>' +
+        '<div class="ai-muted">• حواله جدید ' + esc_(num_(8850, 0)) + ' مشتری علی رضایی شهر یزد همکار کریمی<br>• تک‌به‌تک: «شماره حواله ...»، «مشتری ...»، «تلفن ...»، «شهر ...»، «راننده ...»، «ماشین ...»، «تاریخ ...»<br>• افزودن کالا: «' + esc_(n10) + ' کارتن آبادیس درجه ' + esc_(n1) + '» یا «' + esc_(n50) + ' متر AM1» یا «' + esc_(n2) + ' برگ آبادیس»<br>• «کادرهای خالی چیه؟» · «ثبت کن» (با تأیید نهایی شما)</div>' +
+      '</div>' +
+      '<div class="ai-card">' +
+        '<div class="ai-card-title">بارگیری و جستجو</div>' +
+        '<div class="ai-muted">• بارگیری مانده · بارگیری حواله WB-101<br>• حواله WB-101 رو ' + esc_(n2) + ' کارتن آبادیس بارگیری کن<br>• حواله‌های رضایی · حواله‌های امروز · رسیدهای ورودی امین</div>' +
+      '</div>' +
+      '<div class="ai-card">' +
+        '<div class="ai-card-title">گزارش روزانه و ارسال برای مشتری</div>' +
+        '<div class="ai-muted">• گزارش روزانه بالای ' + esc_(n50) + ' چاپ کن<br>• گزارش ' + esc_(num_(20, 0)) + ' تا ' + esc_(n100) + ' شرکت امین<br>• گزارش روزانه بفرست کانال تلگرام<br>• گزارش روزانه بفرست به ' + esc_(exPhone) + '<br>• حواله WB-101 بفرست برای مشتری</div>' +
+      '</div>'
+    );
+  }
+
+  // ---- کارت‌های نمایشی امن ----
+  function itemCardHtml_(it) {
+    var p = itemStockParts_(it);
+    var g = gradeLbl_(it.grade);
+    var loc = it.location || it.place || '';
+    var thr = minStockThreshold_(it);
+    var badges = '';
+    if (it.archived) badges += '<span class="ai-badge ai-badge-muted">بایگانی</span>';
+    else if (p.m2 <= 0.0001) badges += '<span class="ai-badge ai-badge-err">ناموجود</span>';
+    else if (thr > 0 && p.m2 <= thr) badges += '<span class="ai-badge ai-badge-warn">کم‌موجود</span>';
+    if (p.rate <= 0 && p.m2 > 0.0001) badges += '<span class="ai-badge ai-badge-err">بدون نرخ کارتن</span>';
+
+    var detail = '<b>' + esc_(num_(p.m2)) + ' متر مربع</b>';
+    if (p.rate > 0) {
+      detail += ' · ' + esc_(num_(p.cartons, 0)) + ' کارتن';
+      if (p.sheets > 0) detail += ' و ' + esc_(num_(p.sheets, 0)) + ' برگ';
+      if (p.looseM2 > 0.009) detail += ' (+ ' + esc_(num_(p.looseM2)) + ' متر)';
+      if (p.pallets > 0) detail += ' · ' + esc_(num_(p.pallets, 0)) + ' پالت' + (p.remCartons > 0 ? (' و ' + esc_(num_(p.remCartons, 0)) + ' کارتن') : '');
+    }
+
+    var metaParts = [];
+    if (it.code) metaParts.push('کد ' + it.code);
+    if (it.size) metaParts.push('سایز ' + it.size);
+    if (g) metaParts.push('درجه ' + g);
+    if (it.brand) metaParts.push(it.brand);
+    if (loc) metaParts.push('جایگاه ' + loc);
+
+    var quickAdd = (!it.archived && p.m2 > 0.0001 && p.rate > 0)
+      ? '<button type="button" class="ai-btn ai-btn-gold" data-action="item-add-wb" data-id="' + esc_(it.id) + '">+ به حواله</button>'
+      : '';
+
+    return (
+      '<div class="ai-card">' +
+        '<div class="ai-card-top">' +
+          '<div class="ai-card-title">' + esc_(it.name || it.code || 'کالا') + '</div>' +
+          '<div class="ai-badges">' + badges + '</div>' +
+        '</div>' +
+        '<div class="ai-muted">' + esc_(metaParts.join(' · ')) + '</div>' +
+        '<div class="ai-stock-val">' + detail + '</div>' +
+        (p.rate > 0 ? '<div class="ai-tiny">هر کارتن: ' + esc_(num_(p.rate)) + ' متر' + (it.weightPerCarton > 0 ? (' · وزن: ' + esc_(num_(it.weightPerCarton)) + ' کیلو') : '') + '</div>' : '') +
+        '<div class="ai-acts">' +
+          quickAdd +
+          '<button type="button" class="ai-btn" data-action="item-kardex" data-id="' + esc_(it.id) + '">کارتکس</button>' +
+          '<button type="button" class="ai-btn" data-action="item-share" data-id="' + esc_(it.id) + '">ارسال به مشتری</button>' +
+          '<button type="button" class="ai-btn" data-action="item-go" data-code="' + esc_(it.code || it.name || '') + '">در انبار</button>' +
+        '</div>' +
+        '<div class="ai-inline-add" data-add-box="' + esc_(it.id) + '" style="display:none">' +
+          '<input type="number" min="0.01" step="0.01" class="ai-inline-qty" placeholder="تعداد" />' +
+          '<select class="ai-inline-unit">' +
+            '<option value="carton">کارتن</option>' +
+            '<option value="m2">متر مربع</option>' +
+            '<option value="sheet">برگ</option>' +
+          '</select>' +
+          '<button type="button" class="ai-btn ai-btn-primary" data-action="item-add-confirm" data-id="' + esc_(it.id) + '">افزودن</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function wbCardHtml_(wb) {
+    var t = wbTotals_(wb);
+    var isRet = wb.kind === 'return';
+    var badge = isRet
+      ? '<span class="ai-badge ai-badge-muted">برگشتی</span>'
+      : (t.remaining > 0.001
+        ? '<span class="ai-badge ai-badge-warn">مانده ' + esc_(ctn_(t.remaining)) + ' کارتن</span>'
+        : '<span class="ai-badge ai-badge-ok">بارگیری کامل</span>');
+    var meta = [dateLbl_(wb.date)];
+    if (wb.city) meta.push(wb.city);
+    if (wb.colleague) meta.push('همکار: ' + wb.colleague);
+    if (wb.phone) meta.push(wb.phone);
+    if (wb.isBreak) meta.push('شکستگی/ضایعات');
+
+    return (
+      '<div class="ai-card">' +
+        '<div class="ai-card-top">' +
+          '<div class="ai-card-title">حواله ' + esc_(wb.no || '—') + ' · ' + esc_(wb.customer || '—') + '</div>' +
+          '<div class="ai-badges">' + badge + '</div>' +
+        '</div>' +
+        '<div class="ai-muted">' + esc_(meta.join(' · ')) + '</div>' +
+        '<div class="ai-tiny">' + esc_(num_((wb.items || []).length, 0)) + ' ردیف · ' + esc_(ctn_(t.cartons)) + ' کارتن · ' + esc_(num_(t.m2)) + ' متر مربع</div>' +
+        '<div class="ai-acts">' +
+          '<button type="button" class="ai-btn" data-action="wb-view" data-id="' + esc_(wb.id) + '">مشاهده</button>' +
+          (!isRet && t.remaining > 0.001 ? '<button type="button" class="ai-btn ai-btn-gold" data-action="wb-load" data-id="' + esc_(wb.id) + '">ثبت بارگیری</button>' : '') +
+          '<button type="button" class="ai-btn" data-action="wb-print" data-id="' + esc_(wb.id) + '">چاپ رسید</button>' +
+          '<button type="button" class="ai-btn" data-action="wb-share" data-id="' + esc_(wb.id) + '">ارسال به مشتری</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function incCardHtml_(rec) {
+    var t = incTotals_(rec);
+    var sup = rec.supplier || rec.company || 'تأمین‌کننده نامشخص';
+    return (
+      '<div class="ai-card">' +
+        '<div class="ai-card-top">' +
+          '<div class="ai-card-title">رسید ' + esc_(rec.no || '—') + ' · ' + esc_(sup) + '</div>' +
+          '<span class="ai-badge ai-badge-ok">ورودی</span>' +
+        '</div>' +
+        '<div class="ai-muted">' + esc_(dateLbl_(rec.date)) + (rec.driverName ? (' · راننده: ' + esc_(rec.driverName)) : '') + '</div>' +
+        '<div class="ai-tiny">' + esc_(num_((rec.items || []).length, 0)) + ' ردیف · ' + esc_(ctn_(t.cartons)) + ' کارتن · ' + esc_(num_(t.m2)) + ' متر مربع</div>' +
+        '<div class="ai-acts">' +
+          '<button type="button" class="ai-btn ai-btn-primary" data-action="inc-view" data-id="' + esc_(rec.id) + '">مشاهده / چاپ</button>' +
+          (typeof window.incEdit === 'function' ? '<button type="button" class="ai-btn" data-action="inc-edit" data-id="' + esc_(rec.id) + '">ویرایش</button>' : '') +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function buildShareCardHtml_(opts) {
+    var sid = 'sb_' + (++ctx.seq);
+    ctx.shareBoxes[sid] = opts;
+    var phoneVal = opts.phone ? opts.phone.display : '';
+    var candHtml = '';
+    if (opts.candidates && opts.candidates.length > 1) {
+      candHtml = '<div class="ai-tiny" style="margin-top:4px">چند مخاطب پیدا شد (انتخاب کنید):</div><div class="ai-acts">' +
+        opts.candidates.slice(0, 5).map(function (c) {
+          return '<button type="button" class="ai-btn" data-action="share-pick-phone" data-sid="' + esc_(sid) + '" data-phone="' + esc_(c.phone.display) + '">' + esc_(c.name) + ' (' + esc_(c.phone.display) + ')</button>';
+        }).join('') +
+      '</div>';
+    } else if (opts.recipientLabel) {
+      candHtml = '<div class="ai-tiny">مخاطب: <b>' + esc_(opts.recipientLabel) + '</b></div>';
+    }
+
+    var extraDailyBtns = opts.isDaily
+      ? '<button type="button" class="ai-btn ai-btn-primary" data-action="daily-print">چاپ / PDF</button>' +
+        '<button type="button" class="ai-btn" data-action="daily-channel" data-sid="' + esc_(sid) + '">ارسال به کانال تلگرام</button>' +
+        '<button type="button" class="ai-btn" data-action="daily-open">باز کردن تب گزارش</button>'
+      : '';
+
+    var viaHint = '';
+    if (opts.via === 'whatsapp') viaHint = ' · پیشنهادی: واتساپ';
+    else if (opts.via === 'sms') viaHint = ' · پیشنهادی: پیامک';
+
+    return (
+      '<div class="ai-card ai-share-card" data-sid="' + esc_(sid) + '">' +
+        '<div class="ai-card-title">' + esc_(opts.title || 'ارسال پیام') + '<span class="ai-tiny">' + esc_(viaHint) + '</span></div>' +
+        candHtml +
+        '<div class="ai-field-row">' +
+          '<label>شماره مشتری:</label>' +
+          '<input type="tel" dir="ltr" class="ai-share-phone" value="' + esc_(phoneVal) + '" placeholder="09..." />' +
+        '</div>' +
+        '<textarea class="ai-share-text" rows="6">' + esc_(opts.text || '') + '</textarea>' +
+        '<div class="ai-acts">' +
+          '<button type="button" class="ai-btn ai-btn-wa" data-action="share-wa" data-sid="' + esc_(sid) + '">واتساپ</button>' +
+          '<button type="button" class="ai-btn" data-action="share-sms" data-sid="' + esc_(sid) + '">پیامک</button>' +
+          '<button type="button" class="ai-btn" data-action="share-copy" data-sid="' + esc_(sid) + '">کپی متن</button>' +
+          '<button type="button" class="ai-btn" data-action="share-native" data-sid="' + esc_(sid) + '">اشتراک‌گذاری</button>' +
+          extraDailyBtns +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  // ---- کار با فرم حواله خروجی ----
+  function readWbFormStatus_() {
+    var get = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+    var brk = document.getElementById('wbBreak');
+    var rows = Array.from(document.querySelectorAll('#wbItems .item-row'));
+    var validLines = [];
+    var st = getState_();
+    rows.forEach(function (r) {
+      var lbl = (r.querySelector('.wb-item-select') || {}).value || '';
+      var qty = parseFloat(Core.toEnDigits((r.querySelector('.wb-item-cartons') || {}).value || '')) || 0;
+      var unit = (r.querySelector('.wb-unit') || {}).value || 'carton';
+      if (lbl.trim() && qty > 0) {
+        var id = typeof window.itemIdFromLabel === 'function' ? window.itemIdFromLabel(lbl) : '';
+        var it = (st.items || []).find(function (i) { return i.id === id; });
+        var c = typeof window.lineCartons === 'function' ? window.lineCartons(r) : qty;
+        var m2 = it ? c * (Number(it.m2PerCarton) || 0) : 0;
+        validLines.push({ label: lbl.trim(), qty: qty, unit: unit, cartons: c, m2: m2, item: it });
+      }
+    });
+    var defs = [
+      { key: 'no', label: 'شماره حواله *', req: true, val: get('wbNo') },
+      { key: 'customer', label: 'نام مشتری *', req: true, val: get('wbCustomer') },
+      { key: 'dateShamsi', label: 'تاریخ شمسی', req: false, val: get('wbDateShamsi') },
+      { key: 'phone', label: 'تلفن مشتری', req: false, val: get('wbPhone') },
+      { key: 'city', label: 'شهر مقصد', req: false, val: get('wbCity') },
+      { key: 'colleague', label: 'همکار', req: false, val: get('wbColleague') },
+      { key: 'driverName', label: 'راننده', req: false, val: get('wbDriverName') },
+      { key: 'driverPhone', label: 'تلفن راننده', req: false, val: get('wbDriverPhone') },
+      { key: 'driverInfo', label: 'ماشین/پلاک', req: false, val: get('wbDriver') }
+    ];
+    return {
+      defs: defs,
+      filled: defs.filter(function (d) { return !!d.val; }),
+      empty: defs.filter(function (d) { return !d.val; }),
+      missingReq: defs.filter(function (d) { return d.req && !d.val; }),
+      isBreak: !!(brk && brk.checked),
+      reason: get('wbReason'),
+      lines: validLines,
+      totalCartons: validLines.reduce(function (s, l) { return s + l.cartons; }, 0),
+      totalM2: validLines.reduce(function (s, l) { return s + l.m2; }, 0)
+    };
+  }
+
+  function wbStatusCardHtml_(title, showSubmit) {
+    var st = readWbFormStatus_();
+    var filledHtml = st.filled.length
+      ? st.filled.map(function (d) { return '<span class="ai-kv"><b>' + esc_(d.label.replace(' *', '')) + ':</b> ' + esc_(d.val) + '</span>'; }).join('')
+      : '<span class="ai-muted">هنوز کادری پر نشده است.</span>';
+    if (st.isBreak) filledHtml += '<span class="ai-kv"><b>نوع:</b> شکستگی/ضایعات' + (st.reason ? (' (' + esc_(st.reason) + ')') : '') + '</span>';
+
+    var emptyNames = st.empty.map(function (d) { return d.label; });
+    var linesHtml = st.lines.length
+      ? '<div class="ai-wb-lines">' + st.lines.map(function (l) {
+          return '<div>• ' + esc_(l.item ? (l.item.name + (l.item.grade ? ' (درجه ' + gradeLbl_(l.item.grade) + ')' : '')) : l.label) +
+            ': <b>' + esc_(num_(l.qty)) + ' ' + esc_(unitFa_(l.unit)) + '</b>' +
+            (l.m2 > 0 ? (' — ' + esc_(num_(l.m2)) + ' متر') : '') + '</div>';
+        }).join('') +
+        '<div class="ai-tiny" style="margin-top:4px">جمع کل: <b>' + esc_(ctn_(st.totalCartons)) + ' کارتن</b> · <b>' + esc_(num_(st.totalM2)) + ' متر مربع</b></div></div>'
+      : '<div class="ai-muted" style="margin-top:4px">ردیف کالا: هنوز کالایی اضافه نشده است.</div>';
+
+    var canSubmit = st.missingReq.length === 0 && st.lines.length > 0;
+    var warnHtml = '';
+    if (showSubmit && !canSubmit) {
+      var miss = st.missingReq.map(function (d) { return d.label.replace(' *', ''); });
+      if (!st.lines.length) miss.push('حداقل یک ردیف کالا');
+      warnHtml = '<div class="ai-warn">برای ثبت حواله این موارد لازم است: <b>' + esc_(miss.join('، ')) + '</b></div>';
+    }
+
+    return (
+      '<div class="ai-card">' +
+        '<div class="ai-card-title">' + esc_(title || 'وضعیت فرم حواله خروجی') + '</div>' +
+        '<div class="ai-kv-wrap">' + filledHtml + '</div>' +
+        linesHtml +
+        (emptyNames.length ? '<div class="ai-tiny" style="margin-top:6px">کادرهای خالی: ' + esc_(emptyNames.join('، ')) + '</div>' : '') +
+        warnHtml +
+        '<div class="ai-acts">' +
+          '<button type="button" class="ai-btn" data-action="wb-goto-form">مشاهده فرم</button>' +
+          (canSubmit ? '<button type="button" class="ai-btn ai-btn-primary" data-action="wb-confirm-save">تأیید و ثبت حواله</button>' : '') +
+          '<button type="button" class="ai-btn" data-action="wb-clear-form">پاک کردن فرم</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function applyWbFields_(fields) {
+    var map = {
+      no: 'wbNo',
+      customer: 'wbCustomer',
+      phone: 'wbPhone',
+      city: 'wbCity',
+      colleague: 'wbColleague',
+      driverName: 'wbDriverName',
+      driverPhone: 'wbDriverPhone',
+      driverInfo: 'wbDriver',
+      dateShamsi: 'wbDateShamsi',
+      time: 'wbTime',
+      reason: 'wbReason'
+    };
+    var changed = [];
+    Object.keys(map).forEach(function (k) {
+      if (!fields[k]) return;
+      var el = document.getElementById(map[k]);
+      if (!el) return;
+      el.value = fields[k];
+      changed.push(k);
+    });
+    if (fields.dateShamsi) {
+      try { if (typeof window.updateWbDateFromShamsi_ === 'function') window.updateWbDateFromShamsi_(); } catch (e) {}
+      try { if (typeof window.updateWbDateLabel === 'function') window.updateWbDateLabel(); } catch (e) {}
+    }
+    if (fields.isBreak) {
+      var brk = document.getElementById('wbBreak');
+      if (brk) { brk.checked = true; changed.push('isBreak'); }
+    }
+    // تکمیل خودکار شماره مشتری از دفترچه تلفن در صورت خالی بودن تلفن
+    var autoPhoneMsg = '';
+    if (fields.customer && !fields.phone) {
+      var phEl = document.getElementById('wbPhone');
+      if (phEl && !phEl.value.trim()) {
+        var found = Core.findPhoneByName(getState_(), fields.customer);
+        if (found.length && found[0].score >= 75) {
+          phEl.value = found[0].phone.display;
+          autoPhoneMsg = 'شماره تماس مشتری از دفترچه تلفن پر شد: ' + found[0].phone.display;
+        }
+      }
+    }
+    return { changed: changed, autoPhoneMsg: autoPhoneMsg };
+  }
+
+  function addItemToWbForm_(item, qty, unit) {
+    if (!item) return { ok: false, error: 'کالا معتبر نیست' };
+    if (item.archived) return { ok: false, error: 'کالای «' + item.name + '» بایگانی شده است' };
+    var rate = Number(item.m2PerCarton) || 0;
+    if (!(rate > 0)) return { ok: false, error: 'برای «' + item.name + '» متراژ هر کارتن ثبت نشده است' };
+    var u = unit || 'carton';
+    var cartons = qty;
+    if (u === 'm2') cartons = +(qty / rate).toFixed(4);
+    else if (u === 'sheet') {
+      var sm = typeof window.sheetM2 === 'function' ? window.sheetM2(item.size) : 0;
+      if (!(sm > 0)) return { ok: false, error: 'سایز «' + item.name + '» برای تبدیل برگ نامعتبر است' };
+      cartons = +((qty * sm) / rate).toFixed(4);
+    }
+    var reqM2 = cartons * rate;
+    var avail = Number(item.stockM2) || 0;
+
+    var wbItems = document.getElementById('wbItems');
+    if (!wbItems) return { ok: false, error: 'فرم حواله در دسترس نیست' };
+    if (typeof window.refreshItemList === 'function') window.refreshItemList();
+
+    // استفاده مجدد از ردیف خالی موجود (تا سطر خالی اضافه ساخته نشود)
+    var rows = Array.from(wbItems.querySelectorAll('.item-row'));
+    var targetRow = rows.find(function (r) {
+      var s = (r.querySelector('.wb-item-select') || {}).value || '';
+      var q = (r.querySelector('.wb-item-cartons') || {}).value || '';
+      return !s.trim() && !q.trim();
+    });
+    if (!targetRow) {
+      if (typeof window.addWaybillItemRow === 'function') {
+        window.addWaybillItemRow(item.id, String(qty));
+        rows = Array.from(wbItems.querySelectorAll('.item-row'));
+        targetRow = rows[rows.length - 1];
+      }
+    } else {
+      var lbl = typeof window.itemLabel === 'function' ? window.itemLabel(item) : (item.code || '');
+      var selInp = targetRow.querySelector('.wb-item-select');
+      var qtyInp = targetRow.querySelector('.wb-item-cartons');
+      if (selInp) selInp.value = lbl;
+      if (qtyInp) qtyInp.value = String(qty);
+    }
+    if (targetRow) {
+      var unitSel = targetRow.querySelector('.wb-unit');
+      if (unitSel) unitSel.value = u;
+      targetRow.querySelectorAll('.wb-unit-chip').forEach(function (chip) {
+        chip.classList.toggle('active', chip.getAttribute('data-u') === u);
+      });
+    }
+    if (typeof window.updateWbTotals === 'function') window.updateWbTotals();
+
+    return {
+      ok: true,
+      cartons: cartons,
+      reqM2: reqM2,
+      availM2: avail,
+      overStock: reqM2 > avail + 0.0001
+    };
+  }
+
+  function clearWbForm_() {
+    ['wbNo', 'wbCustomer', 'wbPhone', 'wbCity', 'wbColleague', 'wbDriverName', 'wbDriverPhone', 'wbDriver', 'wbReason', 'wbTime'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    var brk = document.getElementById('wbBreak');
+    if (brk) brk.checked = false;
+    var wbItems = document.getElementById('wbItems');
+    if (wbItems) {
+      wbItems.innerHTML = '';
+      if (typeof window.addWaybillItemRow === 'function') window.addWaybillItemRow();
+    }
+    if (typeof window.updateWbTotals === 'function') window.updateWbTotals();
+  }
+
+  function processLinesForWb_(lines) {
+    var st = getState_();
+    var addedHtml = [];
+    var choiceHtml = [];
+    var errHtml = [];
+
+    lines.forEach(function (ln) {
+      var found = Core.findItems(st.items || [], ln.query, { inStockOnly: true });
+      if (!found.matches.length) {
+        // چک کن آیا بدون موجودی وجود دارد تا پیام دقیق‌تر بدهیم
+        var any = Core.findItems(st.items || [], ln.query, { inStockOnly: false });
+        if (any.matches.length) {
+          var first = any.matches[0].item;
+          errHtml.push('<div class="ai-warn">کالای <b>' + esc_(first.name) + '</b> پیدا شد ولی موجودی فعلی آن <b>' + esc_(num_(first.stockM2 || 0)) + ' متر</b>' + (first.archived ? ' (بایگانی)' : '') + ' است.</div>');
+        } else {
+          errHtml.push('<div class="ai-warn">کالایی مطابق «<b>' + esc_(ln.query) + '</b>» پیدا نشد.</div>');
+        }
+        return;
+      }
+
+      var top = found.matches[0];
+      var second = found.matches[1];
+      // رفع ابهام اگر دو کالا با امتیاز نزدیک وجود دارد (مثلاً دو درجه متفاوت وقتی کاربر درجه را نگفته)
+      var ambiguous = second && (top.score - second.score) < 30;
+      if (ambiguous) {
+        var cid = 'ch_' + (++ctx.seq);
+        ctx.pendingChoices[cid] = { qty: ln.qty, unit: ln.unit };
+        var opts = found.matches.slice(0, 6).map(function (m) {
+          var it = m.item;
+          var g = gradeLbl_(it.grade);
+          return (
+            '<button type="button" class="ai-btn ai-btn-choice" data-action="wb-pick-item" data-cid="' + esc_(cid) + '" data-id="' + esc_(it.id) + '">' +
+              '<b>' + esc_(it.name) + '</b>' +
+              (g ? ' · درجه ' + esc_(g) : '') +
+              (it.size ? ' · ' + esc_(it.size) : '') +
+              ' · موجودی: ' + esc_(num_(it.stockM2)) + ' متر' +
+            '</button>'
+          );
+        }).join('');
+        choiceHtml.push(
+          '<div class="ai-card">' +
+            '<div class="ai-card-title">کدام کالا برای ' + esc_(num_(ln.qty)) + ' ' + esc_(unitFa_(ln.unit)) + ' «' + esc_(ln.query) + '» اضافه شود؟</div>' +
+            '<div class="ai-choice-list">' + opts + '</div>' +
+          '</div>'
+        );
+        return;
+      }
+
+      var r = addItemToWbForm_(top.item, ln.qty, ln.unit);
+      if (!r.ok) {
+        errHtml.push('<div class="ai-warn">' + esc_(r.error) + '</div>');
+      } else {
+        var g2 = gradeLbl_(top.item.grade);
+        addedHtml.push(
+          '<div class="ai-ok">✓ <b>' + esc_(num_(ln.qty)) + ' ' + esc_(unitFa_(ln.unit)) + '</b> از «' +
+          esc_(top.item.name) + (g2 ? ' — درجه ' + esc_(g2) : '') + '» اضافه شد (' + esc_(num_(r.reqM2)) + ' متر).' +
+          (r.overStock ? ' <span class="ai-badge ai-badge-err">بیش از موجودی! موجود: ' + esc_(num_(r.availM2)) + ' متر</span>' : '') +
+          '</div>'
+        );
+      }
+    });
+
+    return { addedHtml: addedHtml, choiceHtml: choiceHtml, errHtml: errHtml };
+  }
+
+  // ---- باز کردن بارگیری با امکان پیش‌پر کردن تعداد ----
+  function openLoadingForWb_(wb, prefillLines) {
+    if (!wb) return;
+    if (typeof window.switchTab === 'function') window.switchTab('loading');
+    close();
+    if (typeof window.openLoadModal === 'function') window.openLoadModal(wb.id);
+    else if (typeof window.openTripModal === 'function') window.openTripModal(wb.id);
+
+    if (prefillLines && prefillLines.length) {
+      var st = getState_();
+      var byId = Object.create(null);
+      (st.items || []).forEach(function (i) { if (i && i.id) byId[i.id] = i; });
+      var wbItemsList = (wb.items || []).map(function (l, idx) {
+        var it = byId[l.itemId] || { id: l.itemId, name: l.name, size: l.size, m2PerCarton: l.m2PerCarton };
+        return Object.assign({ _wbIdx: idx, _line: l }, it);
+      });
+      var filledAny = false;
+      prefillLines.forEach(function (pl) {
+        var res = Core.findItems(wbItemsList, pl.query, { includeArchived: true });
+        if (!res.matches.length) return;
+        var matched = res.matches[0].item;
+        var idx = matched._wbIdx;
+        var rowEl = document.querySelector('.tp-line[data-li="' + idx + '"]');
+        if (!rowEl) return;
+        var qtyEl = rowEl.querySelector('.tp-qty');
+        if (!qtyEl) return;
+        var max = parseFloat(qtyEl.getAttribute('max')) || 0;
+        var rate = Number(matched._line.m2PerCarton || matched.m2PerCarton) || 0;
+        var cVal = pl.qty;
+        if (pl.unit === 'm2' && rate > 0) cVal = +(pl.qty / rate).toFixed(4);
+        else if (pl.unit === 'sheet' && rate > 0 && typeof window.sheetM2 === 'function') {
+          var sm = window.sheetM2(matched.size);
+          if (sm > 0) cVal = +((pl.qty * sm) / rate).toFixed(4);
+        }
+        var clamped = max > 0 ? Math.min(cVal, max) : cVal;
+        qtyEl.value = String(clamped);
+        filledAny = true;
+      });
+      if (filledAny) toast_('تعداد در فرم بارگیری پیش‌پر شد؛ تیک تطبیق، راننده و امضا را تأیید کنید');
+    }
+  }
+
+  // ---- حل مخاطب / شماره برای ارسال ----
+  function resolveRecipient_(rcpt, fallbackPhone, fallbackLabel) {
+    var st = getState_();
+    if (rcpt && rcpt.phone) {
+      return { phone: rcpt.phone, candidates: [], label: rcpt.name || rcpt.phone.display };
+    }
+    if (rcpt && rcpt.name) {
+      var hits = Core.findPhoneByName(st, rcpt.name);
+      if (hits.length === 1) return { phone: hits[0].phone, candidates: hits, label: hits[0].name + ' (' + hits[0].role + ')' };
+      if (hits.length > 1) return { phone: hits[0].phone, candidates: hits, label: hits[0].name };
+    }
+    if (fallbackPhone) {
+      var np = Core.normalizeIranPhone(fallbackPhone);
+      if (np) return { phone: np, candidates: [], label: fallbackLabel || np.display };
+    }
+    if (fallbackLabel) {
+      var fbHits = Core.findPhoneByName(st, fallbackLabel);
+      if (fbHits.length) return { phone: fbHits[0].phone, candidates: fbHits, label: fbHits[0].name };
+    }
+    return { phone: null, candidates: [], label: (rcpt && rcpt.name) || fallbackLabel || '' };
+  }
+
+  // ---- اجرای دستورات ----
+  function handleCommand_(cmd) {
+    var st = getState_();
+
+    if (cmd.intent === 'empty') return;
+
+    if (cmd.intent === 'help') {
+      renderHelp_();
+      return;
+    }
+
+    if (cmd.intent === 'wb_exit') {
+      setMode_('idle');
+      appendBot_('<div class="ai-note">از حالت پر کردن حواله خارج شدید. اطلاعات فرم دست‌نخورده ماند.</div>');
+      return;
+    }
+
+    if (cmd.intent === 'wb_clear') {
+      clearWbForm_();
+      setMode_('waybill');
+      appendBot_('<div class="ai-ok">✓ فرم حواله خروجی پاک شد و آمادهٔ حواله جدید است.</div>' + wbStatusCardHtml_('فرم حواله (خالی)', false));
+      return;
+    }
+
+    if (cmd.intent === 'wb_status') {
+      appendBot_(wbStatusCardHtml_('وضعیت فعلی فرم حواله خروجی', false));
+      return;
+    }
+
+    if (cmd.intent === 'wb_submit') {
+      appendBot_(
+        '<div class="ai-note">برای جلوگیری از خطا، قبل از ثبت نهایی خلاصهٔ حواله را بررسی و دکمهٔ <b>«تأیید و ثبت حواله»</b> را بزنید:</div>' +
+        wbStatusCardHtml_('تأیید ثبت حواله خروجی', true)
+      );
+      return;
+    }
+
+    if (cmd.intent === 'wb_fill') {
+      if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
+      setMode_('waybill');
+      var parts = [];
+      var applied = applyWbFields_(cmd.fields || {});
+      if (applied.changed.length) {
+        parts.push('<div class="ai-ok">✓ ' + esc_(num_(applied.changed.length, 0)) + ' کادر در فرم حواله خروجی پر شد.</div>');
+      } else if (!cmd.lines || !cmd.lines.length) {
+        parts.push('<div class="ai-lead">فرم حواله خروجی باز شد. حالا می‌توانید شماره حواله، نام مشتری، شهر، تلفن، راننده و طرح‌ها را تک‌به‌تک یا یک‌جا بگویید (مثلاً: «شماره حواله ' + esc_(num_(8850, 0)) + ' مشتری رضایی شهر یزد»).</div>');
+      }
+      if (applied.autoPhoneMsg) {
+        parts.push('<div class="ai-tiny">' + esc_(applied.autoPhoneMsg) + '</div>');
+      }
+      if (cmd.lines && cmd.lines.length) {
+        var lr = processLinesForWb_(cmd.lines);
+        parts = parts.concat(lr.addedHtml, lr.errHtml, lr.choiceHtml);
+      }
+      parts.push(wbStatusCardHtml_(cmd.wantSubmit ? 'تأیید ثبت حواله خروجی' : 'وضعیت فرم حواله خروجی', !!cmd.wantSubmit));
+      appendBot_(parts.join(''));
+      return;
+    }
+
+    if (cmd.intent === 'wb_add_line') {
+      if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
+      setMode_('waybill');
+      var resL = processLinesForWb_(cmd.lines || []);
+      var out = [].concat(resL.addedHtml, resL.errHtml, resL.choiceHtml);
+      out.push(wbStatusCardHtml_('وضعیت فرم حواله خروجی', false));
+      appendBot_(out.join(''));
+      return;
+    }
+
+    if (cmd.intent === 'summary') {
+      var today = todayIso_();
+      var activeItems = (st.items || []).filter(function (i) { return i && !i.archived && (Number(i.stockM2) || 0) > 0.0001; });
+      var totalM2 = activeItems.reduce(function (s, i) { return s + (Number(i.stockM2) || 0); }, 0);
+      var todayWbs = (st.waybills || []).filter(function (w) { return w && w.kind !== 'return' && w.date === today; });
+      var todayIncs = (st.incomings || []).filter(function (r) { return r && r.date === today; });
+      var pendingWbs = (st.waybills || []).filter(function (w) { return w && w.kind !== 'return' && wbTotals_(w).remaining > 0.001; });
+      var pendingCartons = pendingWbs.reduce(function (s, w) { return s + wbTotals_(w).remaining; }, 0);
+      var lowCount = activeItems.filter(function (i) { var th = minStockThreshold_(i); return th > 0 && (Number(i.stockM2) || 0) <= th; }).length;
+      appendBot_(
+        '<div class="ai-card">' +
+          '<div class="ai-card-title">خلاصه وضعیت انبار · ' + esc_(dateLbl_(today)) + '</div>' +
+          '<div class="ai-stats-grid">' +
+            '<div class="ai-stat"><b>' + esc_(num_(activeItems.length, 0)) + '</b><span>کالای موجود</span></div>' +
+            '<div class="ai-stat"><b>' + esc_(num_(totalM2)) + '</b><span>متر مربع کل</span></div>' +
+            '<div class="ai-stat"><b>' + esc_(num_(todayWbs.length, 0)) + '</b><span>حواله امروز</span></div>' +
+            '<div class="ai-stat"><b>' + esc_(num_(todayIncs.length, 0)) + '</b><span>ورودی امروز</span></div>' +
+            '<div class="ai-stat"><b>' + esc_(num_(pendingWbs.length, 0)) + '</b><span>حواله مانده (' + esc_(ctn_(pendingCartons)) + ' کارتن)</span></div>' +
+            '<div class="ai-stat"><b>' + esc_(num_(lowCount, 0)) + '</b><span>کم‌موجود</span></div>' +
+          '</div>' +
+        '</div>'
+      );
+      return;
+    }
+
+    if (cmd.intent === 'low_stock') {
+      var customTh = cmd.threshold;
+      var active = (st.items || []).filter(function (i) { return i && !i.archived && (Number(i.stockM2) || 0) > 0.0001; });
+      var lows = active.filter(function (i) {
+        var m = Number(i.stockM2) || 0;
+        if (customTh !== null && customTh !== undefined) return m <= customTh;
+        var th = minStockThreshold_(i);
+        return th > 0 ? m <= th : m < 50;
+      }).sort(function (a, b) { return (Number(a.stockM2) || 0) - (Number(b.stockM2) || 0); });
+
+      var hasCustomMins = active.some(function (i) { return minStockThreshold_(i) > 0; });
+      if (!lows.length) {
+        appendBot_('<div class="ai-ok">✓ کالای کم‌موجودی پیدا نشد.</div>');
+        return;
+      }
+      var title = (customTh != null)
+        ? ('کالاهای زیر ' + num_(customTh, 0) + ' متر (' + num_(lows.length, 0) + ' قلم):')
+        : ('کالاهای کم‌موجود' + (hasCustomMins ? '' : ' (کمتر از ' + num_(50, 0) + ' متر)') + ' — ' + num_(lows.length, 0) + ' قلم:');
+      appendBot_(
+        '<div class="ai-lead">' + esc_(title) + '</div>' +
+        lows.slice(0, 10).map(itemCardHtml_).join('') +
+        (lows.length > 10 ? '<div class="ai-tiny">و ' + esc_(num_(lows.length - 10, 0)) + ' قلم دیگر...</div>' : '')
+      );
+      return;
+    }
+
+    if (cmd.intent === 'loading') {
+      var allPending = (st.waybills || []).filter(function (w) {
+        return w && w.kind !== 'return' && wbTotals_(w).remaining > 0.001;
+      });
+      if (cmd.mode === 'list') {
+        if (!allPending.length) {
+          appendBot_('<div class="ai-ok">✓ هیچ حواله مانده‌ای برای بارگیری وجود ندارد.</div>');
+          return;
+        }
+        appendBot_(
+          '<div class="ai-lead"><b>' + esc_(num_(allPending.length, 0)) + ' حواله</b> در انتظار بارگیری:</div>' +
+          allPending.slice(0, 10).map(wbCardHtml_).join('') +
+          '<div class="ai-acts"><button type="button" class="ai-btn" data-action="go-tab" data-tab="loading">باز کردن تب بارگیری</button></div>'
+        );
+        return;
+      }
+      var hits = Core.searchWaybills(st, cmd.query || '', { ref: cmd.ref });
+      var pendingHits = hits.filter(function (w) { return w.kind !== 'return' && wbTotals_(w).remaining > 0.001; });
+      if (!hits.length) {
+        appendBot_('<div class="ai-warn">حواله‌ای مطابق «<b>' + esc_(cmd.query) + '</b>» پیدا نشد.</div>');
+        return;
+      }
+      if (!pendingHits.length) {
+        appendBot_('<div class="ai-ok">حواله <b>' + esc_(hits[0].no) + '</b> (' + esc_(hits[0].customer) + ') قبلاً به‌طور کامل بارگیری شده است.</div>' + wbCardHtml_(hits[0]));
+        return;
+      }
+      if (pendingHits.length === 1 && cmd.lines && cmd.lines.length) {
+        var pid = 'ld_' + (++ctx.seq);
+        ctx.pendingChoices[pid] = { wbId: pendingHits[0].id, lines: cmd.lines };
+        var sumTxt = cmd.lines.map(function (l) { return num_(l.qty) + ' ' + unitFa_(l.unit) + ' ' + l.query; }).join('، ');
+        appendBot_(
+          '<div class="ai-card">' +
+            '<div class="ai-card-title">آمادهٔ باز کردن فرم بارگیری — حواله ' + esc_(pendingHits[0].no) + '</div>' +
+            '<div class="ai-muted">مشتری: ' + esc_(pendingHits[0].customer) + ' · مقدار پیش‌پر: <b>' + esc_(sumTxt) + '</b></div>' +
+            '<div class="ai-acts"><button type="button" class="ai-btn ai-btn-primary" data-action="wb-load-prefill" data-pid="' + esc_(pid) + '">باز کردن و پر کردن فرم بارگیری</button></div>' +
+          '</div>'
+        );
+        return;
+      }
+      appendBot_(
+        '<div class="ai-lead">حواله‌های آمادهٔ بارگیری (' + esc_(num_(pendingHits.length, 0)) + ' مورد):</div>' +
+        pendingHits.slice(0, 6).map(wbCardHtml_).join('')
+      );
+      return;
+    }
+
+    if (cmd.intent === 'search_waybill') {
+      var wbs = Core.searchWaybills(st, cmd.query || '', { ref: cmd.ref, timeFilter: cmd.timeFilter, todayIso: todayIso_() });
+      if (!wbs.length) {
+        appendBot_('<div class="ai-warn">حواله خروجی مطابق «<b>' + esc_(cmd.query || cmd.raw) + '</b>» پیدا نشد.</div>');
+        return;
+      }
+      if (cmd.autoPrint && wbs.length === 1) {
+        appendBot_(
+          '<div class="ai-lead">حواله آمادهٔ چاپ است:</div>' +
+          wbCardHtml_(wbs[0])
+        );
+        return;
+      }
+      appendBot_(
+        '<div class="ai-lead"><b>' + esc_(num_(wbs.length, 0)) + ' حواله خروجی</b> پیدا شد:</div>' +
+        wbs.slice(0, 8).map(wbCardHtml_).join('') +
+        (wbs.length > 8 ? '<div class="ai-tiny">و ' + esc_(num_(wbs.length - 8, 0)) + ' حواله دیگر — برای دیدن همه به تب فهرست بروید.</div>' : '')
+      );
+      return;
+    }
+
+    if (cmd.intent === 'search_incoming') {
+      var incs = Core.searchIncomings(st, cmd.query || '', { ref: cmd.ref, timeFilter: cmd.timeFilter, todayIso: todayIso_() });
+      if (!incs.length) {
+        appendBot_('<div class="ai-warn">حواله/رسید ورودی مطابق «<b>' + esc_(cmd.query || cmd.raw) + '</b>» پیدا نشد.</div>');
+        return;
+      }
+      appendBot_(
+        '<div class="ai-lead"><b>' + esc_(num_(incs.length, 0)) + ' رسید ورودی</b> پیدا شد:</div>' +
+        incs.slice(0, 8).map(incCardHtml_).join('') +
+        (incs.length > 8 ? '<div class="ai-tiny">و ' + esc_(num_(incs.length - 8, 0)) + ' رسید دیگر...</div>' : '')
+      );
+      return;
+    }
+
+    if (cmd.intent === 'daily_report') {
+      // اعمال فیلترهای قابل تنظیم در تب گزارش روزانه
+      var df = document.getElementById('dailyFrom');
+      var dt = document.getElementById('dailyTo');
+      var db = document.getElementById('dailyBrand');
+      if (typeof window.updateBrandFilters === 'function') { try { window.updateBrandFilters(); } catch (e) {} }
+      if (df) df.value = (cmd.from !== null && cmd.from !== undefined) ? String(cmd.from) : '';
+      if (dt) dt.value = (cmd.to !== null && cmd.to !== undefined) ? String(cmd.to) : '';
+      if (db) db.value = cmd.brand || '';
+      if (typeof window.renderDaily === 'function') { try { window.renderDaily(); } catch (e) {} }
+
+      var filtered = Core.filterDailyItems(st.items || [], {
+        from: cmd.from, to: cmd.to, brand: cmd.brand, size: cmd.size, grade: cmd.grade
+      });
+      var sumM2 = filtered.reduce(function (s, i) { return s + (Number(i.stockM2) || 0); }, 0);
+      var dayNote = (st.dayNotes && st.dayNotes[todayIso_()]) || '';
+      var shareTxt = Core.buildDailyShareText(filtered, {
+        header: headerName_(),
+        dateLabel: dateLbl_(todayIso_()),
+        from: cmd.from, to: cmd.to, brand: cmd.brand, size: cmd.size, grade: cmd.grade,
+        dayNote: dayNote,
+        fmt: num_
+      });
+      var rc = resolveRecipient_(cmd.recipient, '', '');
+      var noteExtra = (cmd.size || cmd.grade)
+        ? '<div class="ai-tiny">توجه: فیلتر سایز/درجه در متن گزارش بالا اعمال شده است (جدول چاپی تب گزارش روزانه بر اساس متراژ و شرکت فیلتر می‌شود).</div>'
+        : '';
+      var leadMsg = 'گزارش موجودی روزانه آماده است: <b>' + esc_(num_(filtered.length, 0)) + ' قلم</b> — <b>' + esc_(num_(sumM2)) + ' متر مربع</b>.';
+      if (cmd.action === 'print') leadMsg += ' برای چاپ/PDF دکمهٔ زیر را بزنید.';
+      else if (cmd.action === 'channel') leadMsg += ' برای ارسال به کانال تلگرام دکمهٔ زیر را بزنید.';
+
+      appendBot_(
+        '<div class="ai-lead">' + leadMsg + '</div>' +
+        noteExtra +
+        buildShareCardHtml_({
+          title: 'گزارش موجودی روزانه',
+          text: shareTxt,
+          phone: rc.phone,
+          candidates: rc.candidates,
+          recipientLabel: rc.label,
+          via: cmd.recipient && cmd.recipient.via,
+          isDaily: true
+        })
+      );
+      return;
+    }
+
+    if (cmd.intent === 'send_message') {
+      if (cmd.target === 'waybill') {
+        var wbHits = Core.searchWaybills(st, cmd.query || '', { ref: cmd.ref });
+        if (!wbHits.length) {
+          appendBot_('<div class="ai-warn">حواله‌ای مطابق «<b>' + esc_(cmd.query || cmd.raw) + '</b>» برای ارسال پیدا نشد.</div>');
+          return;
+        }
+        var wb = wbHits[0];
+        var rcWb = resolveRecipient_(cmd.recipient, wb.phone, wb.customer);
+        var txtWb = Core.buildWaybillShareText(wb, st.items || [], {
+          header: headerName_(),
+          dateLabel: dateLbl_(wb.date),
+          fmt: num_
+        });
+        appendBot_(
+          buildShareCardHtml_({
+            title: 'ارسال حواله ' + (wb.no || '—') + ' (' + (wb.customer || '—') + ')',
+            text: txtWb,
+            phone: rcWb.phone,
+            candidates: rcWb.candidates,
+            recipientLabel: rcWb.label,
+            via: cmd.recipient && cmd.recipient.via
+          })
+        );
+        return;
+      }
+      // ارسال موجودی کالا
+      var itFound = Core.findItems(st.items || [], cmd.query || '', { includeArchived: false });
+      if (!itFound.matches.length) {
+        appendBot_('<div class="ai-warn">کالایی مطابق «<b>' + esc_(cmd.query) + '</b>» برای ارسال پیدا نشد.</div>');
+        return;
+      }
+      var listIt = itFound.matches.slice(0, 12).map(function (m) { return m.item; });
+      var rcIt = resolveRecipient_(cmd.recipient, '', '');
+      var txtIt = Core.buildItemShareText(listIt, {
+        header: headerName_(),
+        dateLabel: dateLbl_(todayIso_()),
+        fmt: num_
+      });
+      appendBot_(
+        buildShareCardHtml_({
+          title: 'ارسال استعلام موجودی (' + num_(listIt.length, 0) + ' قلم)',
+          text: txtIt,
+          phone: rcIt.phone,
+          candidates: rcIt.candidates,
+          recipientLabel: rcIt.label,
+          via: cmd.recipient && cmd.recipient.via
+        })
+      );
+      return;
+    }
+
+    // استعلام پیش‌فرض کالا
+    var foundItems = Core.findItems(st.items || [], cmd.query || cmd.raw, { includeArchived: cmd.includeArchived });
+    if (!foundItems.matches.length) {
+      // اگر کالا نبود ولی یک حواله با آن شماره/مشتری وجود داشت، همان را پیشنهاد بده!
+      var fallbackWb = Core.searchWaybills(st, cmd.raw, {});
+      var fallbackInc = Core.searchIncomings(st, cmd.raw, {});
+      if (fallbackWb.length || fallbackInc.length) {
+        var partsFb = ['<div class="ai-lead">کالایی با این نام پیدا نشد، اما این اسناد مشابه بودند:</div>'];
+        partsFb = partsFb.concat(fallbackWb.slice(0, 4).map(wbCardHtml_), fallbackInc.slice(0, 3).map(incCardHtml_));
+        appendBot_(partsFb.join(''));
+        return;
+      }
+      appendBot_(
+        '<div class="ai-warn">چیزی مطابق «<b>' + esc_(cmd.raw) + '</b>» پیدا نشد. نام طرح، کد کالا، سایز یا شماره حواله را بنویسید، یا روی «راهنما» بزنید.</div>'
+      );
+      return;
+    }
+
+    var totalMatchM2 = foundItems.matches.reduce(function (s, m) { return s + (Number(m.item.stockM2) || 0); }, 0);
+    var headLine = '<b>' + esc_(num_(foundItems.matches.length, 0)) + ' کالا</b> پیدا شد' +
+      (foundItems.usedArchived ? ' (از بایگانی)' : '') +
+      (foundItems.matches.length > 1 ? (' · جمع: <b>' + esc_(num_(totalMatchM2)) + ' متر مربع</b>') : '') + ':';
+    appendBot_(
+      '<div class="ai-lead">' + headLine + '</div>' +
+      foundItems.matches.slice(0, 10).map(function (m) { return itemCardHtml_(m.item); }).join('') +
+      (foundItems.matches.length > 10 ? '<div class="ai-tiny">و ' + esc_(num_(foundItems.matches.length - 10, 0)) + ' کالای دیگر...</div>' : '')
+    );
+  }
+
+  // ---- رویدادهای دکمه‌های داخل پیام‌ها (بدون inline onclick) ----
+  function onMsgAction_(e) {
+    var btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    var act = btn.getAttribute('data-action');
+    var id = btn.getAttribute('data-id') || '';
+    var st = getState_();
+
+    if (act === 'go-tab') {
+      var tab = btn.getAttribute('data-tab');
+      if (tab && typeof window.switchTab === 'function') window.switchTab(tab);
+      close();
+      return;
+    }
+
+    if (act === 'item-kardex') {
+      close();
+      if (typeof window.itemKardex === 'function') window.itemKardex(id);
+      return;
+    }
+
+    if (act === 'item-go') {
+      var code = btn.getAttribute('data-code') || '';
+      close();
+      if (typeof window.goItem === 'function') window.goItem(code);
+      return;
+    }
+
+    if (act === 'item-add-wb') {
+      var box = btn.closest('.ai-card')?.querySelector('[data-add-box="' + id.replace(/"/g, '') + '"]');
+      if (box) {
+        var show = box.style.display === 'none';
+        box.style.display = show ? 'flex' : 'none';
+        if (show) { var qi = box.querySelector('.ai-inline-qty'); if (qi) qi.focus(); }
+      }
+      return;
+    }
+
+    if (act === 'item-add-confirm') {
+      var card = btn.closest('.ai-card');
+      var qty = parseFloat(Core.toEnDigits(card?.querySelector('.ai-inline-qty')?.value || ''));
+      var unit = card?.querySelector('.ai-inline-unit')?.value || 'carton';
+      if (!(qty > 0)) { toast_('تعداد معتبر وارد کنید'); return; }
+      var it = (st.items || []).find(function (x) { return x.id === id; });
+      if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
+      setMode_('waybill');
+      var r = addItemToWbForm_(it, qty, unit);
+      if (!r.ok) appendBot_('<div class="ai-warn">' + esc_(r.error) + '</div>');
+      else {
+        appendBot_(
+          '<div class="ai-ok">✓ <b>' + esc_(num_(qty)) + ' ' + esc_(unitFa_(unit)) + '</b> از «' + esc_(it.name) + '» به حواله اضافه شد (' + esc_(num_(r.reqM2)) + ' متر).' +
+          (r.overStock ? ' <span class="ai-badge ai-badge-err">بیش از موجودی!</span>' : '') + '</div>' +
+          wbStatusCardHtml_('وضعیت فرم حواله خروجی', false)
+        );
+      }
+      return;
+    }
+
+    if (act === 'item-share') {
+      var itS = (st.items || []).find(function (x) { return x.id === id; });
+      if (!itS) return;
+      var txt = Core.buildItemShareText([itS], { header: headerName_(), dateLabel: dateLbl_(todayIso_()), fmt: num_ });
+      appendBot_(buildShareCardHtml_({ title: 'ارسال موجودی: ' + (itS.name || itS.code), text: txt }));
+      return;
+    }
+
+    if (act === 'wb-pick-item') {
+      var cid = btn.getAttribute('data-cid');
+      var info = ctx.pendingChoices[cid];
+      var picked = (st.items || []).find(function (x) { return x.id === id; });
+      if (!info || !picked) return;
+      if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
+      setMode_('waybill');
+      var rr = addItemToWbForm_(picked, info.qty, info.unit);
+      if (!rr.ok) appendBot_('<div class="ai-warn">' + esc_(rr.error) + '</div>');
+      else {
+        delete ctx.pendingChoices[cid];
+        var g = gradeLbl_(picked.grade);
+        appendBot_(
+          '<div class="ai-ok">✓ <b>' + esc_(num_(info.qty)) + ' ' + esc_(unitFa_(info.unit)) + '</b> از «' + esc_(picked.name) + (g ? ' — درجه ' + esc_(g) : '') + '» به حواله اضافه شد.</div>' +
+          wbStatusCardHtml_('وضعیت فرم حواله خروجی', false)
+        );
+      }
+      return;
+    }
+
+    if (act === 'wb-goto-form') {
+      if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
+      close();
+      return;
+    }
+
+    if (act === 'wb-clear-form') {
+      clearWbForm_();
+      appendBot_('<div class="ai-ok">✓ فرم حواله پاک شد.</div>');
+      return;
+    }
+
+    if (act === 'wb-confirm-save') {
+      var beforeLen = (st.waybills || []).length;
+      var noVal = (document.getElementById('wbNo')?.value || '').trim();
+      if (typeof window.saveWaybill === 'function') window.saveWaybill();
+      var afterWbs = getState_().waybills || [];
+      if (afterWbs.length > beforeLen) {
+        var created = afterWbs.find(function (w) { return String(w.no) === noVal; }) || afterWbs[afterWbs.length - 1];
+        setMode_('idle');
+        appendBot_(
+          '<div class="ai-ok">✓ حواله با موفقیت ثبت شد و موجودی به‌روزرسانی گردید!</div>' +
+          (created ? wbCardHtml_(created) : '')
+        );
+      } else {
+        appendBot_('<div class="ai-warn">حواله ثبت نشد؛ لطفاً پیام بالای صفحه یا کادرهای فرم را بررسی کنید (مثلاً شماره تکراری یا موجودی ناکافی).</div>');
+      }
+      return;
+    }
+
+    if (act === 'wb-view') {
+      close();
+      if (typeof window.openWaybillView === 'function') window.openWaybillView(id);
+      return;
+    }
+
+    if (act === 'wb-load') {
+      var wbL = (st.waybills || []).find(function (w) { return w.id === id; });
+      openLoadingForWb_(wbL, null);
+      return;
+    }
+
+    if (act === 'wb-load-prefill') {
+      var pid = btn.getAttribute('data-pid');
+      var ldInfo = ctx.pendingChoices[pid];
+      if (!ldInfo) return;
+      var wbP = (st.waybills || []).find(function (w) { return w.id === ldInfo.wbId; });
+      openLoadingForWb_(wbP, ldInfo.lines);
+      return;
+    }
+
+    if (act === 'wb-print') {
+      close();
+      if (typeof window.printReceipt === 'function') window.printReceipt(id, false);
+      return;
+    }
+
+    if (act === 'wb-share') {
+      var wbS = (st.waybills || []).find(function (w) { return w.id === id; });
+      if (!wbS) return;
+      var rc = resolveRecipient_(null, wbS.phone, wbS.customer);
+      var wtxt = Core.buildWaybillShareText(wbS, st.items || [], { header: headerName_(), dateLabel: dateLbl_(wbS.date), fmt: num_ });
+      appendBot_(buildShareCardHtml_({
+        title: 'ارسال حواله ' + (wbS.no || '—') + ' (' + (wbS.customer || '—') + ')',
+        text: wtxt,
+        phone: rc.phone,
+        candidates: rc.candidates,
+        recipientLabel: rc.label
+      }));
+      return;
+    }
+
+    if (act === 'inc-view') {
+      close();
+      if (typeof window.incView === 'function') window.incView(id);
+      else {
+        var rInc = (st.incomings || []).find(function (x) { return x.id === id; });
+        if (rInc && typeof window.printIncoming === 'function') window.printIncoming(rInc);
+      }
+      return;
+    }
+
+    if (act === 'inc-edit') {
+      close();
+      if (typeof window.incEdit === 'function') window.incEdit(id);
+      return;
+    }
+
+    if (act === 'share-pick-phone') {
+      var cardP = btn.closest('.ai-share-card');
+      var inpP = cardP && cardP.querySelector('.ai-share-phone');
+      if (inpP) inpP.value = btn.getAttribute('data-phone') || '';
+      toast_('شماره انتخاب شد');
+      return;
+    }
+
+    if (act === 'share-wa' || act === 'share-sms' || act === 'share-copy' || act === 'share-native' || act === 'daily-channel') {
+      var sCard = btn.closest('.ai-share-card');
+      var phoneStr = (sCard && sCard.querySelector('.ai-share-phone')?.value) || '';
+      var msgText = (sCard && sCard.querySelector('.ai-share-text')?.value) || '';
+
+      if (act === 'share-copy') {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msgText).then(function () { toast_('متن کپی شد'); }, function () { toast_('کپی پشتیبانی نمی‌شود'); });
+        } else {
+          toast_('کپی در این مرورگر پشتیبانی نمی‌شود');
+        }
+        return;
+      }
+      if (act === 'share-native') {
+        if (navigator.share) {
+          try { navigator.share({ text: msgText }).catch(function () {}); } catch (err) {}
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msgText).then(function () { toast_('متن کپی شد'); });
+        } else {
+          toast_('اشتراک‌گذاری مستقیم پشتیبانی نمی‌شود');
+        }
+        return;
+      }
+      if (act === 'daily-channel') {
+        var webhook = String((st.settings && st.settings.webhookUrl) || '').trim();
+        if (!webhook) { toast_('ابتدا آدرس کانال (webhook) را در تنظیمات وارد کنید'); return; }
+        if (typeof window.sendToChannel === 'function') {
+          window.sendToChannel({ type: 'stock', text: msgText });
+          toast_('گزارش موجودی به کانال ارسال شد');
+        }
+        return;
+      }
+      var np = Core.normalizeIranPhone(phoneStr);
+      if (!np) {
+        toast_('لطفاً شماره مشتری معتبر وارد کنید (مثلاً 0913...)');
+        var pi = sCard && sCard.querySelector('.ai-share-phone');
+        if (pi) pi.focus();
+        return;
+      }
+      if (act === 'share-wa') {
+        var waUrl = 'https://wa.me/' + encodeURIComponent(np.wa) + '?text=' + encodeURIComponent(msgText);
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        window.location.href = 'sms:' + np.sms + '?body=' + encodeURIComponent(msgText);
+      }
+      return;
+    }
+
+    if (act === 'daily-print') {
+      if (typeof window.switchTab === 'function') window.switchTab('daily');
+      close();
+      if (typeof window.printDaily === 'function') window.printDaily();
+      return;
+    }
+
+    if (act === 'daily-open') {
+      if (typeof window.switchTab === 'function') window.switchTab('daily');
+      close();
+      return;
+    }
+  }
+
+  // ---- ورودی صوتی فارسی ----
+  function startMic_() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast_('ورود صوتی در این مرورگر پشتیبانی نمی‌شود'); return; }
+    var micBtn = document.getElementById('aiMicBtn');
+    if (ctx.micActive && ctx.micRec) {
+      try { ctx.micRec.stop(); } catch (e) {}
+      ctx.micActive = false;
+      if (micBtn) micBtn.classList.remove('listening');
+      return;
+    }
+    var rec = new SR();
+    rec.lang = 'fa-IR';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    ctx.micRec = rec;
+    ctx.micActive = true;
+    if (micBtn) micBtn.classList.add('listening');
+    toast_('گوش می‌دهم، بگویید...');
+    rec.onresult = function (e) {
+      ctx.micActive = false;
+      if (micBtn) micBtn.classList.remove('listening');
+      var transcript = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript || '').trim();
+      if (transcript) ask(transcript);
+    };
+    rec.onerror = function () {
+      ctx.micActive = false;
+      if (micBtn) micBtn.classList.remove('listening');
+      toast_('صدا شنیده نشد، دوباره تلاش کنید');
+    };
+    rec.onend = function () {
+      ctx.micActive = false;
+      if (micBtn) micBtn.classList.remove('listening');
+    };
+    try { rec.start(); } catch (err) {
+      ctx.micActive = false;
+      if (micBtn) micBtn.classList.remove('listening');
+    }
+  }
+
+  // ---- API عمومی ----
+  function open() {
+    ensureUI_();
+    var msgs = document.getElementById('aiMsgs');
+    if (msgs && !msgs.children.length) renderWelcome_();
+    var sheet = document.getElementById('aiSheet');
+    if (sheet) sheet.style.display = 'flex';
+    var inp = document.getElementById('aiInput');
+    if (inp) { try { inp.focus(); } catch (e) {} }
+  }
+
+  function close() {
+    var sheet = document.getElementById('aiSheet');
+    if (sheet) sheet.style.display = 'none';
+    if (ctx.micActive && ctx.micRec) {
+      try { ctx.micRec.stop(); } catch (e) {}
+      ctx.micActive = false;
+    }
+  }
+
+  function toggle() {
+    ensureUI_();
+    var sheet = document.getElementById('aiSheet');
+    if (sheet && sheet.style.display !== 'none') close();
+    else open();
+  }
+
+  function reset() {
+    ensureUI_();
+    ctx.pendingChoices = Object.create(null);
+    ctx.shareBoxes = Object.create(null);
+    setMode_('idle');
+    var msgs = document.getElementById('aiMsgs');
+    if (msgs) msgs.innerHTML = '';
+    renderWelcome_();
+  }
+
+  function ask(text) {
+    ensureUI_();
+    var sheet = document.getElementById('aiSheet');
+    if (sheet && sheet.style.display === 'none') sheet.style.display = 'flex';
+    var clean = String(text || '').trim();
+    if (!clean) return null;
+    appendUser_(clean);
+    var cmd = Core.parseCommand(clean, { mode: ctx.mode });
+    handleCommand_(cmd);
+    return cmd;
+  }
+
+  window.AminAssistant = {
+    open: open,
+    close: close,
+    toggle: toggle,
+    reset: reset,
+    ask: ask,
+    parse: function (t) { return Core.parseCommand(t, { mode: ctx.mode }); },
+    getMode: function () { return ctx.mode; }
+  };
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      var s = document.getElementById('aiSheet');
+      if (s && s.style.display !== 'none') close();
+    } else if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+      if (document.body.classList.contains('manager-authenticated')) {
+        e.preventDefault();
+        toggle();
+      }
+    }
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', ensureUI_);
+  } else {
+    ensureUI_();
+  }
+})();
