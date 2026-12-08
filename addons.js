@@ -1966,22 +1966,27 @@
     const prefer = [...tab.querySelectorAll(':scope > .card')].find(c => /ظاهر|نمایش/.test(c.textContent || ''));
     if (prefer) prefer.classList.add('open');
   }
+  let tidyTimer = 0;
+  function scheduleTidy_(delay) {
+    if (tidyTimer) return;
+    tidyTimer = setTimeout(() => { tidyTimer = 0; tidySettings(); }, delay || 0);
+  }
 
   // override older foldSettings behavior when settings tab opens
   const prev = window.switchTab;
   if (typeof prev === 'function') {
     window.switchTab = function (tab) {
       const r = prev.apply(this, arguments);
-      if (tab === 'settings') setTimeout(tidySettings, 30);
+      if (tab === 'settings') scheduleTidy_(0);
       return r;
     };
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    setTimeout(tidySettings, 200);
+    scheduleTidy_(0);
     // also when settings nav clicked
     document.querySelectorAll('.nav-btn[data-tab="settings"]').forEach(b => {
-      b.addEventListener('click', () => setTimeout(tidySettings, 50));
+      b.addEventListener('click', () => scheduleTidy_(0));
     });
   });
 })();
