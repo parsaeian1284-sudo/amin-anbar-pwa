@@ -145,3 +145,91 @@ test('ارسال حواله برای مشتری شماره را خودکار ا�
   const aiText = doc.getElementById('aiFab').textContent + ' ' + doc.getElementById('aiSheet').textContent;
   assert.strictEqual(FA_DIGIT.test(aiText), false, 'در حالت اعداد انگلیسی نباید در دستیار رقم فارسی دیده شود: ' + (aiText.match(FA_DIGIT) || [])[0]);
 });
+
+test('حالت آنلاین (Gemini + Groq failover): شماره تلفن ماسک می‌شود، نشانگر موتور نمایش داده می‌شود و در خطا به آفلاین برمی‌گردد', async () => {
+  const { window } = await bootPage(richSeed());
+  const doc = window.document;
+
+  // شبیه‌سازی نشست مدیر Supabase
+  window.cloudClient = {
+    auth: { getSession: async () => ({ data: { session: { access_token: 'mgr-jwt' } } }) }
+  };
+  const sentBodies = [];
+  let mode = 'groq-failover';
+  window.fetch = async (url, init) => {
+    if (url === '/api/assistant' && init.method === 'GET') {
+      return { ok: true, status: 200, async json() { return { ok: true, providers: { gemini: true, groq: true }, vision: true, primary: 'gemini' }; } };
+    }
+    if (url === '/api/assistant' && init.method === 'POST') {
+      const b = JSON.parse(init.body);
+      sentBodies.push(b);
+      if (mode === 'groq-failover') {
+        return {
+          ok: true, status: 200,
+          async json() {
+            return {
+              ok: true, kind: 'text', provider: 'groq', model: 'llama-3.3-70b-versatile', failover: true,
+              plan: {
+                intent: 'wb_fill',
+                fields: { no: '7001', customer: 'مشتری آنلاین', phone: '__PHONE_1__', city: 'شیراز' },
+                lines: [{ qty: 1, unit: 'carton', query: 'آبادیس درجه 1' }]
+              }
+            };
+          }
+        };
+      }
+      if (mode === 'image-ok') {
+        return {
+          ok: true, status: 200,
+          async json() {
+            return {
+              ok: true, kind: 'image', provider: 'gemini', model: 'gemini-3.5-flash-lite',
+              data: {
+                fields: { no: '7002', customer: 'آقای نادری', city: 'کرمان' },
+                lines: [{ qty: 2, unit: 'carton', query: 'کویر طوسی' }],
+                notes: 'خوانا بود'
+              }
+            };
+          }
+        };
+      }
+      return { ok: false, status: 503, async json() { return { ok: false, fallbackOffline: true, notConfigured: true }; } };
+    }
+    throw new Error('unexpected url: ' + url);
+  };
+
+  window.AminAssistant.setProvider('auto');
+  assert.strictEqual(window.localStorage.getItem('amin_ai_provider_v1'), 'auto');
+
+  // ۱) درخواست متنی با شماره تلفن → شماره باید پیش از ارسال ماسک شود و پس از برگشت در فرم بنشیند
+  await window.AminAssistant.ask('حواله 7001 به نام مشتری آنلاین شیراز شماره 09135554433 یک کارتن آبادیس درجه 1');
+  assert.strictEqual(sentBodies.length, 1);
+  assert.ok(!sentBodies[0].text.includes('09135554433'), 'شماره تلفن نباید به سرور آنلاین ارسال شود!');
+  assert.ok(sentBodies[0].text.includes('__PHONE_1__'));
+  // کاتالوگ نباید قیمت یا شماره تلفن داشته باشد
+  assert.strictEqual(sentBodies[0].catalog[0].valuePerM2, undefined);
+  assert.strictEqual(doc.getElementById('wbNo').value, '7001');
+  assert.strictEqual(doc.getElementById('wbPhone').value, '09135554433');
+  assert.ok(doc.getElementById('aiMsgs').textContent.includes('Groq (پشتیبان)'));
+
+  // ۲) اگر سرور 503 داد، خودکار به موتور آفلاین برگردد و پاسخ بدهد
+  mode = 'offline-fallback';
+  await window.AminAssistant.ask('کویر طوسی چقدر هست؟');
+  const txtAfter = doc.getElementById('aiMsgs').textContent;
+  assert.ok(txtAfter.includes('آفلاین (پشتیبان)'), 'نشانگر آفلاین پشتیبان دیده نشد');
+  assert.ok(/144|۱۴۴/.test(txtAfter), 'موجودی کویر طوسی در حالت پشتیبان آفلاین برنگشت');
+
+  // ۳) خواندن عکس حواله با Gemini → فرم پر شود ولی خودکار ثبت نشود
+  mode = 'image-ok';
+  const beforeWb = window.eval('state.waybills.length');
+  const fakeFile = new window.File([new Uint8Array([0xff, 0xd8, 0xff])], 'wb.jpg', { type: 'image/jpeg' });
+  await window.AminAssistant.handleImageFile(fakeFile);
+  assert.strictEqual(doc.getElementById('wbNo').value, '7002');
+  assert.strictEqual(doc.getElementById('wbCustomer').value, 'آقای نادری');
+  assert.strictEqual(window.eval('state.waybills.length'), beforeWb, 'عکس حواله نباید بی‌تأیید ثبت شود');
+
+  // ۴) تغییر موتور به offline در UI
+  doc.querySelector('#aiProvBar .ai-prov-btn[data-prov="offline"]').click();
+  assert.strictEqual(window.AminAssistant.getProvider(), 'offline');
+  assert.strictEqual(window.localStorage.getItem('amin_ai_provider_v1'), 'offline');
+});
