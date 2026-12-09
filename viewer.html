@@ -1,8 +1,7 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>موجودی آنلاین انبار امین</title>
-<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" referrerpolicy="no-referrer" />
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" referrerpolicy="no-referrer"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="./cloud-config.js"></script>
 <style>
  body{font-family:Vazirmatn,Tahoma,Arial,sans-serif;margin:0;background:#f5f2eb;color:#222;font-size:14px}
@@ -73,12 +72,6 @@ const configured = typeof CFG.anonKey === 'string' && CFG.anonKey.trim() !== '' 
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const escHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const FA_D = '۰۱۲۳۴۵۶۷۸۹', AR_D = '٠١٢٣٤٥٦٧٨٩';
-const normQ = s => String(s == null ? '' : s)
-  .replace(/[۰-۹]/g, d => String(FA_D.indexOf(d)))
-  .replace(/[٠-٩]/g, d => String(AR_D.indexOf(d)))
-  .replace(/ي/g, 'ی').replace(/ك/g, 'ک')
-  .trim().toLowerCase();
 let client = null, rows = [];
 
 function show(which) {
@@ -89,30 +82,22 @@ function status(text, isErr) {
   const s = $('status'); s.style.display = text ? '' : 'none';
   s.textContent = text || ''; s.className = 'msg' + (isErr ? ' err' : '');
 }
-function sk(s) {
-  const p = normQ(s).replace(/[*x]/g, '×').split('×');
-  const a = parseFloat(p[0]), b = parseFloat(p[1]);
-  return (Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0) ? (a * b) : Infinity;
-}
+function sk(s) { const p = String(s).split('×'); return parseFloat(p[0]) * parseFloat(p[1]); }
 
 function render() {
-  const q = normQ($('q').value), fs = $('fSize').value, fg = $('fGrade').value, so = $('sort').value;
-  let list = rows.filter(r => (!q || normQ(r.name).includes(q) || normQ(r.code).includes(q)) && (!fs || r.size === fs) && (!fg || r.grade === fg));
+  const q = $('q').value.trim(), fs = $('fSize').value, fg = $('fGrade').value, so = $('sort').value;
+  let list = rows.filter(r => (!q || r.name.includes(q) || r.code.includes(q)) && (!fs || r.size === fs) && (!fg || r.grade === fg));
   list.sort((a, b) => {
-    const za = sk(a.size), zb = sk(b.size);
-    if (za !== zb) return za - zb;
-    const sc = a.size.localeCompare(b.size, 'fa'); if (sc) return sc;
+    const z = sk(a.size) - sk(b.size); if (z) return z;
     return so === 'name' ? a.name.localeCompare(b.name, 'fa') : so === 'stockDesc' ? b.stock - a.stock : a.stock - b.stock;
   });
   let html = '', last = null, body = '';
   const table = b => `<table><thead><tr><th>کد</th><th>نام طرح</th><th>سایز</th><th>گرید</th><th>کارتن موجود</th><th>متراژ موجودی</th><th>متراژ کارتن / پالت</th></tr></thead><tbody>${b}</tbody></table>`;
   list.forEach(r => {
-    if (r.size !== last) { if (body) html += table(body); body = ''; html += `<div class="size">سایز ${escHtml(r.size || 'نامشخص')}</div>`; last = r.size; }
-    // فقط کارتن‌های کامل (مطابق برنامهٔ اصلی — بدون گرد کردن به بالا)
-    const cartons = r.m2c > 0 ? Math.floor(Math.max(0, r.stock) / r.m2c + 1e-9) : null;
-    const pallet = (r.m2c > 0 && r.cpp > 0) ? (r.cpp * r.m2c) : null;
-    const packStr = r.m2c > 0 ? (fmt(r.m2c) + (pallet !== null ? ' / ' + fmt(pallet) : ' / —')) : '—';
-    body += `<tr><td>${escHtml(r.code.slice(-3))}</td><td class="name">${escHtml(r.name)}<small>${escHtml(r.brand || '')}</small></td><td>${escHtml(r.size)}</td><td>${escHtml(r.grade)}</td><td>${cartons !== null ? fmt(cartons) : '—'}</td><td class="stk">${fmt(r.stock)}</td><td>${packStr}</td></tr>`;
+    if (r.size !== last) { if (body) html += table(body); body = ''; html += `<div class="size">سایز ${escHtml(r.size)}</div>`; last = r.size; }
+    const cartons = r.m2c ? Math.round(r.stock / r.m2c) : '';
+    const pallet = r.cpp ? r.cpp * r.m2c : '';
+    body += `<tr><td>${escHtml(r.code.slice(-3))}</td><td class="name">${escHtml(r.name)}<small>${escHtml(r.brand || '')}</small></td><td>${escHtml(r.size)}</td><td>${escHtml(r.grade)}</td><td>${fmt(cartons)}</td><td class="stk">${fmt(r.stock)}</td><td>${r.m2c ? fmt(r.m2c) + ' / ' + fmt(pallet) : ''}</td></tr>`;
   });
   if (body) html += table(body);
   $('list').innerHTML = html || '<div class="msg">کالایی پیدا نشد.</div>';
@@ -126,11 +111,9 @@ async function load() {
   if (error) { status('خطا در دریافت موجودی: ' + error.message, true); return; }
   rows = (data || []).map(r => ({ code: String(r.code || ''), name: String(r.name || ''), size: String(r.size || ''), grade: String(r.grade || ''), stock: Number(r.stock_m2 || 0), m2c: Number(r.m2_per_carton || 0), cpp: Number(r.cartons_per_pallet || 0), brand: r.brand || '' }));
   const last = (data || []).map(r => r.updated_at).filter(Boolean).sort().pop();
-  $('upd').innerHTML = last ? 'آخرین به‌روزرسانی<br>' + escHtml(new Date(last).toLocaleString('fa-IR')) : '';
-  $('fSize').innerHTML = '<option value="">همه سایزها</option>';
-  $('fGrade').innerHTML = '<option value="">همه گریدها</option>';
-  [...new Set(rows.map(r => r.size).filter(Boolean))].sort((a, b) => sk(a) - sk(b) || a.localeCompare(b, 'fa')).forEach(v => $('fSize').insertAdjacentHTML('beforeend', `<option value="${escHtml(v)}">${escHtml(v)}</option>`));
-  [...new Set(rows.map(r => r.grade).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fa')).forEach(v => $('fGrade').insertAdjacentHTML('beforeend', `<option value="${escHtml(v)}">${escHtml(v)}</option>`));
+  $('upd').innerHTML = last ? 'آخرین به‌روزرسانی<br>' + new Date(last).toLocaleString('fa-IR') : '';
+  [...new Set(rows.map(r => r.size))].sort((a, b) => sk(a) - sk(b)).forEach(v => $('fSize').insertAdjacentHTML('beforeend', `<option value="${escHtml(v)}">${escHtml(v)}</option>`));
+  [...new Set(rows.map(r => r.grade))].forEach(v => $('fGrade').insertAdjacentHTML('beforeend', `<option value="${escHtml(v)}">${escHtml(v)}</option>`));
   status(rows.length ? '' : 'برای این انبار موجودی منتشر نشده است یا شما دسترسی ندارید.', !rows.length);
   show('app'); render();
 }

@@ -29,9 +29,7 @@
     const t = $('tab-settings'); if (!t || $('letterCard')) return;
     const card = document.createElement('div'); card.className = 'card'; card.id = 'letterCard';
     card.innerHTML = '<h3>🖼️ سربرگ و لوگو</h3><div style="font-size:11px;color:#666;margin-bottom:6px">رنگ، فونت، لوگو و متن‌های سربرگ اصلی برنامه، جدول‌ها و گزارش‌ها.</div>';
-    // فونت برنامه، فونت چاپ و دو رنگ کاربردی در جدول تنظیمات خودشان قرار دارند؛
-    // نباید هنگام ساخت کارت سربرگ از جدول جدا شوند.
-    const ids = ['setLetterLatin','setLetterSub','setHeaderMain','setHeaderSub','setFootLogo','setFootOpacity','setFootSize','setPrepSig','setStockSig'];
+    const ids = ['setAppHeaderColor','setLetterBg','setLetterColor','setLetterLatin','setLetterSub','setHeaderMain','setHeaderSub','setFootLogo','setFootOpacity','setFootSize','setPrepSig','setStockSig','setTblFam','setTblSize','setTblWeight','setTblColor','setTblHeadWeight','setTblHeadColor','setTblHeadBg'];
     ids.forEach(id => {
       const el = $(id); if (!el) return;
       const wrap = el.closest('label') ? el.closest('label') : el;
@@ -204,6 +202,52 @@
   };
   const sameTrip = (a, b) => a.plate && b.plate && a.plate === b.plate && a.driver === b.driver && a.date === b.date && a.time === b.time;
 
+  // ---- ثبت بارگیری: راننده، شهر، نوع ماشین، پلاک، تحویل‌گیرنده، تعداد و امضا ----
+  window.openTripModal = function (wbId) {
+    const wb = state.waybills.find(w => w.id === wbId); if (!wb) return;
+    const lines = (wb.items || []).map((l, idx) => ({ l, idx, rem: tripRemaining_(wb, idx) })).filter(x => x.rem > 0);
+    if (!lines.length) { toast('همه کالاهای این حواله بارگیری شده‌اند'); return; }
+    const __viewOv = (function () { const kids = document.body.children; for (let i = kids.length - 1; i >= 0; i--) { const el = kids[i]; if (el.tagName === 'DIV' && el.style && el.style.position === 'fixed' && (el.style.zIndex === '100003' || el.style.zIndex === '100005')) return el; } return null; })();
+    const viewOv = __viewOv;
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100005;display:flex;align-items:flex-end;justify-content:center';
+    const vopts = VEH.map(v => '<option value="' + v.k + '">' + v.i + ' ' + v.k + '</option>').join('');
+    ov.innerHTML = '<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:560px;max-height:92vh;overflow:auto;direction:rtl">' +
+      '<div style="font-weight:700;color:#1d1d1f;font-size:16px">بارگیری ماشین — حواله ' + esc(wb.no) + '</div>' +
+      '<div style="font-size:12px;color:#555;margin:4px 0 8px">مشخصات این ماشین و تعداد بارگیری آن. باقی‌مانده برای ماشین بعدی می‌ماند.</div>' +
+      '<div class="row"><input id="tpDriver" placeholder="نام کامل راننده"><input id="tpPhone" placeholder="تلفن راننده"></div>' +
+      '<div class="row" style="margin-top:6px"><input id="tpCity" placeholder="شهر"><select id="tpVt"><option value="">نوع ماشین</option>' + vopts + '</select></div>' +
+      '<div class="row" style="margin-top:6px"><input id="tpVehicle" placeholder="پلاک ماشین"><input id="tpReceiver" placeholder="نام تحویل‌گیرنده"></div>' +
+      lines.map(x => '<div class="tp-line" data-li="' + x.idx + '" style="padding:7px 0;border-bottom:1px solid #eee"><div style="display:flex;gap:6px;align-items:center"><div style="flex:1;font-size:13px">' + esc(((state.items || []).find(i => i.id === x.l.itemId) || {}).name || x.l.name || '') + '<div class="muted">باقی‌مانده: ' + faNum(x.rem, 0) + ' کارتن</div></div><input class="tp-qty" type="number" min="0" max="' + x.rem + '" step="1" value="0" style="width:90px"></div><label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-top:4px"><input class="tp-check" type="checkbox" style="width:auto"> این ردیف را با حواله تطبیق کردم</label><input class="tp-reason" placeholder="اگر کمتر از مانده بارگیری شد، توضیح (اختیاری)" style="width:100%;margin-top:3px;font-size:11px"></div>').join('') +
+      '<div style="display:flex;gap:8px;margin-top:12px"><button id="tpSave" class="btn btn-primary" style="flex:1">امضا و ثبت بارگیری</button><button id="tpCancel" class="btn btn-outline" style="flex:1">انصراف</button></div></div>';
+    document.body.appendChild(ov);
+    ov.querySelector('#tpCancel').onclick = () => ov.remove();
+    ov.querySelector('#tpSave').onclick = () => {
+      const picks = []; let bad = false;
+      ov.querySelectorAll('input[data-li]').forEach(inp => {
+        const idx = Number(inp.dataset.li), n = Math.floor(Number(inp.value) || 0);
+        if (n > 0) { if (n > tripRemaining_(wb, idx)) bad = true; picks.push({ idx: idx, n: n }); }
+      });
+      if (bad) { toast('تعداد بیشتر از باقی‌مانده است'); return; }
+      if (!picks.length) { toast('تعداد بارگیری این ماشین را وارد کنید'); return; }
+      const v = id => ov.querySelector(id).value.trim();
+      const driver = v('#tpDriver'), phone = v('#tpPhone'), city = v('#tpCity'), vt = v('#tpVt'), plate = v('#tpVehicle'), receiver = v('#tpReceiver');
+      if (!driver) { toast('نام راننده را بنویسید'); return; }
+      if (!plate) { toast('پلاک ماشین را بنویسید'); return; }
+      const probe = { plate: plate, driver: driver, date: todayISO(), time: nowTime() };
+      if ((wb.trips || []).some(t => sameTrip(t, probe))) { toast('این بارگیری همین الان ثبت شده است؛ تکراری ثبت نشد'); return; }
+      ov.remove();
+      openSigPad_(sig => {
+        wb.trips = wb.trips || [];
+        const trip = { id: uid(), at: new Date().toISOString(), date: probe.date, time: probe.time, driver: driver, phone: phone, city: city, vt: vt, plate: plate, vehicle: plate, receiver: receiver, lines: picks.map(p => ({ idx: p.idx, cartons: p.n, itemId: wb.items[p.idx].itemId })), sig: sig };
+        picks.forEach(p => { if (p.n > 0) wb.items[p.idx].loaded = (Number(wb.items[p.idx].loaded) || 0) + p.n; });
+        wb.trips.push(trip); saveState(); renderAll(); toast('بارگیری ثبت شد؛ خوشه خو 🚚');
+        if (viewOv && viewOv.parentNode) viewOv.remove();
+        openWaybillView(wb.id);
+      });
+    };
+  };
+
   // ---- برگه‌ی جدا برای هر بارگیری ----
   window.loadingReceiptHtml_ = function (wb, trip) {
     const idx = (wb.trips || []).indexOf(trip);
@@ -261,13 +305,13 @@
     const st = wbStatus(wb);
     return '<div style="border:1px solid #fde68a;background:#fffbeb;border-radius:12px;padding:10px;margin-bottom:10px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b style="color:#92400e">🚚 بارگیری‌ها (' + faNum(trips.length, 0) + ' ماشین)</b><span style="font-size:11px;padding:3px 8px;border-radius:99px;background:' + st.c + ';color:#fff">' + st.k + '</span></div>' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span style="font-size:12px">باقی‌مانده برای بارگیری: <b>' + faNum(rem, 0) + '</b> کارتن</span><button class="btn btn-primary btn-sm" onclick="openTripModal(\'' + escJsAttr(wb.id) + '\')">+ ثبت بارگیری ماشین</button></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span style="font-size:12px">باقی‌مانده برای بارگیری: <b>' + faNum(rem, 0) + '</b> کارتن</span><button class="btn btn-primary btn-sm" onclick="openTripModal(\'' + wb.id + '\')">+ ثبت بارگیری ماشین</button></div>' +
       (trips.length ? trips.map((t, i) => '<div style="margin-top:8px;padding:8px;background:#fff;border-radius:10px;border:1px solid #fde68a">' +
         '<div style="display:flex;justify-content:space-between;font-size:12px"><b>' + vIcon(t.vt) + ' ماشین ' + faNum(i + 1, 0) + (t.vt ? ' · ' + esc(t.vt) : '') + '</b><span>' + esc(t.date || '') + ' ' + esc(t.time || '') + '</span></div>' +
         '<div style="font-size:12px;color:#444;margin-top:2px">راننده: ' + esc(t.driver || '—') + (t.phone ? ' · ' + esc(t.phone) : '') + ' · پلاک: ' + esc(t.plate || t.vehicle || '—') + (t.city ? ' · شهر: ' + esc(t.city) : '') + (t.receiver ? ' · تحویل‌گیرنده: ' + esc(t.receiver) : '') + '</div>' +
         '<div style="font-size:12px;margin-top:3px">' + (t.lines || []).map(l => { const item = (state.items || []).find(i => i.id === l.itemId) || {}; const pending = l.remainingAfter == null ? 0 : Number(l.remainingAfter); return '<div>' + esc(item.name || item.code || '') + ' × ' + faNum(l.cartons, 0) + ' کارتن' + (pending > 0 ? ' <span style="color:#92400e">(مانده: ' + faNum(pending, 0) + ')</span>' : '') + (l.reason ? ' <span style="color:#6b6b70">— ' + esc(l.reason) + '</span>' : '') + '</div>'; }).join('') + '</div>' +
-        (t.sig ? '<div style="margin-top:4px"><img src="' + esc(t.sig) + '" style="height:44px;background:#fff;border:1px solid #eee;border-radius:6px">' + (t.driver ? '<div style="font-size:11px;color:#555;margin-top:2px">امضای راننده: ' + esc(t.driver) + '</div>' : '') + '</div>' : '') +
-        '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px"><button class="btn btn-outline btn-sm" onclick="printLoadingReceipt(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">🖨️ چاپ برگه</button><button class="btn btn-outline btn-sm" onclick="pdfLoadingReceipt(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">PDF و ارسال</button><button class="btn btn-outline btn-sm" onclick="deleteTrip_(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">حذف</button></div></div>').join('') : '<div style="font-size:12px;color:#6b6b70;margin-top:6px">هنوز بارگیری ثبت نشده است.</div>') +
+        (t.sig ? '<div style="margin-top:4px"><img src="' + t.sig + '" style="height:44px;background:#fff;border:1px solid #eee;border-radius:6px">' + (t.driver ? '<div style="font-size:11px;color:#555;margin-top:2px">امضای راننده: ' + esc(t.driver) + '</div>' : '') + '</div>' : '') +
+        '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px"><button class="btn btn-outline btn-sm" onclick="printLoadingReceipt(\'' + wb.id + '\',\'' + t.id + '\')">🖨️ چاپ برگه</button><button class="btn btn-outline btn-sm" onclick="pdfLoadingReceipt(\'' + wb.id + '\',\'' + t.id + '\')">PDF و ارسال</button><button class="btn btn-outline btn-sm" onclick="deleteTrip_(\'' + wb.id + '\',\'' + t.id + '\')">حذف</button></div></div>').join('') : '<div style="font-size:12px;color:#6b6b70;margin-top:6px">هنوز بارگیری ثبت نشده است.</div>') +
       '</div>';
   };
 
@@ -304,7 +348,7 @@
     box.innerHTML = '<div class="row"><input id="drvQ" placeholder="جستجوی راننده، تلفن یا پلاک" value="' + esc(q) + '"></div>' +
       '<div class="row" style="margin-top:6px"><select id="drvCity">' + cityOpts(fc, true) + '</select><select id="drvVt">' + vOpts(fv, true) + '</select></div>' +
       '<div style="font-size:12px;color:#6b6b70;margin:6px 0">' + faNum(list.length, 0) + ' راننده' + (fc || fv ? ' (با فیلتر)' : '') + '</div>' +
-      (list.length ? list.map(d => '<div style="display:flex;gap:6px;align-items:center;padding:8px;margin-bottom:6px;background:#fff;border-radius:10px;border:1px solid #e5e7eb"><div style="flex:1"><b>' + esc(d.name) + '</b> <span style="color:#6b6b70;font-size:12px">' + esc(d.phone || '') + '</span><div style="font-size:12px">' + vIcon(d.vt) + ' ' + esc(d.vt || '—') + ' · پلاک ' + esc(d.plate || '—') + ' · ' + esc(d.city || '—') + '</div></div><button class="btn btn-outline btn-sm" onclick="drvEdit(\'' + escJsAttr(d.id) + '\')">ویرایش</button><button class="btn btn-outline btn-sm" onclick="drvDelete(\'' + escJsAttr(d.id) + '\')">حذف</button></div>').join('') : '<div class="empty">راننده‌ای با این فیلتر پیدا نشد</div>');
+      (list.length ? list.map(d => '<div style="display:flex;gap:6px;align-items:center;padding:8px;margin-bottom:6px;background:#fff;border-radius:10px;border:1px solid #e5e7eb"><div style="flex:1"><b>' + esc(d.name) + '</b> <span style="color:#6b6b70;font-size:12px">' + esc(d.phone || '') + '</span><div style="font-size:12px">' + vIcon(d.vt) + ' ' + esc(d.vt || '—') + ' · پلاک ' + esc(d.plate || '—') + ' · ' + esc(d.city || '—') + '</div></div><button class="btn btn-outline btn-sm" onclick="drvEdit(\'' + d.id + '\')">ویرایش</button><button class="btn btn-outline btn-sm" onclick="drvDelete(\'' + d.id + '\')">حذف</button></div>').join('') : '<div class="empty">راننده‌ای با این فیلتر پیدا نشد</div>');
     ['drvQ', 'drvCity', 'drvVt'].forEach(id => { const el = $(id); if (el) el.addEventListener('input', renderDriverRegistry); });
   }
   function drvForm(d) {
@@ -385,7 +429,7 @@
       const trip = { id: uid(), at: new Date().toISOString(), date: probe.date, time: probe.time, driver: d.name, phone: d.phone, city: d.city, vt: d.vt, plate: d.plate, vehicle: d.plate, receiver: '', lines: picks.map(p => ({ idx: p.idx, cartons: p.n, itemId: wb.items[p.idx].itemId, checked: true, remainingBefore: p.before, remainingAfter: p.after, reason: p.reason })), sig: '' };
       ovx.remove();
       openSigPad_(sig => {
-        trip.sig = sig; trip.receiver = String(window.__recvName || '').trim();
+        trip.sig = sig; const recv = (window.__recvName || '');
         wb.trips = wb.trips || [];
         picks.forEach(p => { wb.items[p.idx].loaded = (Number(wb.items[p.idx].loaded) || 0) + p.n; });
         wb.trips.push(trip); saveState(); renderAll(); toast('بارگیری ثبت شد؛ خوشه خو 🚚');
@@ -412,168 +456,69 @@
     notes.parentElement.insertBefore(wrap, notes);
   }
   let editingIncId = null;
-  function clearIncomingExtraFields_() {
-    ['inPallets', 'inWeight', 'inPrice', 'inValue'].forEach(id => { const el = $(id); if (el) el.value = ''; });
-  }
-  function updateIncEditBanner_(rec) {
-    const oldBar = $('incEditBanner');
-    if (oldBar) oldBar.remove();
-    if (!rec) return;
-    const anchor = $('inNo') && $('inNo').closest('.card');
-    if (!anchor) return;
-    const bar = document.createElement('div');
-    bar.id = 'incEditBanner';
-    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:0 0 10px;border-radius:8px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12px';
-    const lbl = document.createElement('span');
-    lbl.textContent = 'در حال ویرایش رسید ورودی #' + (rec.no || '');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn btn-outline btn-sm';
-    btn.textContent = 'انصراف از ویرایش';
-    btn.onclick = () => window.incCancelEdit();
-    bar.appendChild(lbl);
-    bar.appendChild(btn);
-    const h3 = anchor.querySelector('h3');
-    if (h3 && h3.nextSibling) anchor.insertBefore(bar, h3.nextSibling);
-    else anchor.prepend(bar);
-  }
-  window.incCancelEdit = function () {
-    editingIncId = null;
-    updateIncEditBanner_(null);
-    ['inNo', 'inSupplier', 'inDriver', 'inNotes'].forEach(id => { const el = $(id); if (el) el.value = ''; });
-    clearIncomingExtraFields_();
-    const itemsBox = $('inItems');
-    if (itemsBox) { itemsBox.innerHTML = ''; if (typeof addIncomingItemRow === 'function') addIncomingItemRow(); }
-    toast('ویرایش رسید لغو شد');
-  };
   function fillIncomingForm_(rec) {
-    addIncomingFields_();
-    if ($('inNo')) $('inNo').value = rec.no || '';
-    if ($('inDate')) { $('inDate').value = rec.date || todayISO(); if (typeof updateInDateLabel === 'function') updateInDateLabel(); }
-    if ($('inSupplier')) $('inSupplier').value = rec.supplier || '';
-    if ($('inNotes')) $('inNotes').value = rec.notes || '';
-    if ($('inDriver')) $('inDriver').value = rec.driver || '';
-    if ($('inPallets')) $('inPallets').value = rec.pallets || '';
-    if ($('inWeight')) $('inWeight').value = rec.weight || '';
-    if ($('inPrice')) $('inPrice').value = rec.price || '';
-    if ($('inValue')) $('inValue').value = rec.value || '';
-    if ($('inItems')) {
-      $('inItems').innerHTML = '';
-      (rec.items || []).forEach(l => {
-        addIncomingItemRow();
-        const row = $('inItems').lastElementChild;
-        const sel = row.querySelector('.in-item-select');
-        if (sel) sel.value = l.itemId || '';
-        const cInp = row.querySelector('.in-cartons');
-        if (cInp) cInp.value = l.cartons != null ? l.cartons : '';
-        const g = row.querySelector('.in-grade');
-        if (g) g.value = l.grade || '';
-      });
-    }
+    $('inNo').value = rec.no || ''; $('inDate').value = rec.date || todayISO(); $('inSupplier').value = rec.supplier || ''; $('inNotes').value = rec.notes || ''; $('inDriver').value = rec.driver || '';
+    $('inPallets').value = rec.pallets || ''; $('inWeight').value = rec.weight || ''; $('inPrice').value = rec.price || ''; $('inValue').value = rec.value || '';
+    $('inItems').innerHTML = ''; (rec.items || []).forEach(l => { addIncomingItemRow(); const row = $('inItems').lastElementChild; const sel = row.querySelector('.in-item-select'); if (sel) sel.value = l.itemId; row.querySelector('.in-cartons').value = l.cartons; const g = row.querySelector('.in-grade'); if (g) g.value = l.grade || ''; });
   }
   window.incEdit = function (id) {
     const rec = (state.incomings || []).find(r => r.id === id); if (!rec) return;
-    editingIncId = id;
-    switchTab('inventory');
-    const panel = $('inventoryEntryPanel');
-    if (panel && panel.hidden) {
-      panel.hidden = false;
-      const btn = document.querySelector('#inventoryQuickTools .quick-tool-btn[data-panel="entry"]');
-      if (btn) btn.setAttribute('aria-expanded', 'true');
-    }
-    fillIncomingForm_(rec);
-    updateIncEditBanner_(rec);
-    const inNoEl = $('inNo');
-    if (inNoEl && inNoEl.scrollIntoView) { try { inNoEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }
-    toast('ویرایش رسید #' + rec.no + ' — بعد از تغییر دوباره «ثبت حواله ورودی» را بزنید');
+    editingIncId = id; fillIncomingForm_(rec); switchTab('loading'); toast('ویرایش رسید #' + rec.no + ' — بعد از تغییر دوباره «ثبت» را بزنید');
   };
   const __saveIncOrig = window.saveIncoming;
   window.saveIncoming = function () {
-    const num = el => {
-      const v = parseFloat(typeof toEnNum === 'function' ? toEnNum(el && el.value) : (el && el.value));
-      return Number.isFinite(v) && v > 0 ? v : 0;
-    };
+    const num = el => parseFloat(typeof toEnNum === 'function' ? toEnNum(el && el.value) : (el && el.value)) || 0;
     const extra = { pallets: num($('inPallets')), weight: num($('inWeight')), price: num($('inPrice')), value: num($('inValue')) };
-    const finalizeExtra = (rec) => {
-      if (!rec) return;
-      if (!extra.value && extra.price > 0) {
-        const totM2 = (rec.items || []).reduce((s, l) => s + (Number(l && l.m2) || 0), 0);
-        if (totM2 > 0) extra.value = Math.round(totM2 * extra.price);
-      }
-      Object.assign(rec, extra);
-      clearIncomingExtraFields_();
-    };
     if (editingIncId) {
       const old = (state.incomings || []).find(r => r.id === editingIncId);
-      if (!old) { editingIncId = null; updateIncEditBanner_(null); }
-      else {
-        if (typeof incomingReversalBlockers_ === 'function') {
-          const blockers = incomingReversalBlockers_(old.items, []);
-          if (blockers.bad.length || blockers.unresolved.length) {
-            toast(typeof incomingBlockMessage_ === 'function' ? incomingBlockMessage_(blockers) : 'ویرایش رد شد: موجودی فعلی از مقدار رسید قبلی کمتر است.');
-            return false;
-          }
+      if (!old) { editingIncId = null; return __saveIncOrig(); }
+      const oldM2ByItem = new Map();
+      (old.items || []).forEach(line => {
+        const item = (state.items || []).find(x => x.id === line.itemId);
+        if (!item) return;
+        const amount = Number(line.m2) || ((Number(line.cartons) || 0) * (Number(item.m2PerCarton) || 0));
+        oldM2ByItem.set(line.itemId, (oldM2ByItem.get(line.itemId) || 0) + amount);
+      });
+      for (const [itemId, oldM2] of oldM2ByItem) {
+        const item = (state.items || []).find(x => x.id === itemId);
+        const currentM2 = Number(item && item.stockM2) || 0;
+        if (currentM2 + 0.0001 < oldM2) {
+          toast('ویرایش رد شد: موجودی فعلیِ «' + item.name + '» از مقدار رسید قبلی کمتر است. ابتدا حواله‌های خروج یا برگشتی‌های بعدی را اصلاح کنید تا مانده با رسید تطبیق داده شود.');
+          return;
         }
-        const oldM2ByItem = new Map();
-        (old.items || []).forEach(line => {
-          const item = (typeof incomingItemForLine_ === 'function') ? incomingItemForLine_(line) : (state.items || []).find(x => x.id === line.itemId);
-          if (!item) return;
-          const amount = (typeof incomingLineM2_ === 'function') ? incomingLineM2_(line, item) : (Number(line.m2) || ((Number(line.cartons) || 0) * (Number(item.m2PerCarton) || 0)));
-          if (amount === null || !Number.isFinite(amount)) return;
-          oldM2ByItem.set(item.id, (oldM2ByItem.get(item.id) || 0) + amount);
-        });
-        for (const [itemId, oldM2] of oldM2ByItem) {
-          const item = (state.items || []).find(x => x.id === itemId);
-          const currentM2 = Number(item && item.stockM2) || 0;
-          if (currentM2 + 0.0001 < oldM2) {
-            toast('ویرایش رد شد: موجودی فعلیِ «' + item.name + '» از مقدار رسید قبلی کمتر است. ابتدا حواله‌های خروج یا برگشتی‌های بعدی را اصلاح کنید تا مانده با رسید تطبیق داده شود.');
-            return false;
-          }
-        }
-        const snap = JSON.parse(JSON.stringify({ items: state.items, incomings: state.incomings || [] }));
-        oldM2ByItem.forEach((oldM2, itemId) => {
-          const item = (state.items || []).find(x => x.id === itemId);
-          if (item) {
-            const next = (Number(item.stockM2) || 0) - oldM2;
-            item.stockM2 = Math.abs(next) <= 0.0001 ? 0 : +next.toFixed(4);
-          }
-        });
-        state.incomings = state.incomings.filter(r => r.id !== editingIncId);
-        const before = state.incomings.length, createdAt = old.createdAt;
-        let ok;
-        try { ok = __saveIncOrig(); } catch (e) { ok = false; }
-        if ((state.incomings || []).length === before) {
-          state.items = snap.items; state.incomings = snap.incomings;
-          toast('ثبت ویرایش ناموفق؛ رسید قبلی حفظ شد');
-          return false;
-        }
-        const rec = state.incomings[0];
-        rec.id = old.id; rec.createdAt = createdAt;
-        finalizeExtra(rec);
-        editingIncId = null;
-        updateIncEditBanner_(null);
-        saveState(); renderAll(); toast('رسید ورودی ویرایش شد (بدون تکرار)');
-        return ok !== false;
       }
+      const snap = JSON.parse(JSON.stringify({ items: state.items, incomings: state.incomings || [] }));
+      oldM2ByItem.forEach((oldM2, itemId) => {
+        const item = (state.items || []).find(x => x.id === itemId);
+        if (item) {
+          const next = (Number(item.stockM2) || 0) - oldM2;
+          item.stockM2 = Math.abs(next) <= 0.0001 ? 0 : +next.toFixed(4);
+        }
+      });
+      state.incomings = state.incomings.filter(r => r.id !== editingIncId);
+      const before = state.incomings.length, createdAt = old.createdAt;
+      let ok;
+      try { ok = __saveIncOrig(); } catch (e) { ok = undefined; }
+      if ((state.incomings || []).length === before) {
+        state.items = snap.items; state.incomings = snap.incomings;
+        toast('ثبت ویرایش ناموفق؛ رسید قبلی حفظ شد');
+        return ok;
+      }
+      const rec = state.incomings[0];
+      rec.id = old.id; rec.createdAt = createdAt; Object.assign(rec, extra);
+      editingIncId = null; saveState(); renderAll(); toast('رسید ورودی ویرایش شد (بدون تکرار)');
+      return ok;
     }
-    const prevLen = (state.incomings || []).length;
-    const prevTopId = prevLen ? state.incomings[0].id : null;
     const ok = __saveIncOrig();
-    const curLen = (state.incomings || []).length;
-    const rec = curLen ? state.incomings[0] : null;
-    if (rec && curLen > prevLen && rec.id !== prevTopId) {
-      finalizeExtra(rec);
-      saveState();
-      if (typeof renderIncomings === 'function') renderIncomings();
-    }
-    return ok;
+    const rec = state.incomings && state.incomings[0];
+    if (rec && rec.id) Object.assign(rec, extra);
+    saveState(); return ok;
   }
 
   function incomingRowsHtml_() {
     return (state.incomings || []).filter(r => !r.archived).slice(0, 40).map(r => {
       const c = (r.items || []).reduce((s, i) => s + (i.cartons || 0), 0), m = (r.items || []).reduce((s, i) => s + (i.m2 || 0), 0);
-      const rid = escJsAttr(r.id);
-      return '<div style="padding:8px;background:#f0fdf4;border-radius:10px;margin-bottom:6px;border:1px solid #bbf7d0;font-size:12px"><b>#' + esc(r.no) + '</b> · ' + faDate(r.date) + (r.supplier ? ' · ' + esc(r.supplier) : '') + '<div>کارتن ' + faNum(c, 0) + ' · متراژ ' + faNum(m, 2) + (r.pallets ? ' · پالت ' + faNum(r.pallets, 0) : '') + (r.weight ? ' · وزن ' + faNum(r.weight, 0) + ' کیلو' : '') + (r.value ? ' · ارزش ' + faNum(r.value, 0) + ' ت' : '') + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:4px"><button class="btn btn-outline btn-sm" onclick="incView(\'' + rid + '\')">مشاهده/چاپ</button><button class="btn btn-outline btn-sm" onclick="incEdit(\'' + rid + '\')">ویرایش</button><button class="btn btn-outline btn-sm" onclick="archiveIncoming(\'' + rid + '\')">📁 به آرشیو</button><button class="btn btn-danger btn-sm" onclick="deleteIncoming(\'' + rid + '\')">حذف</button></div></div>';
+      return '<div style="padding:8px;background:#f0fdf4;border-radius:10px;margin-bottom:6px;border:1px solid #bbf7d0;font-size:12px"><b>#' + esc(r.no) + '</b> · ' + faDate(r.date) + (r.supplier ? ' · ' + esc(r.supplier) : '') + '<div>کارتن ' + faNum(c, 0) + ' · متراژ ' + faNum(m, 2) + (r.pallets ? ' · پالت ' + faNum(r.pallets, 0) : '') + (r.weight ? ' · وزن ' + faNum(r.weight, 0) + ' کیلو' : '') + (r.value ? ' · ارزش ' + faNum(r.value, 0) + ' ت' : '') + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:4px"><button class="btn btn-outline btn-sm" onclick="incView(\'' + r.id + '\')">مشاهده/چاپ</button><button class="btn btn-outline btn-sm" onclick="incEdit(\'' + r.id + '\')">ویرایش</button><button class="btn btn-outline btn-sm" onclick="archiveIncoming(\'' + r.id + '\')">📁 به آرشیو</button><button class="btn btn-danger btn-sm" onclick="deleteIncoming(\'' + r.id + '\')">حذف</button></div></div>';
     }).join('');
   }
   window.incView = function (id) { const r = (state.incomings || []).find(x => x.id === id); if (r) printIncoming(r); };
@@ -590,34 +535,17 @@
   }
   function renderArchive() {
     const box = $('recArchive'); if (!box) return;
-    let tabRow = box.querySelector('#recTabRow');
-    let searchEl = $('recSearch');
-    let listBox = box.querySelector('#recArchiveList');
-    if (!tabRow || !searchEl || !listBox) {
-      box.innerHTML =
-        '<div id="recTabRow" class="row" style="margin-bottom:8px">' +
-          '<button id="recTabOut" type="button" class="btn" onclick="recSwitch(\'out\')">📦 خروجی</button>' +
-          '<button id="recTabIn" type="button" class="btn" onclick="recSwitch(\'in\')">📥 ورودی</button>' +
-        '</div>' +
-        '<input id="recSearch" placeholder="جستجوی شماره، مشتری یا شرکت" style="margin-bottom:8px">' +
-        '<div id="recArchiveList"></div>';
-      searchEl = $('recSearch');
-      listBox = box.querySelector('#recArchiveList');
-      if (searchEl) searchEl.addEventListener('input', renderArchive);
-    }
-    const btnOut = box.querySelector('#recTabOut');
-    const btnIn = box.querySelector('#recTabIn');
-    if (btnOut) btnOut.className = 'btn ' + (recView === 'out' ? 'btn-primary' : 'btn-outline');
-    if (btnIn) btnIn.className = 'btn ' + (recView === 'in' ? 'btn-primary' : 'btn-outline');
-
     const list = recEntries_(); const groups = {};
     list.forEach(e => { const k = jalaliYM(e.date); const key = k.y + '-' + String(k.m).padStart(2, '0'); (groups[key] = groups[key] || { y: k.y, m: k.m, items: [] }).items.push(e); });
     const keys = Object.keys(groups).sort().reverse();
-    listBox.innerHTML = keys.length ? keys.map((k, i) => {
+    const tabs = '<div class="row" style="margin-bottom:8px"><button class="btn ' + (recView === 'out' ? 'btn-primary' : 'btn-outline') + '" onclick="recSwitch(\'out\')">📦 خروجی</button><button class="btn ' + (recView === 'in' ? 'btn-primary' : 'btn-outline') + '" onclick="recSwitch(\'in\')">📥 ورودی</button></div>' +
+      '<input id="recSearch" placeholder="جستجوی شماره، مشتری یا شرکت" value="' + esc($('recSearch') ? $('recSearch').value : '') + '" style="margin-bottom:8px">';
+    box.innerHTML = tabs + (keys.length ? keys.map((k, i) => {
       const g = groups[k];
       return '<details' + (i === 0 ? ' open' : '') + ' style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;margin-bottom:8px;padding:8px"><summary style="cursor:pointer;font-weight:700;color:#1d1d1f">📁 ' + MONTHS[g.m - 1] + ' ' + faNum(g.y, 0) + ' <span style="font-weight:400;color:#6b6b70;font-size:12px">(' + faNum(g.items.length, 0) + ' رسید)</span></summary>' +
-        g.items.map(e => '<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #f4f4f5;font-size:13px"><div style="flex:1"><b>#' + esc(e.no) + '</b> · ' + esc(e.who) + '<div style="font-size:11px;color:#6b6b70">' + faDate(e.date) + ' · ' + e.sub + '</div></div><button class="btn btn-outline btn-sm" data-rec-kind="' + esc(e.kind) + '" data-rec-id="' + esc(e.id) + '" onclick="recOpen(\'' + escJsAttr(e.kind) + '\',\'' + escJsAttr(e.id) + '\')">باز کردن</button></div>').join('') + '</details>';
-    }).join('') : '<div class="empty">رسیدی پیدا نشد</div>';
+        g.items.map(e => '<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #f4f4f5;font-size:13px"><div style="flex:1"><b>#' + esc(e.no) + '</b> · ' + esc(e.who) + '<div style="font-size:11px;color:#6b6b70">' + faDate(e.date) + ' · ' + e.sub + '</div></div><button class="btn btn-outline btn-sm" onclick="recOpen(\'' + e.kind + '\',\'' + e.id + '\')">باز کردن</button></div>').join('') + '</details>';
+    }).join('') : '<div class="empty">رسیدی پیدا نشد</div>');
+    const s = $('recSearch'); if (s) s.addEventListener('input', renderArchive);
   }
   window.recSwitch = function (v) { recView = v; renderArchive(); };
   window.recOpen = function (kind, id) { if (kind === 'out') openWaybillView(id); else incView(id); };
@@ -681,29 +609,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     addRegistryCard_(); addIncomingFields_(); mountArchive_(); mountFull_();
     const oldLoad = window.renderAll;
-    window.renderAll = function () {
-      const r = oldLoad.apply(this, arguments);
-      try {
-        const moreTab = $('tab-more');
-        if (!moreTab || moreTab.classList.contains('active')) renderDriverRegistry();
-        const wbTab = $('tab-waybills');
-        if ($('recArchive') && (!wbTab || wbTab.classList.contains('active'))) renderArchive();
-      } catch (e) {}
-      return r;
-    };
-    const oldSt = window.switchTab;
-    if (typeof oldSt === 'function' && !oldSt.__v28Wrapped) {
-      window.switchTab = function (tab) {
-        const r = oldSt.apply(this, arguments);
-        try {
-          if (tab === 'waybills') { mountArchive_(); renderArchive(); }
-          if (tab === 'more') renderDriverRegistry();
-          if (tab === 'inventory') addIncomingFields_();
-        } catch (e) {}
-        return r;
-      };
-      window.switchTab.__v28Wrapped = true;
-    }
+    window.renderAll = function () { oldLoad(); try { renderDriverRegistry(); if ($('recArchive')) renderArchive(); } catch (e) {} };
     const tabs = document.querySelectorAll('[onclick*="switchTab"]');
     tabs.forEach(t => t.addEventListener('click', () => setTimeout(() => { mountArchive_(); addIncomingFields_(); }, 0)));
   });
@@ -740,15 +646,11 @@
   // در بایگانی: کنار هر حواله‌ی خروجی، دکمه‌ی حذف
   function decorateArchive() {
     document.querySelectorAll('#recArchive button').forEach(b => {
-      let id = (b.dataset && b.dataset.recKind === 'out') ? (b.dataset.recId || '') : '';
-      if (!id) {
-        const oc = b.getAttribute('onclick') || '';
-        const m = oc.match(/recOpen\('out','([^']+)'\)/);
-        if (m) id = m[1];
-      }
-      if (!id || (b.nextElementSibling && b.nextElementSibling.dataset && b.nextElementSibling.dataset.del)) return;
+      const oc = b.getAttribute('onclick') || '';
+      const m = oc.match(/recOpen\('out','([^']+)'\)/);
+      if (!m || b.nextElementSibling && b.nextElementSibling.dataset && b.nextElementSibling.dataset.del) return;
       const d = document.createElement('button'); d.className = 'btn btn-outline btn-sm'; d.dataset.del = '1'; d.style.cssText = 'color:#b91c1c;border-color:#fca5a5;margin-right:4px'; d.textContent = 'حذف';
-      d.onclick = () => removeWaybillCompletely(id, () => { if (window.renderArchive) window.renderArchive(); });
+      d.onclick = () => removeWaybillCompletely(m[1], () => { if (window.renderArchive) window.renderArchive(); });
       b.parentElement.insertBefore(d, b.nextSibling);
     });
   }
@@ -1077,7 +979,7 @@
   function buildPublicPayload(hours) {
     const exp = Date.now() + hours * 3600 * 1000;
     const rows = (state.items || [])
-      .filter(i => !i.archived && Number(i.stockM2) > 0)
+      .filter(i => Number(i.stockM2) > 0)
       .map(i => ({
         c: String(i.code || ''),
         n: String(i.name || ''),
@@ -1095,10 +997,9 @@
 
   function encodeShare(obj) {
     const json = JSON.stringify(obj);
-    const bytes = new TextEncoder().encode(json);
-    let bin = '';
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    // unicode-safe base64
+    const b64 = btoa(unescape(encodeURIComponent(json)));
+    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
   window.createPublicInventoryLink = function (hours) {
@@ -1354,7 +1255,7 @@
             '<div><b>#' + esc(wb.no) + '</b> — ' + esc(wb.customer || '') +
             '<div class="meta">' + (typeof faDate === 'function' ? faDate(wb.date) : wb.date) +
             ' · مانده ' + t.remain + ' کارتن از ' + t.totalCartons + ' (' + pct + '%)</div></div>' +
-            '<button class="btn btn-primary btn-sm" type="button" onclick="event.stopPropagation();switchTab(\'loading\');setTimeout(function(){ if(window.openLoadModal) openLoadModal(\'' + escJsAttr(wb.id) + '\'); else if(window.openTripModal) openTripModal(\'' + escJsAttr(wb.id) + '\'); }, 50)">بارگیری</button>' +
+            '<button class="btn btn-primary btn-sm" type="button" onclick="event.stopPropagation();switchTab(\'loading\');setTimeout(function(){ if(window.openLoadModal) openLoadModal(\'' + wb.id + '\'); else if(window.openTripModal) openTripModal(\'' + wb.id + '\'); }, 50)">بارگیری</button>' +
             '</div>';
         })
       ) : '<div style="margin-top:10px;font-size:13px;color:#15803d">✓ حواله مانده‌داری برای بارگیری نیست</div>') +
@@ -1366,7 +1267,7 @@
             '<div><b>' + esc(it.name) + '</b> <span class="meta">' + esc(it.code) + ' · ' + esc(it.size) + '</span>' +
             '<div class="meta">موجود ' + (typeof faNum === 'function' ? faNum(it.stockM2) : it.stockM2) +
             ' متر — حداقل ' + min + '</div></div>' +
-            '<button class="btn btn-outline btn-sm" type="button" onclick="event.stopPropagation();goItem && goItem(\'' + escJsAttr(it.code) + '\')">برو</button>' +
+            '<button class="btn btn-outline btn-sm" type="button" onclick="event.stopPropagation();goItem && goItem(\'' + esc(it.code) + '\')">برو</button>' +
             '</div>';
         })
       ) : '') +
@@ -1541,151 +1442,33 @@
   }
 
   /* ---------- ۵) قفل عملیات حساس ---------- */
-  const PIN_STORAGE_KEY = 'amin_ops_pin';
-  const PIN_LABELS = {
-    deleteWaybill: 'حذف حواله',
-    deleteItem: 'حذف کالا',
-    deleteIncoming: 'حذف رسید ورودی',
-    deleteReturn: 'حذف برگشتی',
-    removeWaybillCompletely: 'حذف کامل حواله',
-    cloudPush: 'ارسال اطلاعات به سرور',
-    clearAllData: 'پاک کردن همهٔ داده‌ها',
-    restoreJSON: 'بازیابی فایل پشتیبان (JSON)',
-    handleExcelImport: 'ورود موجودی از اکسل'
-  };
-  let __pinVerifiedDepth = 0;
-
-  function normPinDigits_(s) {
-    const raw = String(s == null ? '' : s).trim();
-    if (typeof window.toEnNum === 'function') return window.toEnNum(raw).trim();
-    return raw
-      .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
-      .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660));
-  }
-
-  function sha256Hex_(str) {
-    const bytes = (typeof TextEncoder !== 'undefined')
-      ? new TextEncoder().encode(String(str))
-      : Uint8Array.from(unescape(encodeURIComponent(String(str))), c => c.charCodeAt(0));
-    const K = [
-      0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
-      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
-      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
-      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
-      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
-      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
-      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
-      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
-    ];
-    let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
-    let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
-    const bitLen = bytes.length * 8;
-    const padLen = ((bytes.length + 9 + 63) & ~63);
-    const buf = new Uint8Array(padLen);
-    buf.set(bytes);
-    buf[bytes.length] = 0x80;
-    const dv = new DataView(buf.buffer);
-    dv.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000), false);
-    dv.setUint32(padLen - 4, bitLen >>> 0, false);
-    const W = new Uint32Array(64);
-    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
-    for (let off = 0; off < padLen; off += 64) {
-      for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4, false);
-      for (let i = 16; i < 64; i++) {
-        const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
-        const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
-        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
-      }
-      let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
-      for (let i = 0; i < 64; i++) {
-        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-        const ch = (e & f) ^ ((~e) & g);
-        const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
-        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-        const maj = (a & b) ^ (a & c) ^ (b & c);
-        const t2 = (S0 + maj) >>> 0;
-        h = g; g = f; f = e; e = (d + t1) >>> 0;
-        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
-      }
-      h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
-      h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
-    }
-    return [h0, h1, h2, h3, h4, h5, h6, h7].map(v => v.toString(16).padStart(8, '0')).join('');
-  }
-
-  function safeEq_(a, b) {
-    const sa = String(a || ''), sb = String(b || '');
-    if (sa.length !== sb.length) return false;
-    let diff = 0;
-    for (let i = 0; i < sa.length; i++) diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
-    return diff === 0;
-  }
-
-  function makePinSalt_() {
-    const arr = new Uint8Array(12);
-    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
-      window.crypto.getRandomValues(arr);
-    } else {
-      for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
-    }
-    return Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  function hashPin_(pin, salt) {
-    const s = salt || makePinSalt_();
-    return 'sha256$' + s + '$' + sha256Hex_(s + ':' + pin);
-  }
-
   function getPin() {
-    return localStorage.getItem(PIN_STORAGE_KEY) || '';
+    return localStorage.getItem('amin_ops_pin') || '';
   }
   function setPin(pin) {
-    if (!pin) localStorage.removeItem(PIN_STORAGE_KEY);
-    else localStorage.setItem(PIN_STORAGE_KEY, hashPin_(normPinDigits_(pin)));
-  }
-  function verifyPin_(entered) {
-    const stored = getPin();
-    if (!stored) return true;
-    const norm = normPinDigits_(entered);
-    if (!norm) return false;
-    if (stored.startsWith('sha256$')) {
-      const parts = stored.split('$');
-      if (parts.length !== 3 || !parts[1] || !parts[2]) return false;
-      return safeEq_(sha256Hex_(parts[1] + ':' + norm), parts[2]);
-    }
-    // مهاجرت خودکار رمز متنی نسخه‌های قدیمی به هش SHA-256 پس از تأیید موفق
-    if (safeEq_(norm, normPinDigits_(stored))) {
-      try { setPin(norm); } catch (e) {}
-      return true;
-    }
-    return false;
+    if (!pin) localStorage.removeItem('amin_ops_pin');
+    else localStorage.setItem('amin_ops_pin', String(pin));
   }
 
-  window.askOpsPin = function (title, onOk, onCancel) {
-    const stored = getPin();
-    if (!stored) return typeof onOk === 'function' ? onOk() : undefined; // بدون رمز ← اجرای هم‌زمان
+  window.askOpsPin = function (title, onOk) {
+    const pin = getPin();
+    if (!pin) { onOk(); return; } // no pin configured → free
     const ov = document.createElement('div');
     ov.className = 'pin-overlay';
     ov.innerHTML = '<div class="pin-box">' +
-      '<div class="pin-title" style="font-weight:700;color:#1d1d1f;margin-bottom:8px"></div>' +
+      '<div style="font-weight:700;color:#1d1d1f;margin-bottom:8px">' + (title || 'تأیید عملیات') + '</div>' +
       '<p style="font-size:13px;color:#6b6b70;margin:0 0 10px">برای ادامه، رمز کوتاه انبار را وارد کنید.</p>' +
       '<input id="opsPinInput" type="password" inputmode="numeric" maxlength="8" placeholder="رمز" style="width:100%;padding:12px;font-size:18px;letter-spacing:4px;text-align:center" />' +
       '<div style="display:flex;gap:8px;margin-top:12px">' +
       '<button class="btn btn-primary" style="flex:1" id="opsPinOk">تأیید</button>' +
       '<button class="btn btn-outline" style="flex:1" id="opsPinCancel">انصراف</button></div></div>';
-    const titleEl = ov.querySelector('.pin-title');
-    if (titleEl) titleEl.textContent = String(title || 'تأیید عملیات');
     document.body.appendChild(ov);
     const input = ov.querySelector('#opsPinInput');
-    setTimeout(() => { try { input.focus(); } catch (e) {} }, 50);
-    const done = ok => {
-      ov.remove();
-      if (ok) { if (typeof onOk === 'function') onOk(); }
-      else if (typeof onCancel === 'function') onCancel();
-    };
+    setTimeout(() => input.focus(), 50);
+    const done = ok => { ov.remove(); if (ok) onOk(); };
     ov.querySelector('#opsPinCancel').onclick = () => done(false);
     ov.querySelector('#opsPinOk').onclick = () => {
-      if (verifyPin_(input.value)) done(true);
+      if (input.value === pin) done(true);
       else { toast('رمز اشتباه است'); input.value = ''; input.focus(); }
     };
     input.addEventListener('keydown', e => { if (e.key === 'Enter') ov.querySelector('#opsPinOk').click(); });
@@ -1695,26 +1478,10 @@
   function guard(fnName) {
     const orig = window[fnName];
     if (typeof orig !== 'function' || orig.__pinGuarded) return;
-    const isFileEvent = fnName === 'restoreJSON' || fnName === 'handleExcelImport';
     window[fnName] = function () {
       const args = arguments;
       const self = this;
-      if (!getPin() || __pinVerifiedDepth > 0) {
-        return orig.apply(self, args);
-      }
-      const label = PIN_LABELS[fnName] || 'عملیات حساس';
-      const fileInp = isFileEvent && args[0] && args[0].target ? args[0].target : null;
-      return askOpsPin(
-        'تأیید: ' + label,
-        function () {
-          __pinVerifiedDepth++;
-          try { return orig.apply(self, args); }
-          finally { __pinVerifiedDepth--; }
-        },
-        function () {
-          if (fileInp && 'value' in fileInp) { try { fileInp.value = ''; } catch (e) {} }
-        }
-      );
+      askOpsPin('تأیید: ' + fnName, function () { orig.apply(self, args); });
     };
     window[fnName].__pinGuarded = true;
   }
@@ -1728,7 +1495,7 @@
     const has = !!getPin();
     card.innerHTML =
       '<h3>قفل عملیات حساس</h3>' +
-      '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">حذف اسناد/کالا، پاک‌سازی، بازیابی پشتیبان، ورود اکسل و ارسال به سرور با رمز کوتاه محلی (هش SHA-256) محافظت می‌شود. رمز فقط روی همین دستگاه است.</p>' +
+      '<p style="font-size:12px;color:var(--muted);margin:0 0 8px">حذف حواله/کالا و ارسال به سرور با رمز کوتاه محلی محافظت می‌شود. رمز فقط روی همین گوشی است.</p>' +
       '<div style="font-size:13px;margin-bottom:8px">وضعیت: <b id="opsPinStatus">' + (has ? 'فعال' : 'خاموش') + '</b></div>' +
       '<div class="row"><input id="opsPinNew" type="password" inputmode="numeric" maxlength="8" placeholder="رمز جدید (۴ تا ۸ رقم)" /></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
@@ -1738,33 +1505,22 @@
   }
 
   window.saveOpsPin = function () {
-    const v = normPinDigits_($('opsPinNew') && $('opsPinNew').value || '');
+    const v = ($('opsPinNew') && $('opsPinNew').value || '').trim();
     if (!/^\d{4,8}$/.test(v)) { toast('رمز باید ۴ تا ۸ رقم باشد'); return; }
-    const commit = function () {
-      setPin(v);
-      if ($('opsPinNew')) $('opsPinNew').value = '';
-      const st = $('opsPinStatus'); if (st) st.textContent = 'فعال';
-      toast('قفل عملیات فعال شد');
-    };
-    if (getPin()) askOpsPin('تأیید رمز فعلی برای تغییر رمز', commit);
-    else commit();
+    setPin(v);
+    if ($('opsPinNew')) $('opsPinNew').value = '';
+    const st = $('opsPinStatus'); if (st) st.textContent = 'فعال';
+    toast('قفل عملیات فعال شد');
   };
   window.clearOpsPin = function () {
-    if (!getPin()) { toast('قفل عملیات از قبل خاموش است'); return; }
-    askOpsPin('تأیید رمز فعلی برای خاموش کردن قفل', function () {
-      if (!confirm('قفل عملیات خاموش شود؟')) return;
-      setPin('');
-      const st = $('opsPinStatus'); if (st) st.textContent = 'خاموش';
-      toast('قفل خاموش شد');
-    });
+    if (!confirm('قفل عملیات خاموش شود؟')) return;
+    setPin('');
+    const st = $('opsPinStatus'); if (st) st.textContent = 'خاموش';
+    toast('قفل خاموش شد');
   };
 
   function applyGuards() {
-    [
-      'deleteWaybill', 'deleteItem', 'deleteIncoming', 'deleteReturn',
-      'removeWaybillCompletely', 'cloudPush',
-      'clearAllData', 'restoreJSON', 'handleExcelImport'
-    ].forEach(guard);
+    ['deleteWaybill', 'deleteItem', 'deleteIncoming', 'removeWaybillCompletely', 'cloudPush'].forEach(guard);
   }
 
   /* ---------- wire renderAll / switchTab ---------- */
@@ -1773,12 +1529,7 @@
     if (typeof orig === 'function' && !orig.__tqWrapped) {
       window.renderAll = function () {
         const r = orig.apply(this, arguments);
-        try {
-          const invTab = $('tab-inventory');
-          if (!invTab || invTab.classList.contains('active')) {
-            renderTodayQueue(); highlightLowStockRows();
-          }
-        } catch (e) {}
+        try { renderTodayQueue(); highlightLowStockRows(); } catch (e) {}
         return r;
       };
       window.renderAll.__tqWrapped = true;
@@ -1788,7 +1539,7 @@
       window.switchTab = function (tab) {
         const r = st.apply(this, arguments);
         try {
-          if (tab === 'inventory') { renderTodayQueue(); highlightLowStockRows(); }
+          if (tab === 'inventory') renderTodayQueue();
           if (tab === 'newwaybill') mountCustomerSuggest();
           if (tab === 'settings') mountPinSettings();
         } catch (e) {}
@@ -2130,8 +1881,7 @@
     if (typeof o === 'function' && !o.__brandUx) {
       window.renderAll = function () {
         const r = o.apply(this, arguments);
-        const inv = $('tab-inventory');
-        if (!inv || inv.classList.contains('active')) refreshBrandUX();
+        refreshBrandUX();
         return r;
       };
       window.renderAll.__brandUx = true;
@@ -2261,13 +2011,7 @@
 
     box.innerHTML =
       '<div class="dash-wrap">' +
-      '<div class="dash-hero"><div class="dash-hero-top"><span class="dash-eyebrow">مرکز عملیات انبار</span><span class="dash-live"><i></i> زنده</span></div><h2>' + brandTitle() + '</h2><p>' + dateLabel + ' · نمای کلی موجودی، حواله و هشدارها</p><div class="dash-hero-foot"><span>امروز چه چیزی را جلو ببریم؟</span><button type="button" class="dash-assist-btn" onclick="var a=document.getElementById(\'aiFab\');if(a)a.click()">✦ راهنمای امین</button></div></div>' +
-      '<div class="dash-quick-grid">' +
-      '<button type="button" class="dash-quick quick-in" onclick="switchTab(\'inventory\');setTimeout(function(){var e=document.getElementById(\'inventoryEntryPanel\');if(e)e.scrollIntoView({behavior:\'smooth\',block:\'start\'});},80)"><span class="dash-quick-icon">↙</span><span><b>ورود کالا</b><small>ثبت رسید جدید</small></span></button>' +
-      '<button type="button" class="dash-quick quick-out" onclick="switchTab(\'newwaybill\')"><span class="dash-quick-icon">↗</span><span><b>خروج کالا</b><small>حواله تازه</small></span></button>' +
-      '<button type="button" class="dash-quick quick-scan" onclick="openScanner()"><span class="dash-quick-icon">⌗</span><span><b>اسکن سریع</b><small>پیدا کردن کالا</small></span></button>' +
-      '<button type="button" class="dash-quick quick-map" onclick="switchTab(\'more\');setTimeout(function(){var e=document.getElementById(\'more-whmap\');if(e)e.scrollIntoView({behavior:\'smooth\',block:\'start\'});},80)"><span class="dash-quick-icon">⌖</span><span><b>نقشه انبار</b><small>جایگاه‌ها</small></span></button>' +
-      '</div>' +
+      '<div class="dash-hero"><h2>' + brandTitle() + '</h2><p>' + dateLabel + ' · نمای کلی موجودی، حواله و هشدارها</p></div>' +
       '<div class="dash-kpis">' +
       '<div class="dash-kpi"><div class="k">موجودی کل</div><div class="v">' + fa0(m.totalM2) + '</div><div class="s">متر مربع · ' + fa0(m.skus) + ' کالا</div></div>' +
       '<div class="dash-kpi ' + (m.openLoad.length ? 'warn' : 'ok') + '"><div class="k">مانده بارگیری</div><div class="v">' + fa0(m.openLoad.length) + '</div><div class="s">حواله باز</div></div>' +
@@ -2460,13 +2204,12 @@
       '<div style="font-size:12px;color:#6b6b70;margin:8px 0">' + fa0(list.length) + ' راننده' + (fc||fv ? ' (فیلتر)' : '') + '</div>' +
       (list.length ? list.map(d => {
         const star = topIds.has(d.id);
-        const phone = String(d.phone || '').replace(/[^0-9+*#()-]/g, '');
+        const phone = String(d.phone || '').replace(/\s/g, '');
         const tel = phone ? ('tel:' + phone) : '';
         const sms = phone ? ('sms:' + phone) : '';
         const lastTxt = d._last
           ? ('آخرین بار: ' + (typeof faDate === 'function' ? faDate(d._last) : d._last) + (d._month ? ' · این ماه ' + d._month + ' سفر' : ''))
           : 'هنوز در بارگیری ثبت نشده';
-        const did = typeof escJsAttr === 'function' ? escJsAttr(d.id) : esc_(d.id);
         return '<div class="drv-card' + (star ? ' star' : '') + '">' +
           '<div class="drv-top">' +
           '<div class="drv-avatar">' + esc_(initial(d.name)) + '</div>' +
@@ -2478,11 +2221,11 @@
           '<div class="drv-last">' + lastTxt + '</div>' +
           '</div></div>' +
           '<div class="drv-actions">' +
-          (tel ? '<a class="btn btn-primary btn-sm" href="' + esc_(tel) + '">📞 تماس</a>' : '') +
-          (sms ? '<a class="btn btn-outline btn-sm" href="' + esc_(sms) + '">💬 پیام</a>' : '') +
-          '<button type="button" class="btn btn-outline btn-sm" onclick="copyDriverCard(\'' + did + '\')">کپی</button>' +
-          '<button type="button" class="btn btn-outline btn-sm" onclick="drvEdit(\'' + did + '\')">ویرایش</button>' +
-          '<button type="button" class="btn btn-outline btn-sm" onclick="drvDelete(\'' + did + '\')">حذف</button>' +
+          (tel ? '<a class="btn btn-primary btn-sm" href="' + tel + '">📞 تماس</a>' : '') +
+          (sms ? '<a class="btn btn-outline btn-sm" href="' + sms + '">💬 پیام</a>' : '') +
+          '<button type="button" class="btn btn-outline btn-sm" onclick="copyDriverCard(\'' + d.id + '\')">کپی</button>' +
+          '<button type="button" class="btn btn-outline btn-sm" onclick="drvEdit(\'' + d.id + '\')">ویرایش</button>' +
+          '<button type="button" class="btn btn-outline btn-sm" onclick="drvDelete(\'' + d.id + '\')">حذف</button>' +
           '</div></div>';
       }).join('') : '<div class="empty">راننده‌ای پیدا نشد</div>');
 
@@ -2627,44 +2370,30 @@
     d.classList.add('pulse');
   }
 
-  // wrap saveState to pulse indicator only when save succeeds
+  // wrap saveState to pulse indicator
   function hookSave() {
     const o = window.saveState;
     if (typeof o !== 'function' || o.__reliab) return;
     window.saveState = function () {
       const r = o.apply(this, arguments);
-      if (r !== false) {
-        window.__stateDirty = false;
-        try { flashSaved(); } catch (e) {}
-      } else {
-        window.__stateDirty = true;
-      }
+      try { flashSaved(); } catch (e) {}
       return r;
     };
     window.saveState.__reliab = true;
-  }
-
-  function flushStateIfDirty_() {
-    let unsavedFlag = false;
-    try { unsavedFlag = localStorage.getItem('amin_unsaved_v1') === '1'; } catch (e) {}
-    if (!window.__stateDirty && !unsavedFlag) return;
-    try { if (typeof saveState === 'function') saveState(); } catch (e) {}
   }
 
   // Service Worker update prompt
   function watchSW() {
     if (!('serviceWorker' in navigator)) return;
     let refreshing = false;
-    let userApprovedUpdate = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (refreshing || !userApprovedUpdate) return;
+      if (refreshing) return;
       refreshing = true;
-      window.location.reload();
+      // soft reload after new SW takes control when user clicked update
     });
 
-    const attach = (reg) => {
-      if (!reg || reg.__swWatched) return;
-      reg.__swWatched = true;
+    navigator.serviceWorker.getRegistration().then(reg => {
+      if (!reg) return;
       const showBar = (worker) => {
         let bar = $('swUpdateBar');
         if (!bar) {
@@ -2673,18 +2402,12 @@
           bar.className = 'sw-update-bar';
           bar.innerHTML = '<span>نسخه جدید برنامه آماده است</span><button type="button" id="swUpdateBtn">بروزرسانی</button>';
           document.body.appendChild(bar);
-        }
-        const btn = bar.querySelector('#swUpdateBtn');
-        if (btn) {
-          btn.onclick = () => {
-            userApprovedUpdate = true;
+          bar.querySelector('#swUpdateBtn').onclick = () => {
             if (worker && worker.state === 'installed') {
-              try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
-              setTimeout(() => { if (!refreshing) { refreshing = true; window.location.reload(); } }, 800);
-            } else {
-              refreshing = true;
-              window.location.reload();
+              worker.postMessage && worker.postMessage({ type: 'SKIP_WAITING' });
             }
+            // force activate path used by our SW (skipWaiting already on install)
+            window.location.reload();
           };
         }
         bar.classList.add('show');
@@ -2702,13 +2425,8 @@
       });
 
       // periodic check while page open
-      setInterval(() => { try { reg.update().catch(err => console.warn('[SW] update check failed', err)); } catch (e) {} }, 15 * 60 * 1000);
-    };
-
-    navigator.serviceWorker.getRegistration().then(reg => {
-      if (reg) attach(reg);
-      else if (navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(attach).catch(() => {});
-    }).catch(err => console.warn('[SW] getRegistration failed', err));
+      setInterval(() => { try { reg.update(); } catch (e) {} }, 15 * 60 * 1000);
+    });
   }
 
   // Online / offline
@@ -2720,21 +2438,26 @@
     } catch (e) {}
   });
 
-  // When tab becomes visible again: quiet health check; when hidden: flush only if dirty/unsaved
+  // When tab becomes visible again: quiet health check
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      flushStateIfDirty_();
-      return;
-    }
     if (document.visibilityState !== 'visible') return;
     if (!navigator.onLine) setOfflineUI(true);
     try {
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistration().then(r => r && r.update().catch(() => {}));
+        navigator.serviceWorker.getRegistration().then(r => r && r.update());
       }
     } catch (e) {}
   });
-  window.addEventListener('pagehide', flushStateIfDirty_);
+
+  // Safety: flush state on page hide (mobile backgrounding)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      try { if (typeof saveState === 'function') saveState(); } catch (e) {}
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    try { if (typeof saveState === 'function') saveState(); } catch (e) {}
+  });
 
   document.addEventListener('DOMContentLoaded', () => {
     hookSave();
@@ -3081,7 +2804,7 @@ window.unitToCartons_ = unitToCartons_;
   });
 })();
 
-/* ===== v5.9.1 — بررسی سلامت داده‌ی انبار (فقط گزارش، بدون تغییر داده) ===== */
+/* ===== v5.9.1 — بررسی 건강 داده‌ی انبار (فقط گزارش، بدون تغییر داده) ===== */
 (function () {
   'use strict';
   const esc_ = s => (typeof esc === 'function' ? esc(s) : String(s == null ? '' : s));
@@ -3115,9 +2838,9 @@ window.unitToCartons_ = unitToCartons_;
         '✅ هیچ ایرادی پیدا نشد.<br><span style="font-size:12px">' + fa0_((state.items || []).length) + ' کالا · ' +
         fa0_((state.waybills || []).length) + ' حواله · ' + fa0_((state.incomings || []).length) + ' رسید ورودی بررسی شد.</span></div>'
       : '<div style="font-size:13px;margin-bottom:8px">' +
-        (errors.length ? '<b class="hc-sum-err">' + fa0_(errors.length) + ' خطا</b>' : '') +
+        (errors.length ? '<b style="color:#8f1d2c">' + fa0_(errors.length) + ' خطا</b>' : '') +
         (errors.length && warns.length ? ' · ' : '') +
-        (warns.length ? '<b class="hc-sum-warn">' + fa0_(warns.length) + ' هشدار</b>' : '') + '</div>' +
+        (warns.length ? '<b style="color:#7a4d05">' + fa0_(warns.length) + ' هشدار</b>' : '') + '</div>' +
         errors.map(rowHtml_).join('') + warns.map(rowHtml_).join('');
 
     const ov = document.createElement('div');

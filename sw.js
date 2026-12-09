@@ -1,4 +1,4 @@
-const CACHE = 'amin-anbar-v5.12.1';
+const CACHE = 'amin-anbar-v5.9.10';
 const FILES = [
   './',
   './index.html',
@@ -6,14 +6,13 @@ const FILES = [
   './app.js',
   './addons.js',
   './scanner.js',
-  './assistant.js',
   './html5-qrcode.min.js',
   './logo.js',
+  './amin-logo.jpg',
   './amin-emblem.png',
   './cloud-config.js',
   './lib/health.js',
   './lib/stock.js',
-  './lib/assistant.js',
   './manifest.json',
   './viewer.html',
   './share.html',
@@ -24,12 +23,8 @@ const FILES = [
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE).then(async (cache) => {
-      await Promise.all(FILES.map((url) =>
-        cache.add(url).catch((err) => {
-          console.warn('[SW] precache failed:', url, err && err.message ? err.message : err);
-        })
-      ));
-    })
+      await Promise.all(FILES.map((url) => cache.add(url).catch(() => {})));
+    }).then(() => self.skipWaiting())
   );
 });
 
@@ -38,9 +33,6 @@ self.addEventListener('activate', (e) => {
     caches.keys()
       .then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
-      .catch((err) => {
-        console.warn('[SW] activate cleanup failed:', err && err.message ? err.message : err);
-      })
   );
 });
 
@@ -52,20 +44,17 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
 
   e.respondWith(
     fetch(e.request).then((res) => {
       if (res && res.ok && res.type === 'basic') {
         const copy = res.clone();
-        caches.open(CACHE)
-          .then((c) => c.put(e.request, copy))
-          .catch((err) => console.warn('[SW] cache put failed:', e.request.url, err && err.message ? err.message : err));
+        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
       }
       return res;
     }).catch(() =>
       caches.match(e.request).then((m) =>
-        m || (e.request.mode === 'navigate' ? caches.match('./index.html') : Promise.reject(new Error('offline')))
+        m || (e.request.mode === 'navigate' ? caches.match('./index.html') : Promise.reject())
       )
     )
   );
