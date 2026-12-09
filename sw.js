@@ -1,6 +1,5 @@
-const CACHE = 'amin-anbar-v5.12.1-signature-r2';
+const CACHE = 'amin-anbar-v5.12.1';
 const FILES = [
-  './signature.css', './signature.js', './fonts/Estedad.ttf', './fonts/Vazirmatn-Regular.ttf', './fonts/Vazirmatn-Bold.ttf',
   './',
   './index.html',
   './styles.css',

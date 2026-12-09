@@ -3290,22 +3290,22 @@
     async function renderHtmlToJpeg_(html) {
       const W = 794;
       const host = document.createElement('div');
-      host.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + W + 'px;background:#ffffff;color:#172b35;direction:rtl;';
+      host.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + W + 'px;background:#131315;color:#f4f0e6;direction:rtl;';
       host.innerHTML = html; document.body.appendChild(host);
       await new Promise(r => setTimeout(r, 120));
       const H = Math.max(200, Math.ceil(host.scrollHeight)); document.body.removeChild(host);
       const parsed = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html').body.firstElementChild;
       parsed.classList.add('pdf-dark-root');
       const darkStyle = document.createElement('style');
-      darkStyle.textContent = '.pdf-dark-root,.pdf-dark-root *{background-color:#ffffff!important;color:#172b35!important;border-color:#c5cdd1!important}.pdf-dark-root th{background:#edf1f3!important;color:#203e4f!important}.pdf-dark-root .lh,.pdf-dark-root .lh *{background-color:#ffffff!important;color:#203e4f!important}.pdf-dark-root .lh{border-radius:0!important;border-bottom:2px solid #81949e!important}.pdf-dark-root img{background:transparent!important}';
+      darkStyle.textContent = '.pdf-dark-root,.pdf-dark-root *{background-color:#131315!important;color:#f4f0e6!important;border-color:#3d3d42!important}.pdf-dark-root th{background:#1f1f22!important;color:#edce76!important}.pdf-dark-root .lh,.pdf-dark-root .lh *{background-color:#131315!important;color:#e9c46a!important}.pdf-dark-root .lh{border-radius:0!important;border-bottom:2px solid #c9a227!important}.pdf-dark-root img{background:transparent!important}';
       parsed.insertBefore(darkStyle, parsed.firstChild);
       const inner = new XMLSerializer().serializeToString(parsed);
-      const xhtml = '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + W + 'px;height:' + H + 'px;background:#ffffff;direction:rtl;font-family:Vazirmatn,Tahoma,Arial,sans-serif;color:#172b35;">' + inner + '</div>';
+      const xhtml = '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + W + 'px;height:' + H + 'px;background:#131315;direction:rtl;font-family:Vazirmatn,Tahoma,Arial,sans-serif;color:#f4f0e6;">' + inner + '</div>';
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"><foreignObject x="0" y="0" width="' + W + '" height="' + H + '">' + xhtml + '</foreignObject></svg>';
       const img = new Image();
       await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('رندر گزارش ناموفق بود')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
       const S = 2, cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
-      const ctx = cv.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+      const ctx = cv.getContext('2d'); ctx.fillStyle = '#131315'; ctx.fillRect(0, 0, cv.width, cv.height);
       ctx.scale(S, S); ctx.drawImage(img, 0, 0, W, H);
       const jpeg = await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('تبدیل تصویر ناموفق بود')), 'image/jpeg', 0.92));
       return { bytes: new Uint8Array(await jpeg.arrayBuffer()), pw: cv.width, ph: cv.height, W: W, H: H };
