@@ -225,7 +225,10 @@
           '<path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>' +
         '</svg>' +
         '<span>دستیار</span>';
-      fab.addEventListener('click', toggle);
+      fab.addEventListener('click', function () { if (ctx.dragMoved) return; toggle(); });
+      makeDraggable_(fab, fab, FAB_POS_KEY);
+      var fp = loadPos_(FAB_POS_KEY);
+      if (fp) placeEl_(fab, fp);
       document.body.appendChild(fab);
     }
 
@@ -236,7 +239,7 @@
       sheet.className = 'ai-sheet-backdrop no-print';
       sheet.style.display = 'none';
       sheet.setAttribute('role', 'dialog');
-      sheet.setAttribute('aria-modal', 'true');
+      sheet.setAttribute('aria-modal', 'false');
       sheet.setAttribute('aria-label', 'دستیار هوشمند انبار امین');
       sheet.innerHTML =
         '<div class="ai-sheet">' +
@@ -247,6 +250,7 @@
             '</div>' +
             '<div class="ai-head-acts">' +
               '<button type="button" class="ai-icon-btn" id="aiClearBtn" title="پاک کردن گفتگو">پاک</button>' +
+              '<button type="button" class="ai-icon-btn" id="aiMinBtn" title="کوچک کردن" aria-label="کوچک کردن">–</button>' +
               '<button type="button" class="ai-icon-btn ai-close-btn" id="aiCloseBtn" aria-label="بستن">×</button>' +
             '</div>' +
           '</div>' +
@@ -284,8 +288,11 @@
           '</form>' +
         '</div>';
 
-      sheet.addEventListener('click', function (e) {
-        if (e.target === sheet) close();
+      // پنجرهٔ شناور (غیرمودال): کلیک بیرون از آن به صفحهٔ اصلی می‌رسد و بسته نمی‌شود
+      var panel = sheet.querySelector('.ai-sheet');
+      makeDraggable_(panel, sheet.querySelector('.ai-head'), POS_KEY);
+      sheet.querySelector('#aiMinBtn').addEventListener('click', function () {
+        panel.classList.toggle('collapsed');
       });
       sheet.querySelector('#aiCloseBtn').addEventListener('click', close);
       sheet.querySelector('#aiClearBtn').addEventListener('click', function () {
@@ -293,7 +300,7 @@
       });
       sheet.querySelector('#aiGoWbBtn').addEventListener('click', function () {
         if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
-        close();
+        dock_();
       });
       sheet.querySelector('#aiExitModeBtn').addEventListener('click', function () {
         setMode_('idle');
@@ -303,7 +310,7 @@
         var btn = e.target.closest('.ai-chip');
         if (!btn) return;
         var cmd = btn.getAttribute('data-cmd');
-        if (cmd) ask(cmd);
+        if (cmd) ask(cmd, { command: true });
       });
       sheet.querySelector('#aiForm').addEventListener('submit', function (e) {
         e.preventDefault();
@@ -413,6 +420,7 @@
     div.innerHTML = engineTagHtml_(ctx.activeEngineTag) + html;
     box.appendChild(div);
     scrollBottom_();
+    refreshChips_(false);
     return div;
   }
 
@@ -694,6 +702,7 @@
         '<div class="ai-acts">' +
           '<button type="button" class="ai-btn" data-action="wb-goto-form">مشاهده فرم</button>' +
           (canSubmit ? '<button type="button" class="ai-btn ai-btn-primary" data-action="wb-confirm-save">تأیید و ثبت حواله</button>' : '') +
+          (!showSubmit && st.empty.length ? '<button type="button" class="ai-btn ai-btn-gold" data-action="wiz-continue">پر کردن یکی‌یکی</button>' : '') +
           '<button type="button" class="ai-btn" data-action="wb-clear-form">پاک کردن فرم</button>' +
         '</div>' +
       '</div>'
@@ -887,7 +896,7 @@
   function openLoadingForWb_(wb, prefillLines) {
     if (!wb) return;
     if (typeof window.switchTab === 'function') window.switchTab('loading');
-    close();
+    dock_();
     if (typeof window.openLoadModal === 'function') window.openLoadModal(wb.id);
     else if (typeof window.openTripModal === 'function') window.openTripModal(wb.id);
 
@@ -947,6 +956,288 @@
     return { phone: null, candidates: [], label: (rcpt && rcpt.name) || fallbackLabel || '' };
   }
 
+
+  // ---- چیپ‌های هوشمند بر اساس بخش فعلی برنامه ----
+  var TAB_CHIPS = {
+    inventory: [['کم‌موجودها', 'کم موجودها'], ['خلاصه امروز', 'خلاصه امروز'], ['گزارش روزانه', 'گزارش روزانه'], ['حواله جدید', 'حواله جدید']],
+    newwaybill: [['حواله جدید (یکی‌یکی)', 'حواله جدید'], ['کادرهای خالی', 'کادرهای خالی'], ['بررسی و ثبت', 'ثبت کن'], ['راهنما', 'راهنما']],
+    loading: [['بارگیری مانده', 'بارگیری مانده'], ['حواله‌های خروجی', 'لیست حواله ها'], ['حواله جدید', 'حواله جدید']],
+    waybills: [['حواله‌های خروجی', 'لیست حواله ها'], ['حواله‌های ورودی', 'رسیدهای ورودی'], ['بارگیری مانده', 'بارگیری مانده'], ['حواله جدید', 'حواله جدید']],
+    daily: [['گزارش روزانه', 'گزارش روزانه'], ['خلاصه امروز', 'خلاصه امروز'], ['کم‌موجودها', 'کم موجودها']]
+  };
+  var DEFAULT_CHIPS = [['خلاصه امروز', 'خلاصه امروز'], ['کم‌موجودها', 'کم موجودها'], ['بارگیری مانده', 'بارگیری مانده'], ['حواله جدید', 'حواله جدید'], ['حواله‌های خروجی', 'لیست حواله ها'], ['حواله‌های ورودی', 'رسیدهای ورودی'], ['گزارش روزانه', 'گزارش روزانه'], ['راهنما', 'راهنما']];
+
+  function currentTab_() {
+    var el = document.querySelector('.tab-content.active');
+    return el && el.id ? el.id.replace(/^tab-/, '') : '';
+  }
+  function refreshChips_(force) {
+    var box = document.getElementById('aiChips');
+    if (!box) return;
+    var tab = currentTab_();
+    if (!force && ctx.chipsTab === tab) return;
+    ctx.chipsTab = tab;
+    var list = TAB_CHIPS[tab] || DEFAULT_CHIPS;
+    box.innerHTML = list.map(function (c) {
+      return '<button type="button" class="ai-chip" data-cmd="' + esc_(c[1]) + '">' + esc_(c[0]) + '</button>';
+    }).join('');
+  }
+
+  // ---- حالت «حواله جدید» یکی‌یکی (ویزارد) ----
+  var WIZ_STEPS = [
+    { key: 'no', label: 'شماره حواله', id: 'wbNo', req: true, digits: true, ph: 'شماره حواله...' },
+    { key: 'customer', label: 'نام مشتری', id: 'wbCustomer', req: true, ph: 'نام مشتری...' },
+    { key: 'phone', label: 'تلفن مشتری', id: 'wbPhone', digits: true, ph: 'تلفن مشتری (یا «رد»)...' },
+    { key: 'city', label: 'شهر مقصد', id: 'wbCity', ph: 'شهر مقصد...' },
+    { key: 'colleague', label: 'همکار', id: 'wbColleague', ph: 'نام همکار...' },
+    { key: 'driverName', label: 'نام راننده', id: 'wbDriverName', ph: 'نام راننده...' },
+    { key: 'driverPhone', label: 'تلفن راننده', id: 'wbDriverPhone', digits: true, ph: 'تلفن راننده...' },
+    { key: 'driverInfo', label: 'ماشین / پلاک', id: 'wbDriver', ph: 'نوع ماشین و پلاک...' },
+    { key: 'items', label: 'کالاها', special: true, ph: 'مثلاً: ۲۰ کارتن آبادیس درجه ۱' }
+  ];
+
+  function wizIdx_(key) {
+    for (var i = 0; i < WIZ_STEPS.length; i++) if (WIZ_STEPS[i].key === key) return i;
+    return -1;
+  }
+  function wizVal_(step) {
+    var el = document.getElementById(step.id);
+    return el ? String(el.value || '').trim() : '';
+  }
+  function wizPast_() {
+    var list = ((getState_().waybills) || []).map(function (w, i) { return { w: w, i: i }; })
+      .filter(function (x) { return x.w && x.w.kind !== 'return'; });
+    list.sort(function (a, b) {
+      var da = String(a.w.date || ''), db = String(b.w.date || '');
+      if (da !== db) return da < db ? 1 : -1;
+      var ta = String(a.w.time || ''), tb = String(b.w.time || '');
+      if (ta !== tb) return ta < tb ? 1 : -1;
+      return b.i - a.i;
+    });
+    return list.map(function (x) { return x.w; });
+  }
+  function wizDistinct_(arr, limit) {
+    var seen = Object.create(null), out = [];
+    arr.forEach(function (v) {
+      v = String(v == null ? '' : v).trim();
+      if (!v || seen[v]) return;
+      seen[v] = 1; out.push(v);
+    });
+    return out.slice(0, limit || 6);
+  }
+  function wizSuggest_(step) {
+    var past = wizPast_();
+    var key = step.key;
+    if (key === 'no') {
+      var max = 0;
+      past.forEach(function (w) {
+        var n = String(Core.toEnDigits(String(w.no || '')));
+        if (/^\d+$/.test(n)) max = Math.max(max, parseInt(n, 10));
+      });
+      return max > 0 ? [String(max + 1)] : [];
+    }
+    if (key === 'customer') return wizDistinct_(past.map(function (w) { return w.customer; }));
+    if (key === 'city') {
+      var cust = wizVal_(WIZ_STEPS[1]);
+      var same = cust ? past.filter(function (w) { return w.customer === cust; }) : [];
+      return wizDistinct_(same.map(function (w) { return w.city; }).concat(past.map(function (w) { return w.city; })));
+    }
+    if (key === 'colleague') {
+      var last = '';
+      try { last = localStorage.getItem('lastColleague') || ''; } catch (e) {}
+      return wizDistinct_([last].concat(past.map(function (w) { return w.colleague; })));
+    }
+    if (key === 'driverName') {
+      var book = (getState_().book && getState_().book.drivers) || {};
+      return wizDistinct_(past.map(function (w) { return w.driverName; }).concat(Object.keys(book)));
+    }
+    if (key === 'driverInfo') {
+      var dn = wizVal_(WIZ_STEPS[5]);
+      var sameD = dn ? past.filter(function (w) { return w.driverName === dn; }) : [];
+      return wizDistinct_(sameD.map(function (w) { return w.driverInfo; }).concat(past.map(function (w) { return w.driverInfo; })));
+    }
+    return [];
+  }
+
+  function wizFocusField_(step) {
+    try {
+      document.querySelectorAll('.ai-wiz-focus').forEach(function (n) { n.classList.remove('ai-wiz-focus'); });
+      if (step.special) return;
+      var el = document.getElementById(step.id);
+      if (!el) return;
+      el.classList.add('ai-wiz-focus');
+      if (el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } catch (e) {}
+  }
+  function wizSetPh_(ph) {
+    var inp = document.getElementById('aiInput');
+    if (!inp) return;
+    if (ctx.defaultPh == null) ctx.defaultPh = inp.getAttribute('placeholder') || '';
+    inp.setAttribute('placeholder', ph == null ? ctx.defaultPh : ph);
+  }
+  function wizEnd_() {
+    ctx.wiz = null;
+    wizSetPh_(null);
+    try { document.querySelectorAll('.ai-wiz-focus').forEach(function (n) { n.classList.remove('ai-wiz-focus'); }); } catch (e) {}
+  }
+
+  // کارت پرسش یک قدم
+  function wizCardHtml_(i, note) {
+    var step = WIZ_STEPS[i];
+    var total = WIZ_STEPS.length;
+    var pct = Math.round(((i + 1) / total) * 100);
+    var html = '<div class="ai-wiz">' + (note || '') +
+      '<div class="ai-wiz-top"><span class="ai-wiz-step">قدم ' + esc_(num_(i + 1, 0)) + ' از ' + esc_(num_(total, 0)) + '</span>' +
+      '<span class="ai-wiz-bar"><i style="width:' + pct + '%"></i></span></div>';
+    if (step.special) {
+      var stt = readWbFormStatus_();
+      html += '<div class="ai-wiz-q">کالاها را بگویید</div>' +
+        '<div class="ai-wiz-hint">مثلاً «' + esc_(num_(20, 0)) + ' کارتن آبادیس درجه ' + esc_(num_(1, 0)) + '». هر چند ردیف بخواهید پشت‌سرهم بفرستید.' +
+        (stt.lines.length ? ' (تاکنون ' + esc_(num_(stt.lines.length, 0)) + ' ردیف اضافه شده)' : '') + '</div>' +
+        '<div class="ai-acts">' +
+          '<button type="button" class="ai-btn ai-btn-primary" data-action="wiz-review">✓ بررسی و ثبت</button>' +
+          (i > 0 ? '<button type="button" class="ai-btn" data-action="wiz-back">→ قبلی</button>' : '') +
+          '<button type="button" class="ai-btn" data-action="wiz-exit">✕ پایان</button>' +
+        '</div></div>';
+      return html;
+    }
+    var cur = wizVal_(step);
+    html += '<div class="ai-wiz-q">' + esc_(step.label) + (step.req ? ' <em>*</em>' : '') + '</div>';
+    if (cur) html += '<div class="ai-wiz-hint">مقدار فعلی: <b>' + esc_(cur) + '</b> — برای تغییر، مقدار جدید را بنویسید.</div>';
+    var sug = wizSuggest_(step);
+    if (sug.length) {
+      html += '<div class="ai-wiz-sug">' + sug.map(function (v) {
+        var lbl = step.key === 'no' ? ('شمارهٔ بعدی: ' + v) : v;
+        return '<button type="button" class="ai-chip ai-chip-sug" data-action="wiz-pick" data-key="' + esc_(step.key) + '" data-val="' + esc_(v) + '">' + esc_(lbl) + '</button>';
+      }).join('') + '</div>';
+    }
+    html += '<div class="ai-acts">' +
+      (cur ? '<button type="button" class="ai-btn ai-btn-primary" data-action="wiz-skip">همین بماند ←</button>' : '') +
+      (!step.req && !cur ? '<button type="button" class="ai-btn" data-action="wiz-skip">رد شدن ⏭</button>' : '') +
+      (i > 0 ? '<button type="button" class="ai-btn" data-action="wiz-back">→ قبلی</button>' : '') +
+      '<button type="button" class="ai-btn" data-action="wiz-exit">✕ پایان</button>' +
+    '</div></div>';
+    return html;
+  }
+
+  // نمایش قدم i؛ اگر skipFilled باشد کادرهای پُر رد می‌شوند
+  function wizShow_(i, note, skipFilled) {
+    if (i >= WIZ_STEPS.length) i = WIZ_STEPS.length - 1;
+    if (skipFilled) {
+      while (i < WIZ_STEPS.length - 1 && !WIZ_STEPS[i].special && wizVal_(WIZ_STEPS[i])) i++;
+    }
+    ctx.wiz = { active: true, idx: i };
+    var step = WIZ_STEPS[i];
+    wizSetPh_(step.ph);
+    wizFocusField_(step);
+    appendBot_(wizCardHtml_(i, note));
+    var inp = document.getElementById('aiInput');
+    if (inp && !isNarrow_()) { try { inp.focus(); } catch (e) {} }
+  }
+
+  function wizStart_(fresh) {
+    if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
+    setMode_('waybill');
+    if (fresh) clearWbForm_();
+    var stt = readWbFormStatus_();
+    var intro = '<div class="ai-lead">باشه، حواله جدید را <b>یکی‌یکی</b> پر می‌کنیم. فقط جواب بدهید یا یکی از پیشنهادها را بزنید.</div>';
+    var userFilled = stt.filled.filter(function (d) { return d.key !== 'dateShamsi'; });
+    if (userFilled.length || stt.lines.length) {
+      intro += '<div class="ai-tiny">فرم از قبل چند کادر پُر دارد و پُرها رد می‌شوند. ' +
+        '<button type="button" class="ai-link-btn" data-action="wiz-fresh">پاک کردن فرم و شروع از صفر</button></div>';
+    }
+    wizShow_(0, intro, true);
+  }
+
+  // ثبت مقدار یک قدم در فرم و ساخت پیام تأیید
+  function wizApplyValue_(step, raw) {
+    var v = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+    if (!v) return { ok: false, html: '' };
+    if (step.digits) v = Core.toEnDigits(v);
+    var f = {};
+    f[step.key] = v;
+    var applied = applyWbFields_(f);
+    var extra = '';
+    if (step.key === 'no') {
+      var dup = wizPast_().some(function (w) { return String(w.no) === v; });
+      if (dup) extra += '<div class="ai-warn">⚠ حواله‌ای با شمارهٔ <b>' + esc_(v) + '</b> قبلاً ثبت شده است.</div>';
+    }
+    if (step.key === 'customer') {
+      var phEl = document.getElementById('wbPhone');
+      if (phEl && !phEl.value.trim()) {
+        var prev = wizPast_().filter(function (w) { return w.customer === v && w.phone; })[0];
+        if (prev) { phEl.value = prev.phone; applied.autoPhoneMsg = 'تلفن مشتری از حواله قبلی پر شد: ' + prev.phone; }
+      }
+    }
+    if (step.key === 'driverName') {
+      var phD = document.getElementById('wbDriverPhone');
+      var carEl = document.getElementById('wbDriver');
+      var book = (getState_().book && getState_().book.drivers) || {};
+      var msgs = [];
+      if (phD && !phD.value.trim() && book[v] && book[v].phone) { phD.value = book[v].phone; msgs.push('تلفن راننده'); }
+      var prevD = wizPast_().filter(function (w) { return w.driverName === v; })[0];
+      if (prevD && phD && !phD.value.trim() && prevD.driverPhone) { phD.value = prevD.driverPhone; msgs.push('تلفن راننده'); }
+      if (prevD && carEl && !carEl.value.trim() && prevD.driverInfo) { carEl.value = prevD.driverInfo; msgs.push('ماشین/پلاک'); }
+      if (msgs.length) applied.autoPhoneMsg = 'از سابقهٔ راننده پر شد: ' + wizDistinct_(msgs).join('، ');
+    }
+    var html = '<div class="ai-ok">✓ ' + esc_(step.label) + ': <b>' + esc_(v) + '</b></div>' + extra +
+      (applied.autoPhoneMsg ? '<div class="ai-tiny">' + esc_(applied.autoPhoneMsg) + '</div>' : '');
+    return { ok: true, html: html };
+  }
+
+  // ورودی متنی/صوتی در حین ویزارد؛ true یعنی مصرف شد
+  function wizHandleText_(clean) {
+    if (!ctx.wiz || !ctx.wiz.active) return false;
+    var step = WIZ_STEPS[ctx.wiz.idx];
+    if (!step || step.special) return false; // قدم کالا: مسیر عادی تحلیل دستور
+    var t = String(clean).replace(/\s+/g, ' ').trim();
+    if (/^حواله\s+جدید/.test(t)) return false;
+    if (/^(?:لغو|خروج|انصراف|پایان|بسه|تمام\s+شد)$/.test(t)) { wizExit_(); return true; }
+    if (/^(?:قبلی|برگشت|عقب)$/.test(t)) { wizBack_(); return true; }
+    if (/^(?:رد|رد\s+شو|بعدی|ندارم|ندارد|نه|-|—)$/.test(t)) { wizSkip_(); return true; }
+    wizSubmit_(ctx.wiz.idx, t);
+    return true;
+  }
+  function wizSubmit_(i, raw) {
+    var step = WIZ_STEPS[i];
+    var r = wizApplyValue_(step, raw);
+    if (!r.ok) { appendBot_('<div class="ai-warn">مقدار خالی است؛ دوباره بنویسید.</div>'); return; }
+    wizShow_(i + 1, r.html, true);
+  }
+  function wizSkip_() {
+    if (!ctx.wiz) return;
+    var i = ctx.wiz.idx, step = WIZ_STEPS[i];
+    if (step.req && !wizVal_(step)) {
+      appendBot_('<div class="ai-warn">«' + esc_(step.label) + '» الزامی است؛ لطفاً مقدارش را بنویسید.</div>');
+      return;
+    }
+    wizShow_(i + 1, '', true);
+  }
+  function wizBack_() {
+    if (!ctx.wiz) return;
+    wizShow_(Math.max(0, ctx.wiz.idx - 1), '', false);
+  }
+  function wizExit_() {
+    wizEnd_();
+    appendBot_('<div class="ai-note">از حالت یکی‌یکی خارج شدید. اطلاعات فرم باقی ماند؛ هر وقت خواستید «حواله جدید» را بزنید.</div>' + wbStatusCardHtml_('وضعیت فرم حواله خروجی', false));
+  }
+  function wizReview_() {
+    wizEnd_();
+    appendBot_('<div class="ai-note">همه‌چیز را یک‌بار بررسی کنید؛ ثبت فقط با دکمهٔ تأیید انجام می‌شود:</div>' + wbStatusCardHtml_('بررسی نهایی حواله خروجی', true));
+  }
+  // بعد از اضافه شدن کالا در قدم «کالاها»
+  function wizItemsFollow_() {
+    if (!ctx.wiz || !ctx.wiz.active) return;
+    var step = WIZ_STEPS[ctx.wiz.idx];
+    if (!step || !step.special) return;
+    appendBot_(
+      '<div class="ai-wiz"><div class="ai-wiz-q">کالای دیگری هم هست؟</div>' +
+      '<div class="ai-wiz-hint">بگویید «۱۰ کارتن …» یا اگر تمام شد، بررسی و ثبت را بزنید.</div>' +
+      '<div class="ai-acts"><button type="button" class="ai-btn ai-btn-primary" data-action="wiz-review">✓ بررسی و ثبت</button>' +
+      '<button type="button" class="ai-btn" data-action="wiz-exit">✕ پایان</button></div></div>'
+    );
+  }
+
   // ---- اجرای دستورات ----
   function handleCommand_(cmd) {
     var st = getState_();
@@ -964,12 +1255,14 @@
     }
 
     if (cmd.intent === 'wb_exit') {
+      wizEnd_();
       setMode_('idle');
       appendBot_('<div class="ai-note">از حالت پر کردن حواله خارج شدید. اطلاعات فرم دست‌نخورده ماند.</div>');
       return;
     }
 
     if (cmd.intent === 'wb_clear') {
+      wizEnd_();
       clearWbForm_();
       setMode_('waybill');
       appendBot_('<div class="ai-ok">✓ فرم حواله خروجی پاک شد و آمادهٔ حواله جدید است.</div>' + wbStatusCardHtml_('فرم حواله (خالی)', false));
@@ -990,6 +1283,11 @@
     }
 
     if (cmd.intent === 'wb_fill') {
+      var fieldsAny = Object.keys(cmd.fields || {}).some(function (k) { return !!cmd.fields[k]; });
+      if (!fieldsAny && !(cmd.lines && cmd.lines.length) && !cmd.wantSubmit) {
+        wizStart_(false);
+        return;
+      }
       if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
       setMode_('waybill');
       var parts = [];
@@ -1008,6 +1306,7 @@
       }
       parts.push(wbStatusCardHtml_(cmd.wantSubmit ? 'تأیید ثبت حواله خروجی' : 'وضعیت فرم حواله خروجی', !!cmd.wantSubmit));
       appendBot_(parts.join(''));
+      wizItemsFollow_();
       return;
     }
 
@@ -1018,6 +1317,7 @@
       var out = [].concat(resL.addedHtml, resL.errHtml, resL.choiceHtml);
       out.push(wbStatusCardHtml_('وضعیت فرم حواله خروجی', false));
       appendBot_(out.join(''));
+      wizItemsFollow_();
       return;
     }
 
@@ -1289,22 +1589,38 @@
     var id = btn.getAttribute('data-id') || '';
     var st = getState_();
 
+    if (act === 'wiz-pick') {
+      var wk = wizIdx_(btn.getAttribute('data-key'));
+      var wv = btn.getAttribute('data-val') || '';
+      if (wk < 0) return;
+      if (ctx.wiz && ctx.wiz.active) { wizSubmit_(wk, wv); return; }
+      var rWz = wizApplyValue_(WIZ_STEPS[wk], wv);
+      if (rWz.ok) appendBot_(rWz.html);
+      return;
+    }
+    if (act === 'wiz-skip') { wizSkip_(); return; }
+    if (act === 'wiz-back') { wizBack_(); return; }
+    if (act === 'wiz-exit') { wizExit_(); return; }
+    if (act === 'wiz-review') { wizReview_(); return; }
+    if (act === 'wiz-fresh') { wizStart_(true); return; }
+    if (act === 'wiz-continue') { wizShow_(0, '', true); return; }
+
     if (act === 'go-tab') {
       var tab = btn.getAttribute('data-tab');
       if (tab && typeof window.switchTab === 'function') window.switchTab(tab);
-      close();
+      dock_();
       return;
     }
 
     if (act === 'item-kardex') {
-      close();
+      dock_();
       if (typeof window.itemKardex === 'function') window.itemKardex(id);
       return;
     }
 
     if (act === 'item-go') {
       var code = btn.getAttribute('data-code') || '';
-      close();
+      dock_();
       if (typeof window.goItem === 'function') window.goItem(code);
       return;
     }
@@ -1363,13 +1679,14 @@
           '<div class="ai-ok">✓ <b>' + esc_(num_(info.qty)) + ' ' + esc_(unitFa_(info.unit)) + '</b> از «' + esc_(picked.name) + (g ? ' — درجه ' + esc_(g) : '') + '» به حواله اضافه شد.</div>' +
           wbStatusCardHtml_('وضعیت فرم حواله خروجی', false)
         );
+        wizItemsFollow_();
       }
       return;
     }
 
     if (act === 'wb-goto-form') {
       if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
-      close();
+      dock_();
       return;
     }
 
@@ -1398,7 +1715,7 @@
     }
 
     if (act === 'wb-view') {
-      close();
+      dock_();
       if (typeof window.openWaybillView === 'function') window.openWaybillView(id);
       return;
     }
@@ -1419,7 +1736,7 @@
     }
 
     if (act === 'wb-print') {
-      close();
+      dock_();
       if (typeof window.printReceipt === 'function') window.printReceipt(id, false);
       return;
     }
@@ -1440,7 +1757,7 @@
     }
 
     if (act === 'inc-view') {
-      close();
+      dock_();
       if (typeof window.incView === 'function') window.incView(id);
       else {
         var rInc = (st.incomings || []).find(function (x) { return x.id === id; });
@@ -1450,7 +1767,7 @@
     }
 
     if (act === 'inc-edit') {
-      close();
+      dock_();
       if (typeof window.incEdit === 'function') window.incEdit(id);
       return;
     }
@@ -1513,14 +1830,14 @@
 
     if (act === 'daily-print') {
       if (typeof window.switchTab === 'function') window.switchTab('daily');
-      close();
+      dock_();
       if (typeof window.printDaily === 'function') window.printDaily();
       return;
     }
 
     if (act === 'daily-open') {
       if (typeof window.switchTab === 'function') window.switchTab('daily');
-      close();
+      dock_();
       return;
     }
   }
@@ -1689,6 +2006,80 @@
     }
   }
 
+  // ---- پنجرهٔ شناور: جابه‌جایی، ذخیرهٔ مکان، جمع‌شدن ----
+  var POS_KEY = 'amin_ai_pos_v1';
+  var FAB_POS_KEY = 'amin_ai_fabpos_v1';
+
+  function isNarrow_() { return window.innerWidth <= 600; }
+  function clamp_(v, min, max) { return Math.min(Math.max(v, min), max); }
+  function loadPos_(key) {
+    try {
+      var p = JSON.parse(localStorage.getItem(key) || 'null');
+      if (p && isFinite(p.x) && isFinite(p.y)) return p;
+    } catch (e) {}
+    return null;
+  }
+  function savePos_(key, p) {
+    try { localStorage.setItem(key, JSON.stringify(p)); } catch (e) {}
+  }
+  function placeEl_(el, p) {
+    var w = el.offsetWidth || 96;
+    var h = el.offsetHeight || 44;
+    el.style.left = clamp_(p.x, 4, Math.max(4, window.innerWidth - w - 4)) + 'px';
+    el.style.top = clamp_(p.y, 4, Math.max(4, window.innerHeight - h - 4)) + 'px';
+    el.style.right = 'auto';
+    el.style.bottom = 'auto';
+  }
+  function clearPlace_(el) {
+    el.style.left = el.style.top = el.style.right = el.style.bottom = '';
+  }
+  function makeDraggable_(el, handle, key) {
+    var st = null;
+    handle.addEventListener('pointerdown', function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (handle !== el && e.target.closest && e.target.closest('button,input,a')) return;
+      if (el !== handle && isNarrow_()) return; // روی موبایل پنل ثابت پایین می‌ماند
+      var r = el.getBoundingClientRect();
+      st = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, moved: false };
+      try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    handle.addEventListener('pointermove', function (e) {
+      if (!st || e.pointerId !== st.id) return;
+      var dx = e.clientX - st.sx, dy = e.clientY - st.sy;
+      if (!st.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+      st.moved = true;
+      placeEl_(el, { x: st.ox + dx, y: st.oy + dy });
+    });
+    function end(e) {
+      if (!st || e.pointerId !== st.id) return;
+      var moved = st.moved;
+      st = null;
+      if (moved) {
+        var r = el.getBoundingClientRect();
+        savePos_(key, { x: r.left, y: r.top });
+        ctx.dragMoved = true;
+        setTimeout(function () { ctx.dragMoved = false; }, 80);
+      }
+    }
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  }
+  function panelEl_() {
+    var sheet = document.getElementById('aiSheet');
+    return sheet ? sheet.querySelector('.ai-sheet') : null;
+  }
+  function applyPanelPos_() {
+    var panel = panelEl_();
+    if (!panel) return;
+    var p = !isNarrow_() && loadPos_(POS_KEY);
+    if (p) placeEl_(panel, p); else clearPlace_(panel);
+  }
+  // بعد از اقدام‌هایی که صفحهٔ دیگری را باز می‌کنند، پنجره فقط جمع می‌شود (بسته نمی‌شود)
+  function dock_() {
+    var panel = panelEl_();
+    if (panel) panel.classList.add('collapsed');
+  }
+
   // ---- API عمومی ----
   function open() {
     ensureUI_();
@@ -1697,8 +2088,12 @@
     if (msgs && !msgs.children.length) renderWelcome_();
     var sheet = document.getElementById('aiSheet');
     if (sheet) sheet.style.display = 'flex';
+    var panel = panelEl_();
+    if (panel) panel.classList.remove('collapsed');
+    applyPanelPos_();
+    refreshChips_(false);
     var inp = document.getElementById('aiInput');
-    if (inp) { try { inp.focus(); } catch (e) {} }
+    if (inp && !isNarrow_()) { try { inp.focus(); } catch (e) {} }
     refreshServerStatus_();
   }
 
@@ -1714,14 +2109,19 @@
   function toggle() {
     ensureUI_();
     var sheet = document.getElementById('aiSheet');
-    if (sheet && sheet.style.display !== 'none') close();
-    else open();
+    var panel = panelEl_();
+    if (sheet && sheet.style.display !== 'none') {
+      // اگر جمع شده بود، با کلیک روی دکمهٔ شناور باز می‌شود؛ وگرنه بسته می‌شود
+      if (panel && panel.classList.contains('collapsed')) panel.classList.remove('collapsed');
+      else close();
+    } else open();
   }
 
   function reset() {
     ensureUI_();
     ctx.pendingChoices = Object.create(null);
     ctx.shareBoxes = Object.create(null);
+    wizEnd_();
     setMode_('idle');
     var msgs = document.getElementById('aiMsgs');
     if (msgs) msgs.innerHTML = '';
@@ -1796,7 +2196,7 @@
     return Boolean(cl && cl.auth && typeof cl.auth.getSession === 'function');
   }
 
-  function ask(text) {
+  function ask(text, opts) {
     ensureUI_();
     syncProviderUI_();
     var sheet = document.getElementById('aiSheet');
@@ -1804,6 +2204,9 @@
     var clean = String(text || '').trim();
     if (!clean) return null;
     appendUser_(clean);
+
+    // حالت یکی‌یکی: ورودی مستقیم در کادر فعلی فرم می‌نشیند (دکمه‌های میانبر مستثنی‌اند)
+    if (!(opts && opts.command) && wizHandleText_(clean)) return null;
 
     // مسیر آفلاین فوری و هم‌زمان (وقتی آفلاین انتخاب شده یا نشست ابری فعال نیست)
     if (!canTryOnline_()) {
@@ -1828,6 +2231,17 @@
     parse: function (t) { return Core.parseCommand(t, { mode: ctx.mode }); },
     getMode: function () { return ctx.mode; }
   };
+
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('.nav-btn')) setTimeout(function () { refreshChips_(false); }, 0);
+  });
+
+  window.addEventListener('resize', function () {
+    var fab = document.getElementById('aiFab');
+    var fp = loadPos_(FAB_POS_KEY);
+    if (fab && fp) placeEl_(fab, fp);
+    applyPanelPos_();
+  });
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {

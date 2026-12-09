@@ -3230,6 +3230,38 @@ body.theme-dark .ai-thinking { color: #b8b2a6; }
 @media print {
   #aiFab, #aiSheet { display: none !important; }
 }
+
+/* ===== v5.12.0 — دستیار شناور غیرمودال (در همهٔ بخش‌ها، قابل جابه‌جایی) ===== */
+.ai-fab { z-index: 100010; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.ai-sheet-backdrop {
+  background: transparent;
+  pointer-events: none;          /* صفحهٔ زیر پنجره قابل استفاده می‌ماند */
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+.ai-sheet {
+  pointer-events: auto;
+  position: fixed;
+  left: 16px;
+  bottom: 130px;
+  width: min(400px, calc(100vw - 24px));
+  max-width: none;
+  height: min(68vh, 600px);
+  border-radius: 18px;
+  border: 2px solid #c9a227;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, .38);
+}
+.ai-sheet .ai-head { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ai-sheet.collapsed { height: auto; }
+.ai-sheet.collapsed > :not(.ai-head) { display: none; }
+@media (max-width: 600px) {
+  .ai-sheet {
+    left: 8px; right: 8px; width: auto;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+    height: min(56vh, 520px);
+  }
+  .ai-sheet .ai-head { cursor: default; }
+}
 /* ===== v5.11.1 — Emerald Night refresh ===== */
 html body.theme-dark.emerald {
   --paper:#07130f; --surface:#0d2119; --surface-2:#123024; --line:rgba(104,201,151,.22);
@@ -3402,4 +3434,199 @@ body.theme-dark #tab-settings .settings-table td { border-color: #34343a; }
   #tab-settings .settings-table td:last-child { width: 55%; }
   #tab-settings .settings-inline { flex-direction: column; align-items: stretch; }
   #tab-settings .settings-inline input[type="color"] { align-self: flex-start; }
+}
+
+/* ===== v5.12.1 — ظاهر جدید دستیار (شیشه‌ای زمردی-طلایی) + حالت یکی‌یکی ===== */
+.ai-sheet, .ai-fab {
+  --ai-bg: #f7f5ee; --ai-panel: #ffffff; --ai-ink: #1b1c1e; --ai-muted: #6a655b;
+  --ai-line: rgba(30, 28, 20, .09); --ai-acc: #c9a227; --ai-acc-2: #e9cf7a;
+  --ai-deep: #0d2820; --ai-deep-2: #15483a; --ai-glow: rgba(201, 162, 39, .35);
+}
+body.theme-dark .ai-sheet {
+  --ai-bg: #0e1113; --ai-panel: #171b1f; --ai-ink: #ece8dc; --ai-muted: #a7a295;
+  --ai-line: rgba(255, 255, 255, .09);
+}
+
+/* دکمهٔ شناور: قرص درخشان با حلقهٔ گرادیانی */
+body .ai-fab {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(135deg, var(--ai-deep) 0%, var(--ai-deep-2) 100%) padding-box,
+    linear-gradient(135deg, #f6e7be 0%, #c9a227 45%, #34d399 100%) border-box;
+  color: #fdf6dc;
+  padding: 11px 17px;
+  font-weight: 800;
+  letter-spacing: .1px;
+  box-shadow: 0 8px 26px rgba(13, 40, 32, .45), 0 0 0 0 var(--ai-glow);
+  animation: aiFabPulse 3.2s ease-out infinite;
+}
+body .ai-fab svg { color: #f4d77a; filter: drop-shadow(0 0 6px rgba(244, 215, 122, .55)); }
+body .ai-fab:hover { transform: translateY(-2px); }
+@keyframes aiFabPulse {
+  0% { box-shadow: 0 8px 26px rgba(13, 40, 32, .45), 0 0 0 0 var(--ai-glow); }
+  70% { box-shadow: 0 8px 26px rgba(13, 40, 32, .45), 0 0 0 14px rgba(201, 162, 39, 0); }
+  100% { box-shadow: 0 8px 26px rgba(13, 40, 32, .45), 0 0 0 0 rgba(201, 162, 39, 0); }
+}
+
+/* پنجرهٔ دستیار */
+body .ai-sheet {
+  background: var(--ai-bg);
+  color: var(--ai-ink);
+  border: 1px solid var(--ai-line);
+  border-radius: 22px;
+  box-shadow: 0 22px 60px rgba(8, 20, 16, .42), 0 0 0 1px rgba(201, 162, 39, .28);
+  animation: aiSheetIn .22s cubic-bezier(.2, .9, .3, 1.1);
+}
+@keyframes aiSheetIn { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+
+body .ai-sheet .ai-head {
+  position: relative;
+  padding: 13px 14px;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(52, 211, 153, .22) 0%, transparent 55%),
+    linear-gradient(135deg, var(--ai-deep) 0%, #0a1c17 100%);
+  border-bottom: 1px solid rgba(201, 162, 39, .45);
+}
+body .ai-sheet .ai-head-info { position: relative; padding-right: 46px; min-height: 36px; }
+body .ai-sheet .ai-head-info::before {
+  content: '✦';
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px; color: #14210f;
+  background: radial-gradient(circle at 30% 25%, #fff3c2 0%, #e2bd48 45%, #b98d14 100%);
+  box-shadow: 0 0 0 3px rgba(201, 162, 39, .22), 0 4px 14px rgba(201, 162, 39, .45);
+}
+body .ai-sheet .ai-title { color: #fdf6dc; font-size: 15.5px; }
+body .ai-sheet .ai-sub { color: #a5c9bb; }
+body .ai-sheet .ai-icon-btn {
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .16);
+  color: #f1e8cb;
+  border-radius: 999px;
+  padding: 4px 11px;
+  transition: background .15s;
+}
+body .ai-sheet .ai-icon-btn:hover { background: rgba(255, 255, 255, .17); }
+
+body .ai-sheet .ai-prov-bar { background: #0b1612; border-bottom: 1px solid rgba(255, 255, 255, .06); padding: 6px 12px; }
+body .ai-sheet .ai-prov-btn { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .12); color: #d9e6df; }
+body .ai-sheet .ai-prov-btn.active { background: linear-gradient(135deg, #f1d676, #c9a227); color: #1a1405; border-color: transparent; }
+
+body .ai-sheet .ai-mode-bar {
+  background: linear-gradient(90deg, rgba(201, 162, 39, .18), rgba(52, 211, 153, .12));
+  color: var(--ai-ink);
+  border-bottom: 1px solid var(--ai-line);
+}
+body .ai-sheet .ai-mini-btn { background: var(--ai-panel); color: var(--ai-ink); border: 1px solid var(--ai-line); border-radius: 999px; padding: 3px 10px; }
+
+/* چیپ‌ها */
+body .ai-sheet .ai-chips { background: transparent; border-bottom: 0; padding: 10px 12px 4px; gap: 7px; scrollbar-width: none; }
+body .ai-sheet .ai-chips::-webkit-scrollbar { display: none; }
+body .ai-sheet .ai-chip {
+  background: var(--ai-panel);
+  color: var(--ai-ink);
+  border: 1px solid var(--ai-line);
+  border-radius: 999px;
+  padding: 6px 13px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .05);
+  transition: transform .12s, border-color .12s, box-shadow .12s;
+}
+body .ai-sheet .ai-chip:hover, body .ai-sheet .ai-chip:focus-visible {
+  border-color: var(--ai-acc); transform: translateY(-1px); box-shadow: 0 4px 12px var(--ai-glow); outline: none;
+}
+
+/* پیام‌ها */
+body .ai-sheet .ai-msgs { padding: 10px 12px 12px; gap: 11px; scroll-behavior: smooth; }
+body .ai-sheet .ai-msg { animation: aiPop .2s ease-out; }
+@keyframes aiPop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+body .ai-sheet .ai-msg-user {
+  background: linear-gradient(135deg, var(--ai-deep-2), var(--ai-deep));
+  color: #fdf6dc;
+  border: 0;
+  border-radius: 18px 18px 18px 5px;
+  padding: 9px 14px;
+  box-shadow: 0 4px 14px rgba(13, 40, 32, .28);
+}
+body .ai-sheet .ai-msg-bot {
+  background: var(--ai-panel);
+  color: var(--ai-ink);
+  border: 1px solid var(--ai-line);
+  border-radius: 18px 5px 18px 18px;
+  padding: 11px 13px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .06);
+}
+body .ai-sheet .ai-card { background: color-mix(in srgb, var(--ai-panel) 92%, var(--ai-acc) 8%); border: 1px solid var(--ai-line); border-radius: 14px; }
+body .ai-sheet .ai-card-title { color: var(--ai-ink); }
+body .ai-sheet .ai-muted, body .ai-sheet .ai-tiny, body .ai-sheet .ai-note { color: var(--ai-muted); }
+body .ai-sheet .ai-kv { background: color-mix(in srgb, var(--ai-panel) 85%, var(--ai-acc) 15%); border: 1px solid var(--ai-line); color: var(--ai-ink); border-radius: 999px; padding: 2px 9px; }
+body .ai-sheet .ai-stat { background: var(--ai-panel); border: 1px solid var(--ai-line); border-radius: 12px; }
+body .ai-sheet .ai-stat b { color: var(--ai-ink); }
+body .ai-sheet .ai-stat span { color: var(--ai-muted); }
+
+/* دکمه‌ها */
+body .ai-sheet .ai-btn {
+  background: var(--ai-panel); color: var(--ai-ink); border: 1px solid var(--ai-line);
+  border-radius: 10px; padding: 6px 12px; transition: transform .1s, box-shadow .12s, border-color .12s;
+}
+body .ai-sheet .ai-btn:hover { border-color: var(--ai-acc); box-shadow: 0 3px 10px var(--ai-glow); }
+body .ai-sheet .ai-btn:active { transform: scale(.97); }
+body .ai-sheet .ai-btn-primary { background: linear-gradient(135deg, var(--ai-deep-2), var(--ai-deep)); color: #fdf6dc; border-color: rgba(201, 162, 39, .6); }
+body .ai-sheet .ai-btn-gold { background: linear-gradient(135deg, #f6e4a0, #e0bd4a); color: #3a2c00; border-color: #c9a227; }
+body .ai-sheet .ai-ok { background: rgba(16, 185, 129, .12); color: #0b6b4b; border-color: rgba(16, 185, 129, .35); }
+body.theme-dark .ai-sheet .ai-ok { color: #8cf0c4; }
+body .ai-sheet .ai-warn { background: rgba(239, 68, 68, .10); color: #b42318; border-color: rgba(239, 68, 68, .3); }
+body.theme-dark .ai-sheet .ai-warn { color: #fda4a4; }
+
+/* نوار ورودی: قرص شناور */
+body .ai-sheet .ai-bar { background: transparent; border-top: 0; padding: 8px 10px 12px; gap: 7px; }
+body .ai-sheet .ai-bar input {
+  background: var(--ai-panel) !important; color: var(--ai-ink) !important;
+  border: 1px solid var(--ai-line) !important; border-radius: 999px !important;
+  padding: 10px 16px !important; box-shadow: 0 2px 10px rgba(0, 0, 0, .06);
+}
+body .ai-sheet .ai-bar input:focus { border-color: var(--ai-acc) !important; box-shadow: 0 0 0 3px var(--ai-glow) !important; outline: none; }
+body .ai-sheet .ai-mic-btn { width: 42px; height: 42px; border-radius: 50%; background: var(--ai-panel); border: 1px solid var(--ai-line); color: var(--ai-ink); }
+body .ai-sheet .ai-send-btn { height: 42px; border-radius: 999px; border: 0; background: linear-gradient(135deg, #f1d676, #c9a227); color: #1a1405; padding: 0 18px; box-shadow: 0 4px 12px var(--ai-glow); }
+
+/* نشانگر «در حال پردازش» */
+body .ai-sheet .ai-thinking::after { content: '…'; display: inline-block; animation: aiDots 1.2s steps(4, end) infinite; width: 1.2em; overflow: hidden; vertical-align: bottom; }
+@keyframes aiDots { from { width: 0; } to { width: 1.2em; } }
+
+/* ویزارد حواله یکی‌یکی */
+.ai-wiz { border-right: 3px solid var(--ai-acc); padding-right: 10px; }
+.ai-wiz-top { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.ai-wiz-step { font-size: 11px; font-weight: 700; color: var(--ai-muted); white-space: nowrap; }
+.ai-wiz-bar { flex: 1; height: 5px; border-radius: 999px; background: var(--ai-line); overflow: hidden; display: block; }
+.ai-wiz-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #34d399, #c9a227); transition: width .3s; }
+.ai-wiz-q { font-size: 15px; font-weight: 800; margin-bottom: 3px; }
+.ai-wiz-q em { color: #dc2626; font-style: normal; }
+.ai-wiz-hint { font-size: 12px; color: var(--ai-muted); margin-bottom: 5px; }
+.ai-wiz-sug { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.ai-chip-sug { background: color-mix(in srgb, var(--ai-panel) 88%, var(--ai-acc) 12%) !important; }
+.ai-link-btn { background: none; border: 0; padding: 0; color: #0f766e; font-family: inherit; font-size: inherit; text-decoration: underline; cursor: pointer; }
+body.theme-dark .ai-link-btn { color: #5eead4; }
+.ai-wiz-focus { outline: 2px solid #c9a227 !important; box-shadow: 0 0 0 5px rgba(201, 162, 39, .25) !important; transition: box-shadow .2s; }
+#wbNo, #wbCustomer, #wbPhone, #wbCity, #wbColleague, #wbDriverName, #wbDriverPhone, #wbDriver { scroll-margin-top: 90px; }
+
+@media (prefers-reduced-motion: reduce) {
+  body .ai-fab, body .ai-sheet, body .ai-sheet .ai-msg, body .ai-sheet .ai-thinking::after { animation: none !important; }
+}
+@media (max-width: 600px) {
+  body .ai-sheet { border-radius: 20px; }
+}
+
+/* دکمهٔ «نصب برنامه» روی دکمهٔ شناور دستیار نیفتد و هنگام باز بودن چت پنهان شود */
+#pwaInstallBtn { bottom: 132px !important; }
+body:has(#aiSheet[style*="flex"]) #pwaInstallBtn { display: none !important; }
+
+/* در پوستهٔ «زمردی شب» قانون عمومی دکمه‌ها !important است؛ دکمه‌های اصلی دستیار را دوباره برجسته می‌کنیم */
+html body.theme-dark.emerald.emerald.emerald .ai-sheet button.ai-send-btn {
+  background: linear-gradient(135deg, #f1d676, #c9a227) !important; color: #1a1405 !important; border-color: transparent !important;
+}
+html body.theme-dark.emerald.emerald.emerald .ai-sheet button.ai-btn-primary {
+  background: linear-gradient(135deg, #15483a, #0d2820) !important; color: #fdf6dc !important; border-color: rgba(201, 162, 39, .6) !important;
+}
+html body.theme-dark.emerald.emerald.emerald .ai-sheet button.ai-btn-gold {
+  background: linear-gradient(135deg, #f6e4a0, #e0bd4a) !important; color: #3a2c00 !important; border-color: #c9a227 !important;
 }
