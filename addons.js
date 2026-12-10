@@ -2036,7 +2036,7 @@
     const b = brandName();
     document.documentElement.style.setProperty('--brand-deep', b.deep);
     document.documentElement.style.setProperty('--brand-mid', b.mid);
-    const logo = 'amin-emblem.png';
+    const logo = 'splash-logo.jpg';
     const el = document.createElement('div');
     el.id = 'brandSplash';
     el.className = 'brand-splash';
