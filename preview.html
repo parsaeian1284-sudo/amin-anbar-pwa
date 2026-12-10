@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#08211A" />
+  <title>پیش‌نمایش پالت v6 — انبار امین</title>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" referrerpolicy="no-referrer" />
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    body { overflow: auto !important; display: block !important; padding: 16px 16px 90px; }
+    .pv-wrap { max-width: 980px; margin: 0 auto; }
+    .pv-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+    .pv-title { font-size: 18px; font-weight: 800; color: var(--ink); }
+    .pv-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pv-swatches { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:8px; margin:10px 0 18px; }
+    .pv-sw { border-radius:12px; overflow:hidden; border:1px solid var(--line); background:var(--card); }
+    .pv-sw i { display:block; height:46px; }
+    .pv-sw span { display:block; padding:6px 8px; font-size:11px; color:var(--ink-2); font-family: ui-monospace, monospace; }
+    .pv-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; }
+    .pv-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0; }
+    .pv-label { font-size:12px; font-weight:700; color: var(--ink-2); margin:16px 0 6px; }
+    .pv-kpi { text-align:center; }
+    .pv-kpi .k { font-size:11px; color:var(--muted); }
+    .pv-kpi .v { font-size:22px; font-weight:800; color:var(--ink); }
+  </style>
+</head>
+<body class="manager-authenticated">
+  <div class="pv-wrap">
+
+    <div class="pv-head">
+      <div>
+        <div class="pv-title">پیش‌نمایش پالت v6 — انبار امین</div>
+        <div class="pv-sub">همین صفحه با همان <code>styles.css</code> واقعی برنامه ساخته شده؛ فقط داده و ورود ندارد.</div>
+      </div>
+      <button class="btn btn-outline btn-sm" id="pvTheme">تغییر تم روز / شب</button>
+    </div>
+
+    <div class="pv-label">پالت</div>
+    <div class="pv-swatches" id="pvSwatches"></div>
+
+    <div class="pv-label">سربرگ</div>
+    <header class="header" style="border-radius:14px; overflow:hidden;">
+      <div class="header-inner">
+        <div class="header-title">
+          <h1>انبار کاشی امین میبد</h1>
+          <div class="subtitle-fa">موجودی، حواله و بارگیری</div>
+        </div>
+        <div class="logo-en">AMIN TILE</div>
+      </div>
+    </header>
+
+    <div class="pv-label">کارت‌های آماری</div>
+    <div class="pv-grid">
+      <div class="card pv-kpi"><div class="k">موجودی کل</div><div class="v">۱۲٫۴۸۰ م²</div></div>
+      <div class="card pv-kpi"><div class="k">حواله امروز</div><div class="v">۷</div></div>
+      <div class="card pv-kpi"><div class="k">بارگیری در راه</div><div class="v">۳</div></div>
+    </div>
+
+    <div class="pv-label">دکمه‌ها و چیپ‌ها</div>
+    <div class="card">
+      <div class="pv-row">
+        <button class="btn btn-primary">حواله جدید</button>
+        <button class="btn btn-outline">خروجی اکسل</button>
+        <button class="btn btn-danger">حذف</button>
+      </div>
+      <div class="pv-row">
+        <button class="chip active">همه</button>
+        <button class="chip">۶۰×۶۰</button>
+        <button class="chip">۸۰×۸۰</button>
+        <span class="badge-ok">تأیید شد</span>
+        <span class="badge-pending">در انتظار</span>
+        <span class="badge-done">تحویل شد</span>
+      </div>
+    </div>
+
+    <div class="pv-label">فرم</div>
+    <div class="card">
+      <div class="pv-row" style="align-items:stretch">
+        <input placeholder="کد کالا" style="flex:1;min-width:140px" />
+        <input placeholder="متراژ" type="number" style="flex:1;min-width:100px" />
+        <select style="flex:1;min-width:120px"><option>طرح — امین</option><option>طرح — آریا</option></select>
+      </div>
+    </div>
+
+    <div class="pv-label">جدول</div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>کالا</th><th>طرح</th><th>موجودی (م²)</th><th>جایگاه</th><th>وضعیت</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>کاشی ۶۰×۶۰</td><td>امین</td><td>۲٬۳۴۰</td><td>A-12</td><td><span class="badge-ok">موجود</span></td></tr>
+            <tr><td>کاشی ۸۰×۸۰</td><td>آریا</td><td>۸۴۰</td><td>B-04</td><td><span class="badge-pending">کم</span></td></tr>
+            <tr class="low-stock"><td>کاشی ۱۲۰×۶۰</td><td>امین</td><td>۳۲</td><td>C-01</td><td>زیر حد</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="pv-label">نوار پایین</div>
+    <div class="bottom-nav" style="border-radius:14px; overflow:hidden;">
+      <button class="nav-btn active">موجودی</button>
+      <button class="nav-btn">حواله</button>
+      <button class="nav-btn">گزارش</button>
+      <button class="nav-btn">تنظیمات</button>
+    </div>
+
+  </div>
+
+  <script>
+    document.body.classList.add(localStorage.getItem('themeDark') === '0' ? 'theme-light' : 'theme-dark');
+    if (localStorage.getItem('themeDark') === '0') document.body.classList.remove('theme-dark');
+    document.getElementById('pvTheme').addEventListener('click', () => {
+      const dark = document.body.classList.toggle('theme-dark');
+      localStorage.setItem('themeDark', dark ? '1' : '0');
+    });
+    const PAL = [
+      ['برند ۹۵۰', '#08211A'], ['برند ۸۰۰', '#12452F'], ['برند ۷۰۰', '#17603F'], ['برند ۶۰۰', '#1E7A50'],
+      ['اکسنت', '#C2A15C'], ['اکسنت ۲', '#D8BE84'], ['اکسنت ۳', '#E7D6AE'],
+      ['پس‌زمینه', '#F4F7F4'], ['کارت', '#FFFFFF'], ['خط', '#DCE6DF'],
+      ['متن', '#0F2119'], ['متن ۲', '#4C6157'], ['محو', '#6B8076'], ['روی تیره', '#EAF4EE']
+    ];
+    document.getElementById('pvSwatches').innerHTML = PAL.map(([n, h]) =>
+      '<div class="pv-sw"><i style="background:' + h + '"></i><span>' + h + '<br>' + n + '</span></div>').join('');
+  </script>
+</body>
+</html>
