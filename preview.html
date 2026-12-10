@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101719" />
+  <title>پیش‌نمایش پالت v7 (فیروزه‌ای و استخوانی) — انبار امین</title>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" referrerpolicy="no-referrer" />
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    body { overflow: auto !important; display: block !important; padding: 16px 16px 90px; }
+    .pv-wrap { max-width: 980px; margin: 0 auto; }
+    .pv-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+    .pv-title { font-size: 18px; font-weight: 800; color: var(--ink); }
+    .pv-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .pv-swatches { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:8px; margin:10px 0 18px; }
+    .pv-sw { border-radius:12px; overflow:hidden; border:1px solid var(--line); background:var(--card); }
+    .pv-sw i { display:block; height:46px; }
+    .pv-sw span { display:block; padding:6px 8px; font-size:11px; color:var(--ink-2); font-family: ui-monospace, monospace; }
+    .pv-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; }
+    .pv-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0; }
+    .pv-label { font-size:12px; font-weight:700; color: var(--ink-2); margin:16px 0 6px; }
+    .pv-kpi { text-align:center; }
+    .pv-kpi .k { font-size:11px; color:var(--muted); }
+    .pv-kpi .v { font-size:22px; font-weight:800; color:var(--ink); }
+  </style>
+
+  <style>
+  :root{--bg:#101316;--card:#191f23;--line:#303a40;--ink:#f2f5f6;--ink-2:#c6d0d4;--muted:#8e9ba1;--accent:#19d4c3;--accent2:#00a99d;--silver:#dce5e8;--danger:#ef626b}
+  *{box-sizing:border-box} body{background:radial-gradient(ellipse at 85% 0%,#153b3b 0%,#101316 42%);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif}
+  .pv-wrap{max-width:980px}.pv-title{color:#f5f8f9}.pv-sub{color:#aab8bd}.pv-label{color:#55dfd2}
+  .header{background:linear-gradient(120deg,#202a2f,#101719 62%,#0b2929);border:1px solid #3d5559;box-shadow:0 12px 32px #0007}
+  .header-inner{padding:22px;display:flex;align-items:center;justify-content:space-between;gap:14px}.header-title h1{margin:0;font-size:22px;color:#f4f7f8}.subtitle-fa{color:#9eb1b6;margin-top:5px}.logo-en{font-weight:900;letter-spacing:2px;color:#35e2d1;border:1px solid #267e79;border-radius:12px;padding:10px 14px;background:#123b3a}
+  .card{background:linear-gradient(145deg,#20282d,#171d21);border:1px solid #344148;border-radius:15px;padding:16px;box-shadow:0 8px 22px #0004}
+  .pv-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.pv-kpi .k{color:#a7b7bc}.pv-kpi .v{color:#e8f1f2}
+  .btn{border:1px solid transparent;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}.btn-primary{background:linear-gradient(135deg,#27e0ce,#079e97);color:#052c2a;box-shadow:0 5px 16px #12cbbb35}.btn-outline{background:#20292e;color:#d8e3e6;border-color:#53646a}.btn-danger{background:#57272d;color:#ffb8bd;border-color:#9b444d}.btn-sm{padding:7px 12px;font-size:12px}
+  .chip{background:#20292e;color:#b9c7cb;border:1px solid #3b4a50;border-radius:999px;padding:7px 13px;font:inherit}.chip.active{background:#124b49;color:#5af1e1;border-color:#20b9ae}.badge-ok,.badge-pending,.badge-done{display:inline-block;padding:5px 9px;border-radius:999px;font-size:11px;font-weight:700}.badge-ok{background:#123e35;color:#6de5b1}.badge-pending{background:#493b1d;color:#f2ce76}.badge-done{background:#173c50;color:#83d6fa}
+  input,select{background:#11181c;color:#e8eff1;border:1px solid #3a4a51;border-radius:9px;padding:11px;font:inherit;min-height:42px}input::placeholder{color:#718188}
+  .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;color:#dce5e8}th{background:#123b3a;color:#6ce8dc;font-weight:800}th,td{padding:12px 10px;text-align:right;border-bottom:1px solid #303b40}tbody tr:nth-child(even){background:#1b2428}.low-stock{color:#ffb4a8}
+  .bottom-nav{display:flex;justify-content:space-around;gap:6px;background:#171f23;border:1px solid #344148;padding:8px}.nav-btn{flex:1;background:transparent;border:0;color:#9eafb4;padding:12px 5px;border-radius:10px;font:inherit}.nav-btn.active{background:#124744;color:#57e6d8;font-weight:800}
+  .pv-sw{border-color:#3c494e}.pv-sw span{color:#c4d0d4;background:#192126}
+  body.theme-light{--bg:#edf3f4;--card:#fff;--line:#d4e0e2;--ink:#142126;--ink-2:#42565d;--muted:#71848a;background:linear-gradient(135deg,#eaf4f3,#f7f9fa);color:var(--ink)}
+  body.theme-light .card{background:#fff;border-color:#d6e1e3;box-shadow:0 7px 20px #24434a12}body.theme-light .header{background:linear-gradient(120deg,#173b3d,#246e6b);border-color:#397b78}body.theme-light .pv-title,body.theme-light .header-title h1{color:#fff}body.theme-light .pv-sub,body.theme-light .subtitle-fa{color:#d0e5e4}body.theme-light .pv-kpi .k{color:#65777c}body.theme-light .pv-kpi .v{color:#16363a}body.theme-light input,body.theme-light select{background:#f8fbfb;color:#1b3035;border-color:#cbdadd}body.theme-light .chip{background:#f3f7f7;color:#40565c;border-color:#d4e0e2}body.theme-light .table-wrap table{color:#23383d}body.theme-light tbody tr:nth-child(even){background:#f3f7f7}body.theme-light .bottom-nav{background:#fff;border-color:#d6e1e3}body.theme-light .nav-btn{color:#52676d}
+  </style>
+
+</head>
+<body class="manager-authenticated">
+  <div class="pv-wrap">
+
+    <div class="pv-head">
+      <div>
+        <div class="pv-title">پیش‌نمایش پالت v7 (فیروزه‌ای و استخوانی) — انبار امین</div>
+        <div class="pv-sub">همین صفحه با همان <code>styles.css</code> واقعی برنامه ساخته شده؛ فقط داده و ورود ندارد.</div>
+      </div>
+      <button class="btn btn-outline btn-sm" id="pvTheme">تغییر تم روز / شب</button>
+    </div>
+
+    <div class="pv-label">پالت</div>
+    <div class="pv-swatches" id="pvSwatches"></div>
+
+    <div class="pv-label">سربرگ</div>
+    <header class="header" style="border-radius:14px; overflow:hidden;">
+      <div class="header-inner">
+        <div class="header-title">
+          <h1>انبار کاشی امین میبد</h1>
+          <div class="subtitle-fa">موجودی، حواله و بارگیری</div>
+        </div>
+        <div class="logo-en">AMIN TILE</div>
+      </div>
+    </header>
+
+    <div class="pv-label">کارت‌های آماری</div>
+    <div class="pv-grid">
+      <div class="card pv-kpi"><div class="k">موجودی کل</div><div class="v">۱۲٫۴۸۰ م²</div></div>
+      <div class="card pv-kpi"><div class="k">حواله امروز</div><div class="v">۷</div></div>
+      <div class="card pv-kpi"><div class="k">بارگیری در راه</div><div class="v">۳</div></div>
+    </div>
+
+    <div class="pv-label">دکمه‌ها و چیپ‌ها</div>
+    <div class="card">
+      <div class="pv-row">
+        <button class="btn btn-primary">حواله جدید</button>
+        <button class="btn btn-outline">خروجی اکسل</button>
+        <button class="btn btn-danger">حذف</button>
+      </div>
+      <div class="pv-row">
+        <button class="chip active">همه</button>
+        <button class="chip">۶۰×۶۰</button>
+        <button class="chip">۸۰×۸۰</button>
+        <span class="badge-ok">تأیید شد</span>
+        <span class="badge-pending">در انتظار</span>
+        <span class="badge-done">تحویل شد</span>
+      </div>
+    </div>
+
+    <div class="pv-label">فرم</div>
+    <div class="card">
+      <div class="pv-row" style="align-items:stretch">
+        <input placeholder="کد کالا" style="flex:1;min-width:140px" />
+        <input placeholder="متراژ" type="number" style="flex:1;min-width:100px" />
+        <select style="flex:1;min-width:120px"><option>طرح — امین</option><option>طرح — آریا</option></select>
+      </div>
+    </div>
+
+    <div class="pv-label">جدول</div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>کالا</th><th>طرح</th><th>موجودی (م²)</th><th>جایگاه</th><th>وضعیت</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>کاشی ۶۰×۶۰</td><td>امین</td><td>۲٬۳۴۰</td><td>A-12</td><td><span class="badge-ok">موجود</span></td></tr>
+            <tr><td>کاشی ۸۰×۸۰</td><td>آریا</td><td>۸۴۰</td><td>B-04</td><td><span class="badge-pending">کم</span></td></tr>
+            <tr class="low-stock"><td>کاشی ۱۲۰×۶۰</td><td>امین</td><td>۳۲</td><td>C-01</td><td>زیر حد</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="pv-label">نوار پایین</div>
+    <div class="bottom-nav" style="border-radius:14px; overflow:hidden;">
+      <button class="nav-btn active">موجودی</button>
+      <button class="nav-btn">حواله</button>
+      <button class="nav-btn">گزارش</button>
+      <button class="nav-btn">تنظیمات</button>
+    </div>
+
+  </div>
+
+  <script>
+    document.body.classList.add(localStorage.getItem('themeDark') === '0' ? 'theme-light' : 'theme-dark');
+    if (localStorage.getItem('themeDark') === '0') document.body.classList.remove('theme-dark');
+    document.getElementById('pvTheme').addEventListener('click', () => {
+      const dark = document.body.classList.toggle('theme-dark');
+      localStorage.setItem('themeDark', dark ? '1' : '0');
+    });
+    const PAL = [
+      ['برند ۹۵۰', '#0A0A0B'], ['برند ۹۰۰', '#131316'], ['برند ۸۰۰', '#1C1C20'], ['برند ۶۰۰', '#3A3A40'],
+      ['نقره‌ای', '#C9CDD2'], ['نقره‌ای ۲', '#DEE1E5'], ['نقره‌ای ۳', '#EFF1F3'],
+      ['پس‌زمینه', '#F6F7F8'], ['کارت', '#FFFFFF'], ['خط', '#E1E4E8'],
+      ['متن', '#0E0F11'], ['متن ۲', '#4A4E55'], ['محو', '#797E86'], ['روی تیره', '#F2F4F6']
+    ];
+    document.getElementById('pvSwatches').innerHTML = PAL.map(([n, h]) =>
+      '<div class="pv-sw"><i style="background:' + h + '"></i><span>' + h + '<br>' + n + '</span></div>').join('');
+  </script>
+</body>
+</html>
