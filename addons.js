@@ -2036,16 +2036,12 @@
     const b = brandName();
     document.documentElement.style.setProperty('--brand-deep', b.deep);
     document.documentElement.style.setProperty('--brand-mid', b.mid);
-    const logo = 'splash-logo.jpg';
+    const logo = 'splash-logo.webp';
     const el = document.createElement('div');
     el.id = 'brandSplash';
     el.className = 'brand-splash';
     el.innerHTML =
-      '<div class="bs-logo"><img alt="لوگوی انبار امین" src="' + (logo || '') + '"></div>' +
-      '<div class="bs-title">' + b.name + '</div>' +
-      '<div class="bs-sub">' + b.sub + '</div>' +
-      '<div class="bs-line"></div>' +
-      '<div class="bs-hint">آماده برای کار امروز</div>';
+      '<div class="bs-logo"><img alt="لوگوی انبار امین" src="' + (logo || '') + '"></div>';
     document.body.appendChild(el);
     setTimeout(() => {
       el.classList.add('hide');

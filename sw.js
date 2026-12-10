@@ -10,7 +10,7 @@ const FILES = [
   './html5-qrcode.min.js',
   './logo.js',
   './amin-emblem.png',
-  './splash-logo.jpg',
+  './splash-logo.webp',
   './cloud-config.js',
   './lib/health.js',
   './lib/stock.js',
