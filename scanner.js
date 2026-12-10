@@ -131,6 +131,12 @@
       } catch (e) { detector_ = null; }
     }
     // fallback: html5-qrcode (bundled, works offline)
+    // ابتدا استریم دوربین قبلی بسته می‌شود تا روی iOS/Firefox خطای دوربین اشغال رخ ندهد
+    try { if (stream_) stream_.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    stream_ = null;
+    torchTrack_ = null; torchOn_ = false;
+    if (torchBtn_) { torchBtn_.style.display = 'none'; torchBtn_.classList.remove('on'); }
+    if (video_) { try { video_.pause(); video_.srcObject = null; } catch (e) {} video_.style.display = 'none'; }
     try {
       setStatus_('در حال آماده‌سازی اسکنر…', false);
       if (!window.Html5Qrcode) await loadScript_('./html5-qrcode.min.js');
@@ -142,7 +148,6 @@
         function (text) { onDetected_(text); },
         function () { /* frame miss */ }
       );
-      video_.style.display = 'none';
       const lib = stage_.querySelector('#scanLibBox');
       if (lib) { const v = lib.querySelector('video'); if (v) v.muted = true; }
       nativeMode_ = false;
@@ -219,9 +224,9 @@
       if (S.goItem) S.goItem(String(it.code || it.id));
       return;
     }
-    // ۲) حواله: شماره حواله
+    // ۲) حواله: شماره حواله (با یکسان‌سازی ارقام فارسی/عربی)
     if (st && Array.isArray(st.waybills)) {
-      const wb = st.waybills.find(function (w) { return String(w.no || '') === code; });
+      const wb = st.waybills.find(function (w) { return toEn_(w.no || '').trim().toLowerCase() === code.toLowerCase(); });
       if (wb) {
         if (S.switchTab) S.switchTab('waybills');
         const inp = document.getElementById('uniSearch');
