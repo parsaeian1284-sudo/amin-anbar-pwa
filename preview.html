@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#08211A" />
-  <title>پیش‌نمایش پالت v6 — انبار امین</title>
+  <meta name="theme-color" content="#0A0A0B" />
+  <title>پیش‌نمایش پالت v6 (سیاه و نقره‌ای) — انبار امین</title>
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" referrerpolicy="no-referrer" />
   <link rel="stylesheet" href="./styles.css" />
   <style>
@@ -30,7 +30,7 @@
 
     <div class="pv-head">
       <div>
-        <div class="pv-title">پیش‌نمایش پالت v6 — انبار امین</div>
+        <div class="pv-title">پیش‌نمایش پالت v6 (سیاه و نقره‌ای) — انبار امین</div>
         <div class="pv-sub">همین صفحه با همان <code>styles.css</code> واقعی برنامه ساخته شده؛ فقط داده و ورود ندارد.</div>
       </div>
       <button class="btn btn-outline btn-sm" id="pvTheme">تغییر تم روز / شب</button>
@@ -117,10 +117,10 @@
       localStorage.setItem('themeDark', dark ? '1' : '0');
     });
     const PAL = [
-      ['برند ۹۵۰', '#08211A'], ['برند ۸۰۰', '#12452F'], ['برند ۷۰۰', '#17603F'], ['برند ۶۰۰', '#1E7A50'],
-      ['اکسنت', '#C2A15C'], ['اکسنت ۲', '#D8BE84'], ['اکسنت ۳', '#E7D6AE'],
-      ['پس‌زمینه', '#F4F7F4'], ['کارت', '#FFFFFF'], ['خط', '#DCE6DF'],
-      ['متن', '#0F2119'], ['متن ۲', '#4C6157'], ['محو', '#6B8076'], ['روی تیره', '#EAF4EE']
+      ['برند ۹۵۰', '#0A0A0B'], ['برند ۹۰۰', '#131316'], ['برند ۸۰۰', '#1C1C20'], ['برند ۶۰۰', '#3A3A40'],
+      ['نقره‌ای', '#C9CDD2'], ['نقره‌ای ۲', '#DEE1E5'], ['نقره‌ای ۳', '#EFF1F3'],
+      ['پس‌زمینه', '#F6F7F8'], ['کارت', '#FFFFFF'], ['خط', '#E1E4E8'],
+      ['متن', '#0E0F11'], ['متن ۲', '#4A4E55'], ['محو', '#797E86'], ['روی تیره', '#F2F4F6']
     ];
     document.getElementById('pvSwatches').innerHTML = PAL.map(([n, h]) =>
       '<div class="pv-sw"><i style="background:' + h + '"></i><span>' + h + '<br>' + n + '</span></div>').join('');
