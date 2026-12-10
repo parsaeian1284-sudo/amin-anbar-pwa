@@ -28,7 +28,7 @@
   function buildLetterheadCard() {
     const t = $('tab-settings'); if (!t || $('letterCard')) return;
     const card = document.createElement('div'); card.className = 'card'; card.id = 'letterCard';
-    card.innerHTML = '<h3>سربرگ و لوگو</h3><div style="font-size:11px;color:#666;margin-bottom:6px">رنگ، فونت، لوگو و متن‌های سربرگ اصلی برنامه، جدول‌ها و گزارش‌ها.</div>';
+    card.innerHTML = '<h3>🖼️ سربرگ و لوگو</h3><div style="font-size:11px;color:#666;margin-bottom:6px">رنگ، فونت، لوگو و متن‌های سربرگ اصلی برنامه، جدول‌ها و گزارش‌ها.</div>';
     // فونت برنامه، فونت چاپ و دو رنگ کاربردی در جدول تنظیمات خودشان قرار دارند؛
     // نباید هنگام ساخت کارت سربرگ از جدول جدا شوند.
     const ids = ['setLetterLatin','setLetterSub','setHeaderMain','setHeaderSub','setFootLogo','setFootOpacity','setFootSize','setPrepSig','setStockSig'];
@@ -1815,47 +1815,51 @@
   });
 })();
 
-/* --- addon: declutter card titles (minimal, no emoji) --- */
+/* --- addon: UI polish icons on cards --- */
 (function () {
-  const LEAD_EMOJI = /^[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2139}\u{2122}\u{2049}\u{203C}\u{FE0F}\s]+/u;
-  const ICON_SVG = {
-    '📷': '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13.2" r="3.2"/></svg>',
-    '🎤': '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0013 0"/><path d="M12 18v3"/></svg>'
+  const TITLE_ICON = {
+    'کار امروز': '📋',
+    'راهنمای جایگاه': '🧭',
+    'نقشه جایگاه': '🗺️',
+    'ورود فایل': '📥',
+    'حواله ورودی': '📦',
+    'افزودن کالای دستی': '➕',
+    'موجودی': '📊',
+    'حواله خروجی': '📝',
+    'حواله جدید': '📝',
+    'بارگیری': '🚚',
+    'نمایش': '🎨',
+    'لینک عمومی': '🔗',
+    'قفل عملیات': '🔐',
+    'اتصال آنلاین': '☁️',
+    'تنظیمات': '⚙️',
+    'پشتیبان': '💾',
+    'حداقل موجودی': '⚠️',
+    'دفترچه': '📒',
+    'راننده': '🚛'
   };
-  const ICON_LABEL = { '📷': 'اسکن بارکد', '🎤': 'ورود صوتی' };
 
-  function declutterTitles(root) {
-    const scope = root || document;
-    // عناوین کارت‌ها و سرفصل‌ها: حذف ایموجی ابتدای متن
-    scope.querySelectorAll('.card > h3, .settings-group-title').forEach(h => {
-      const raw = h.textContent || '';
-      const clean = raw.replace(LEAD_EMOJI, '');
-      if (clean !== raw) h.textContent = clean;
-    });
-    // دکمه‌های متنی: حذف ایموجی ابتدای متن (فقط اگر متنی باقی بماند)
-    scope.querySelectorAll('button.btn').forEach(b => {
-      if (b.firstElementChild) return; /* دکمهٔ دارای SVG/عنصر داخلی */
-      const raw = b.textContent || '';
-      const clean = raw.replace(LEAD_EMOJI, '').trim();
-      if (clean && clean !== raw.trim()) b.textContent = clean;
-    });
-    // دکمه‌های فقط‌ایموجی (📷، 🎤): جایگزینی با SVG مینمال
-    scope.querySelectorAll('button.btn').forEach(b => {
-      if (b.firstElementChild) return;
-      const t = (b.textContent || '').trim();
-      if (ICON_SVG[t]) {
-        b.innerHTML = ICON_SVG[t];
-        if (!b.getAttribute('title')) b.title = ICON_LABEL[t] || '';
-        if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', ICON_LABEL[t] || t);
+  function decorateCardTitles(root) {
+    (root || document).querySelectorAll('.card > h3').forEach(h => {
+      if (h.dataset.iconized) return;
+      const text = (h.textContent || '').trim();
+      for (const [key, icon] of Object.entries(TITLE_ICON)) {
+        if (text.includes(key)) {
+          // remove leading emoji if already present
+          const clean = text.replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\s]+/u, '');
+          h.textContent = icon + ' ' + clean;
+          h.dataset.iconized = '1';
+          break;
+        }
       }
     });
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    declutterTitles();
+    decorateCardTitles();
     // observe dynamic cards
     const main = document.getElementById('main') || document.body;
-    new MutationObserver(() => declutterTitles(main)).observe(main, { childList: true, subtree: true });
+    new MutationObserver(() => decorateCardTitles(main)).observe(main, { childList: true, subtree: true });
   });
 })();
 
@@ -1866,26 +1870,26 @@
   /* ترتیب واحد و قطعی کارت‌های تنظیمات — همهٔ کارت‌های پویا (sfx، letter، pin، share، cloud)
      بعد از ساخته شدن با این لیست مرتب می‌شوند تا صداها و تم‌ها هرگز با بخش‌های دیگر قاطی نشوند. */
   const SETTINGS_GROUPS = [
-    { title: 'صداها و پیام‌ها', match: [
+    { title: '🔔 صداها و پیام‌ها', match: [
         c => c.id === 'sfxCard',
         c => /پیام‌ها و صدای|پیام و صدا/.test(cardHead_(c)),
         c => /لحن/.test(cardHead_(c))
     ]},
-    { title: 'ظاهر و تم', match: [
+    { title: '🎨 ظاهر و تم', match: [
         c => /نمایش|ظاهر برنامه/.test(cardHead_(c)),
         c => c.id === 'fontColorCard',
         c => c.id === 'themePartsCard',
         c => c.id === 'letterCard'
     ]},
-    { title: 'عملیات و امنیت', match: [
+    { title: '🔐 عملیات و امنیت', match: [
         c => c.id === 'opsPinCard',
         c => c.id === 'sharePublicCard',
         c => c.id === 'cloudSettingsCloudCard'
     ]},
-    { title: 'مشخصات انبار', match: [
+    { title: '🏭 مشخصات انبار', match: [
         c => /تنظیمات انبار|مشخصات انبار/.test(cardHead_(c))
     ]},
-    { title: 'داده و پشتیبان', match: [
+    { title: '💾 داده و پشتیبان', match: [
         c => c.id === 'backupStatus',
         c => /پشتیبان و داده/.test(cardHead_(c)),
         c => /بازبینی/.test(cardHead_(c))
@@ -1930,16 +1934,16 @@
   }
 
   const TITLE_MAP = [
-    { test: /قفل عملیات/, title: 'قفل و امنیت', note: 'رمز کوتاه برای حذف و ارسال به سرور' },
-    { test: /لینک عمومی/, title: 'لینک عمومی موجودی', note: 'اشتراک فقط‌خواندنی با مهلت' },
-    { test: /نمایش/, title: 'ظاهر برنامه', note: 'حالت شب و اندازه لمس' },
-    { test: /لحن/, title: 'لحن پیام‌ها', note: 'دوستانه یا رسمی' },
-    { test: /پیام‌ها و صدا/, title: 'پیام و صدا', note: 'متن و صدای رویدادها' },
-    { test: /سربرگ و لوگو/, title: 'سربرگ و لوگو', note: 'رنگ، لوگو و متن چاپ' },
-    { test: /بازبینی اطلاعات/, title: 'بازبینی پس از بازیابی', note: 'چک‌لیست سلامت داده' },
-    { test: /پشتیبان و داده/, title: 'پشتیبان و داده', note: 'دانلود، بازیابی، پاک‌سازی' },
-    { test: /تنظیمات انبار/, title: 'مشخصات انبار و چاپ', note: 'مسئول، آدرس، امضا، فونت، حداقل موجودی' },
-    { test: /پشتیبان|وضعیت/, title: 'وضعیت پشتیبان', note: '' }
+    { test: /قفل عملیات/, title: '🔐 قفل و امنیت', note: 'رمز کوتاه برای حذف و ارسال به سرور' },
+    { test: /لینک عمومی/, title: '🔗 لینک عمومی موجودی', note: 'اشتراک فقط‌خواندنی با مهلت' },
+    { test: /نمایش/, title: '🎨 ظاهر برنامه', note: 'حالت شب و اندازه لمس' },
+    { test: /لحن/, title: '💬 لحن پیام‌ها', note: 'دوستانه یا رسمی' },
+    { test: /پیام‌ها و صدا/, title: '🔊 پیام و صدا', note: 'متن و صدای رویدادها' },
+    { test: /سربرگ و لوگو/, title: '🖼️ سربرگ و لوگو', note: 'رنگ، لوگو و متن چاپ' },
+    { test: /بازبینی اطلاعات/, title: '✅ بازبینی پس از بازیابی', note: 'چک‌لیست سلامت داده' },
+    { test: /پشتیبان و داده/, title: '💾 پشتیبان و داده', note: 'دانلود، بازیابی، پاک‌سازی' },
+    { test: /تنظیمات انبار/, title: '🏭 مشخصات انبار و چاپ', note: 'مسئول، آدرس، امضا، فونت، حداقل موجودی' },
+    { test: /پشتیبان|وضعیت/, title: 'ℹ️ وضعیت پشتیبان', note: '' }
   ];
 
   function ensureSearch() {
@@ -1984,7 +1988,7 @@
     if (!h) {
       // کارت بدون عنوان: پابرگ نسخه vs کارت وضعیت پشتیبان
       h = document.createElement('h3');
-      h.textContent = /amin_v4/.test(card.textContent || '') ? 'درباره برنامه' : 'وضعیت پشتیبان';
+      h.textContent = /amin_v4/.test(card.textContent || '') ? 'ℹ️ درباره برنامه' : 'ℹ️ وضعیت پشتیبان';
       card.insertBefore(h, card.firstChild);
     }
     (window.bindFoldHead || (() => {}))(card, h);
@@ -3042,7 +3046,7 @@
   function sfxCard() {
     const t = document.getElementById('tab-settings'); if (!t || document.getElementById('sfxCard')) return;
     const c = document.createElement('div'); c.className = 'card'; c.id = 'sfxCard';
-    c.innerHTML = '<h3>تأیید با صدا</h3><div style="font-size:12px;color:var(--ink-2);margin-bottom:8px">بعد از هر ثبت یا ذخیره، تیک سبز می‌آید. صدای کوتاه هم اگر روشن باشد پخش می‌شود.</div><button type="button" class="btn btn-outline btn-block" id="sfxBtn"></button>';
+    c.innerHTML = '<h3>🔔 تأیید با صدا</h3><div style="font-size:12px;color:var(--ink-2);margin-bottom:8px">بعد از هر ثبت یا ذخیره، تیک سبز می‌آید. صدای کوتاه هم اگر روشن باشد پخش می‌شود.</div><button type="button" class="btn btn-outline btn-block" id="sfxBtn"></button>';
     t.insertBefore(c, t.firstChild);
     const b = c.querySelector('#sfxBtn');
     const label = () => { b.textContent = sfxOn() ? '🔊 صدا روشن است (برای خاموش لمس کنید)' : '🔈 صدا خاموش است (برای روشن کردن لمس کنید)'; };
@@ -3196,38 +3200,4 @@ window.unitToCartons_ = unitToCartons_;
     ov.addEventListener('click', e => { if (e.target === ov) close(); });
     try { if (typeof window.digitsLatin_ === 'function') window.digitsLatin_(ov); } catch (e) {}
   };
-})();
-
-/* --- addon: corner nav toggle (دکمهٔ گوشه‌ای + لیست عمودی مخفی) --- */
-(function () {
-  const getNav = () => document.querySelector('.bottom-nav');
-  const getFab = () => document.getElementById('navFab');
-  function setOpen(open) {
-    const nav = getNav(), fab = getFab();
-    if (!nav) return;
-    nav.classList.toggle('open', open);
-    if (fab) fab.setAttribute('aria-expanded', open ? 'true' : 'false');
-  }
-  function isOpen() { const nav = getNav(); return !!nav && nav.classList.contains('open'); }
-
-  document.addEventListener('DOMContentLoaded', () => {
-    const nav = getNav(), fab = getFab();
-    if (!nav || !fab) return;
-    fab.addEventListener('click', e => {
-      e.stopPropagation();
-      setOpen(!isOpen());
-    });
-    /* کلیک روی هر آیتم: اجرا (switchTab) + بستن لیست */
-    nav.addEventListener('click', e => {
-      if (e.target.closest('.nav-btn')) setOpen(false);
-    });
-    /* کلیک بیرون از منو: بستن */
-    document.addEventListener('click', e => {
-      if (!e.target.closest('.bottom-nav')) setOpen(false);
-    });
-    /* کلید Escape: بستن */
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') setOpen(false);
-    });
-  });
 })();
