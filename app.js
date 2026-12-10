@@ -8,7 +8,7 @@
       return fn();
     }
     const STORAGE_KEY = 'amin_v4';
-    const APP_VERSION = '5.9.10';
+    const APP_VERSION = '5.14.0';
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
     const LOGO_HAFEZ = window.LOGO_HAFEZ || "";
