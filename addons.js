@@ -1867,12 +1867,71 @@
 (function () {
   const $ = id => document.getElementById(id);
 
-  const SECTION_ORDER = [
-    'opsPinCard',
-    'sharePublicCard',
-    'letterCard',
-    // then by title keywords
+  /* ترتیب واحد و قطعی کارت‌های تنظیمات — همهٔ کارت‌های پویا (sfx، letter، pin، share، cloud)
+     بعد از ساخته شدن با این لیست مرتب می‌شوند تا صداها و تم‌ها هرگز با بخش‌های دیگر قاطی نشوند. */
+  const SETTINGS_GROUPS = [
+    { title: '🔔 صداها و پیام‌ها', match: [
+        c => c.id === 'sfxCard',
+        c => /پیام‌ها و صدای|پیام و صدا/.test(cardHead_(c)),
+        c => /لحن/.test(cardHead_(c))
+    ]},
+    { title: '🎨 ظاهر و تم', match: [
+        c => /نمایش|ظاهر برنامه/.test(cardHead_(c)),
+        c => c.id === 'fontColorCard',
+        c => c.id === 'themePartsCard',
+        c => c.id === 'letterCard'
+    ]},
+    { title: '🔐 عملیات و امنیت', match: [
+        c => c.id === 'opsPinCard',
+        c => c.id === 'sharePublicCard',
+        c => c.id === 'cloudSettingsCloudCard'
+    ]},
+    { title: '🏭 مشخصات انبار', match: [
+        c => /تنظیمات انبار|مشخصات انبار/.test(cardHead_(c))
+    ]},
+    { title: '💾 داده و پشتیبان', match: [
+        c => c.id === 'backupStatus',
+        c => /پشتیبان و داده/.test(cardHead_(c)),
+        c => /بازبینی/.test(cardHead_(c))
+    ]}
+    // کارت‌های ناشناخته (مثل پابرگ نسخه) آخر می‌مانند
   ];
+
+  function cardHead_(card) {
+    const h = card.querySelector(':scope > h3, :scope > .foldHead');
+    return h ? (h.textContent || '') : '';
+  }
+
+  /* اعمال ترتیب + درج تیتر هر گروه؛ idempotent و بدون دست زدن به شنونده‌ها/ مقادیر فیلدها */
+  function applySettingsGroups(tab) {
+    if (!tab) return;
+    tab.querySelectorAll(':scope > .settings-group-title').forEach(el => el.remove());
+    const ranked = Array.from(tab.querySelectorAll(':scope > .card')).map((card, seq) => {
+      let key = Infinity;
+      search: for (let g = 0; g < SETTINGS_GROUPS.length; g++) {
+        const rules = SETTINGS_GROUPS[g].match;
+        for (let r = 0; r < rules.length; r++) {
+          if (rules[r](card)) { key = g * 100 + r; break search; }
+        }
+      }
+      return { card, key, seq };
+    });
+    ranked.sort((a, b) => (a.key - b.key) || (a.seq - b.seq));
+    let curGroup = -1;
+    ranked.forEach(({ card, key }) => {
+      const g = key === Infinity ? -1 : Math.floor(key / 100);
+      if (g !== curGroup) {
+        if (g >= 0) {
+          const t = document.createElement('div');
+          t.className = 'settings-group-title';
+          t.textContent = SETTINGS_GROUPS[g].title;
+          tab.appendChild(t);
+        }
+        curGroup = g;
+      }
+      tab.appendChild(card);
+    });
+  }
 
   const TITLE_MAP = [
     { test: /قفل عملیات/, title: '🔐 قفل و امنیت', note: 'رمز کوتاه برای حذف و ارسال به سرور' },
@@ -1927,9 +1986,9 @@
     card.classList.add('fold');
     let h = card.querySelector(':scope > h3');
     if (!h) {
-      // cards without h3 (backup status)
+      // کارت بدون عنوان: پابرگ نسخه vs کارت وضعیت پشتیبان
       h = document.createElement('h3');
-      h.textContent = 'ℹ️ وضعیت پشتیبان';
+      h.textContent = /amin_v4/.test(card.textContent || '') ? 'ℹ️ درباره برنامه' : 'ℹ️ وضعیت پشتیبان';
       card.insertBefore(h, card.firstChild);
     }
     (window.bindFoldHead || (() => {}))(card, h);
@@ -1949,12 +2008,22 @@
         // keep closed when clearing search unless user opened
       }
     });
+    // تیتر گروه فقط وقتی دیده شود که دست‌کم یک کارت گروهش در نتیجه هست
+    let header = null, visible = 0;
+    const flush = () => { if (header) header.classList.toggle('settings-hidden', visible === 0); };
+    Array.from(tab.children).forEach(node => {
+      if (!(node instanceof Element)) return;
+      if (node.classList.contains('settings-group-title')) { flush(); header = node; visible = 0; }
+      else if (header && node.classList.contains('card') && !node.classList.contains('settings-hidden')) visible++;
+    });
+    flush();
   }
 
   function tidySettings() {
     const tab = $('tab-settings');
     if (!tab) return;
     ensureSearch();
+    applySettingsGroups(tab);
     // fold / accordion all cards
     tab.querySelectorAll(':scope > .card').forEach(card => {
       makeAccordion(card);
