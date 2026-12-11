@@ -28,7 +28,7 @@
   function buildLetterheadCard() {
     const t = $('tab-settings'); if (!t || $('letterCard')) return;
     const card = document.createElement('div'); card.className = 'card'; card.id = 'letterCard';
-    card.innerHTML = '<h3>سربرگ و لوگو</h3><div style="font-size:11px;color:#666;margin-bottom:6px">رنگ، فونت، لوگو و متن‌های سربرگ اصلی برنامه، جدول‌ها و گزارش‌ها.</div>';
+    card.innerHTML = '<h3>🖼️ سربرگ و لوگو</h3><div style="font-size:11px;color:#71848A;margin-bottom:6px">رنگ، فونت، لوگو و متن‌های سربرگ اصلی برنامه، جدول‌ها و گزارش‌ها.</div>';
     // فونت برنامه، فونت چاپ و دو رنگ کاربردی در جدول تنظیمات خودشان قرار دارند؛
     // نباید هنگام ساخت کارت سربرگ از جدول جدا شوند.
     const ids = ['setLetterLatin','setLetterSub','setHeaderMain','setHeaderSub','setFootLogo','setFootOpacity','setFootSize','setPrepSig','setStockSig'];
@@ -89,8 +89,8 @@
   function compactCloud() {
     const st = document.createElement('style');
     st.textContent = '#cloudPanel{max-width:560px!important;margin:8px auto!important;padding:10px 12px!important;border-radius:14px!important} #cloudPanel strong{font-size:14px!important} #cloudPanel button{padding:7px 10px!important;font-size:12px!important;border-radius:9px!important} #cloudStatus{font-size:11px!important;line-height:1.6!important}' +
-      '.fold>*:not(.foldHead){display:none} .fold.open>*:not(.foldHead){display:block} .foldHead{cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center} .foldHead::after{content:"▾";color:#1d1d1f;transition:transform .2s} .fold.open>.foldHead::after{transform:rotate(180deg)}' +
-      '#smartSug{position:absolute;z-index:99999;background:#fff;border:1px solid #d4d4d8;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:260px;overflow:auto;font-size:13px;direction:rtl} #smartSug div{padding:8px 10px;border-bottom:1px solid #f4f4f5;cursor:pointer} #smartSug div:hover,#smartSug div.on{background:#fff7e0} #smartSug small{color:#6b6b70;display:block}';
+      '.fold>*:not(.foldHead){display:none} .fold.open>*:not(.foldHead){display:block} .foldHead{cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center} .foldHead::after{content:"▾";color:#101719;transition:transform .2s} .fold.open>.foldHead::after{transform:rotate(180deg)}' +
+      '#smartSug{position:absolute;z-index:99999;background:#fff;border:1px solid #E3DCCE;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:260px;overflow:auto;font-size:13px;direction:rtl} #smartSug div{padding:8px 10px;border-bottom:1px solid #F1ECE2;cursor:pointer} #smartSug div:hover,#smartSug div.on{background:#F1F0EE} #smartSug small{color:#71848A;display:block}';
     document.head.appendChild(st);
   }
 
@@ -122,7 +122,7 @@
     if (!list.length) { sugBox.style.display = 'none'; return; }
     const r = input.getBoundingClientRect();
     sugBox.style.display = 'block'; sugBox.style.left = (r.left + window.scrollX) + 'px'; sugBox.style.top = (r.bottom + window.scrollY + 2) + 'px'; sugBox.style.width = r.width + 'px';
-    sugBox.innerHTML = list.map((x, i) => '<div data-i="' + i + '" class="' + (i === 0 ? 'on' : '') + '">' + esc(x.it.name) + ' <span style="color:#1d1d1f">' + esc(x.it.size || '') + '</span> · گرید ' + esc(gradeShow(x.it.grade)) + '<small>کد ' + esc(x.it.code || '') + ' · موجودی ' + faNum(Math.round((x.it.stockM2 || 0) * 100) / 100, 2) + ' متر</small></div>').join('');
+    sugBox.innerHTML = list.map((x, i) => '<div data-i="' + i + '" class="' + (i === 0 ? 'on' : '') + '">' + esc(x.it.name) + ' <span style="color:#101719">' + esc(x.it.size || '') + '</span> · گرید ' + esc(gradeShow(x.it.grade)) + '<small>کد ' + esc(x.it.code || '') + ' · موجودی ' + faNum(Math.round((x.it.stockM2 || 0) * 100) / 100, 2) + ' متر</small></div>').join('');
     sugTarget = { input, list };
     sugBox.querySelectorAll('div[data-i]').forEach(d => d.addEventListener('mousedown', ev => { ev.preventDefault(); pick(Number(d.dataset.i)); }));
   }
@@ -198,7 +198,7 @@
   const wbStatus = wb => {
     const total = (wb.items || []).reduce((s, l) => s + (Number(l.cartons) || 0), 0);
     const loaded = (wb.items || []).reduce((s, l) => s + (Number(l.loaded) || 0), 0);
-    if (loaded <= 0) return { k: 'بارگیری‌نشده', c: '#6b6b70' };
+    if (loaded <= 0) return { k: 'بارگیری‌نشده', c: '#71848A' };
     if (loaded >= total) return { k: 'کامل‌بارگیری', c: '#15803d' };
     return { k: 'نیمه‌بارگیری', c: '#b45309' };
   };
@@ -207,8 +207,8 @@
   // ---- برگه‌ی جدا برای هر بارگیری ----
   window.loadingReceiptHtml_ = function (wb, trip) {
     const idx = (wb.trips || []).indexOf(trip);
-    const td = 'border:1px solid #d4d4d8;padding:5px;text-align:center;font-size:12px';
-    const th = 'border:1px solid #1d1d1f;padding:6px;background:#2e2e32;color:#fff;font-size:12px';
+    const td = 'border:1px solid #E3DCCE;padding:5px;text-align:center;font-size:12px';
+    const th = 'border:1px solid #101719;padding:6px;background:#202A2F;color:#fff;font-size:12px';
     let missingTripRate = false;
     const rows = (trip.lines || []).map(l => {
       const it = (state.items || []).find(x => x.id === l.itemId) || {};
@@ -224,15 +224,15 @@
     const total = (wb.items || []).reduce((s, l) => s + (Number(l.cartons) || 0), 0);
     const loadedAll = (wb.items || []).reduce((s, l) => s + (Number(l.loaded) || 0), 0);
     const st = wbStatus(wb);
-    const info = (k, v) => '<div style="font-size:12px"><span style="color:#6b6b70">' + k + ':</span> <b>' + esc(v || '—') + '</b></div>';
-    return '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#fff;color:#111;padding:10px">' +
+    const info = (k, v) => '<div style="font-size:12px"><span style="color:#71848A">' + k + ':</span> <b>' + esc(v || '—') + '</b></div>';
+    return '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#fff;color:#101719;padding:10px">' +
       receiptHeaderHtml('برگه بارگیری', trip.date, 'تاریخ بارگیری', trip.time, false) +
       (missingTripRate ? '<div style="color:#9a3412;background:#fff7ed;padding:7px">هشدار: نرخ تاریخی برخی ردیف‌ها مشخص نیست؛ متراژ با نرخ فعلی محاسبه شده است.</div>' : '') +
       '<div style="display:flex;justify-content:space-between;margin:10px 2px;font-size:13px"><span>شماره حواله اصلی: <b>' + esc(wb.no) + '</b></span><span>برگه بارگیری: <b>' + esc(wb.no) + '-B' + faNum(idx + 1, 0) + '</b></span></div>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;border:1px solid #e5e7eb;border-radius:10px;padding:8px;margin-bottom:8px">' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;border:1px solid #E3DCCE;border-radius:10px;padding:8px;margin-bottom:8px">' +
         info('مشتری', wb.customer) + info('تلفن مشتری', wb.phone) + info('شهر مقصد', wb.city) + info('همکار', wb.colleague) +
       '</div>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;border:1px solid #e5e7eb;border-radius:10px;padding:8px;margin-bottom:8px">' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;border:1px solid #E3DCCE;border-radius:10px;padding:8px;margin-bottom:8px">' +
         info('راننده', trip.driver) + info('تلفن راننده', trip.phone) + info('شهر', trip.city) + info('نوع ماشین', trip.vt ? (vIcon(trip.vt) + ' ' + trip.vt) : '') +
         info('پلاک', trip.plate) + info('تحویل‌گیرنده', trip.receiver) + info('تاریخ و ساعت بارگیری', (trip.date || '') + ' ' + (trip.time || '')) + info('وضعیت حواله', st.k) +
       '</div>' +
@@ -241,7 +241,7 @@
       '<div style="margin-top:8px;font-size:12px;display:flex;gap:14px;flex-wrap:wrap"><span>جمع تا این ماشین: <b>' + faNum(cumul, 0) + '</b> از <b>' + faNum(total, 0) + '</b> کارتن</span><span>بارگیری‌شده کل: <b>' + faNum(loadedAll, 0) + '</b></span><span>باقی‌مانده: <b>' + faNum(Math.max(0, total - loadedAll), 0) + '</b> کارتن</span></div>' +
       '<div style="margin-top:22px;display:flex;justify-content:flex-start"><div style="width:260px;text-align:center"><div style="font-size:12px;font-weight:700">Driver / Receiver Signature</div>' +
         (trip.sig ? '<img src="' + trip.sig + '" style="height:70px;max-width:240px;margin-top:4px">' + (trip.driver ? '<div style="font-size:12px;font-weight:700;margin-top:2px">' + esc(trip.driver) + '</div>' : '') : '<div style="height:70px"></div>') +
-        '<div style="border-top:1px solid #111;margin-top:4px;font-size:11px;padding-top:2px">امضای راننده / تحویل‌گیرنده</div></div></div>' +
+        '<div style="border-top:1px solid #101719;margin-top:4px;font-size:11px;padding-top:2px">امضای راننده / تحویل‌گیرنده</div></div></div>' +
       footLogoHtml() + '</div>';
   };
   window.printLoadingReceipt = function (wbId, tripId) {
@@ -264,10 +264,10 @@
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span style="font-size:12px">باقی‌مانده برای بارگیری: <b>' + faNum(rem, 0) + '</b> کارتن</span><button class="btn btn-primary btn-sm" onclick="openTripModal(\'' + escJsAttr(wb.id) + '\')">+ ثبت بارگیری ماشین</button></div>' +
       (trips.length ? trips.map((t, i) => '<div style="margin-top:8px;padding:8px;background:#fff;border-radius:10px;border:1px solid #fde68a">' +
         '<div style="display:flex;justify-content:space-between;font-size:12px"><b>' + vIcon(t.vt) + ' ماشین ' + faNum(i + 1, 0) + (t.vt ? ' · ' + esc(t.vt) : '') + '</b><span>' + esc(t.date || '') + ' ' + esc(t.time || '') + '</span></div>' +
-        '<div style="font-size:12px;color:#444;margin-top:2px">راننده: ' + esc(t.driver || '—') + (t.phone ? ' · ' + esc(t.phone) : '') + ' · پلاک: ' + esc(t.plate || t.vehicle || '—') + (t.city ? ' · شهر: ' + esc(t.city) : '') + (t.receiver ? ' · تحویل‌گیرنده: ' + esc(t.receiver) : '') + '</div>' +
-        '<div style="font-size:12px;margin-top:3px">' + (t.lines || []).map(l => { const item = (state.items || []).find(i => i.id === l.itemId) || {}; const pending = l.remainingAfter == null ? 0 : Number(l.remainingAfter); return '<div>' + esc(item.name || item.code || '') + ' × ' + faNum(l.cartons, 0) + ' کارتن' + (pending > 0 ? ' <span style="color:#92400e">(مانده: ' + faNum(pending, 0) + ')</span>' : '') + (l.reason ? ' <span style="color:#6b6b70">— ' + esc(l.reason) + '</span>' : '') + '</div>'; }).join('') + '</div>' +
-        (t.sig ? '<div style="margin-top:4px"><img src="' + esc(t.sig) + '" style="height:44px;background:#fff;border:1px solid #eee;border-radius:6px">' + (t.driver ? '<div style="font-size:11px;color:#555;margin-top:2px">امضای راننده: ' + esc(t.driver) + '</div>' : '') + '</div>' : '') +
-        '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px"><button class="btn btn-outline btn-sm" onclick="printLoadingReceipt(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">🖨️ چاپ برگه</button><button class="btn btn-outline btn-sm" onclick="pdfLoadingReceipt(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">PDF و ارسال</button><button class="btn btn-outline btn-sm" onclick="deleteTrip_(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">حذف</button></div></div>').join('') : '<div style="font-size:12px;color:#6b6b70;margin-top:6px">هنوز بارگیری ثبت نشده است.</div>') +
+        '<div style="font-size:12px;color:#42565D;margin-top:2px">راننده: ' + esc(t.driver || '—') + (t.phone ? ' · ' + esc(t.phone) : '') + ' · پلاک: ' + esc(t.plate || t.vehicle || '—') + (t.city ? ' · شهر: ' + esc(t.city) : '') + (t.receiver ? ' · تحویل‌گیرنده: ' + esc(t.receiver) : '') + '</div>' +
+        '<div style="font-size:12px;margin-top:3px">' + (t.lines || []).map(l => { const item = (state.items || []).find(i => i.id === l.itemId) || {}; const pending = l.remainingAfter == null ? 0 : Number(l.remainingAfter); return '<div>' + esc(item.name || item.code || '') + ' × ' + faNum(l.cartons, 0) + ' کارتن' + (pending > 0 ? ' <span style="color:#92400e">(مانده: ' + faNum(pending, 0) + ')</span>' : '') + (l.reason ? ' <span style="color:#71848A">— ' + esc(l.reason) + '</span>' : '') + '</div>'; }).join('') + '</div>' +
+        (t.sig ? '<div style="margin-top:4px"><img src="' + esc(t.sig) + '" style="height:44px;background:#fff;border:1px solid #F1ECE2;border-radius:6px">' + (t.driver ? '<div style="font-size:11px;color:#42565D;margin-top:2px">امضای راننده: ' + esc(t.driver) + '</div>' : '') + '</div>' : '') +
+        '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px"><button class="btn btn-outline btn-sm" onclick="printLoadingReceipt(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">🖨️ چاپ برگه</button><button class="btn btn-outline btn-sm" onclick="pdfLoadingReceipt(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">PDF و ارسال</button><button class="btn btn-outline btn-sm" onclick="deleteTrip_(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">حذف</button></div></div>').join('') : '<div style="font-size:12px;color:#71848A;margin-top:6px">هنوز بارگیری ثبت نشده است.</div>') +
       '</div>';
   };
 
@@ -303,8 +303,8 @@
     const list = drivers_().filter(d => (!fc || d.city === fc) && (!fv || d.vt === fv) && (!q || [d.name, d.phone, d.plate, d.city].join(' ').toLowerCase().includes(q)));
     box.innerHTML = '<div class="row"><input id="drvQ" placeholder="جستجوی راننده، تلفن یا پلاک" value="' + esc(q) + '"></div>' +
       '<div class="row" style="margin-top:6px"><select id="drvCity">' + cityOpts(fc, true) + '</select><select id="drvVt">' + vOpts(fv, true) + '</select></div>' +
-      '<div style="font-size:12px;color:#6b6b70;margin:6px 0">' + faNum(list.length, 0) + ' راننده' + (fc || fv ? ' (با فیلتر)' : '') + '</div>' +
-      (list.length ? list.map(d => '<div style="display:flex;gap:6px;align-items:center;padding:8px;margin-bottom:6px;background:#fff;border-radius:10px;border:1px solid #e5e7eb"><div style="flex:1"><b>' + esc(d.name) + '</b> <span style="color:#6b6b70;font-size:12px">' + esc(d.phone || '') + '</span><div style="font-size:12px">' + vIcon(d.vt) + ' ' + esc(d.vt || '—') + ' · پلاک ' + esc(d.plate || '—') + ' · ' + esc(d.city || '—') + '</div></div><button class="btn btn-outline btn-sm" onclick="drvEdit(\'' + escJsAttr(d.id) + '\')">ویرایش</button><button class="btn btn-outline btn-sm" onclick="drvDelete(\'' + escJsAttr(d.id) + '\')">حذف</button></div>').join('') : '<div class="empty">راننده‌ای با این فیلتر پیدا نشد</div>');
+      '<div style="font-size:12px;color:#71848A;margin:6px 0">' + faNum(list.length, 0) + ' راننده' + (fc || fv ? ' (با فیلتر)' : '') + '</div>' +
+      (list.length ? list.map(d => '<div style="display:flex;gap:6px;align-items:center;padding:8px;margin-bottom:6px;background:#fff;border-radius:10px;border:1px solid #E3DCCE"><div style="flex:1"><b>' + esc(d.name) + '</b> <span style="color:#71848A;font-size:12px">' + esc(d.phone || '') + '</span><div style="font-size:12px">' + vIcon(d.vt) + ' ' + esc(d.vt || '—') + ' · پلاک ' + esc(d.plate || '—') + ' · ' + esc(d.city || '—') + '</div></div><button class="btn btn-outline btn-sm" onclick="drvEdit(\'' + escJsAttr(d.id) + '\')">ویرایش</button><button class="btn btn-outline btn-sm" onclick="drvDelete(\'' + escJsAttr(d.id) + '\')">حذف</button></div>').join('') : '<div class="empty">راننده‌ای با این فیلتر پیدا نشد</div>');
     ['drvQ', 'drvCity', 'drvVt'].forEach(id => { const el = $(id); if (el) el.addEventListener('input', renderDriverRegistry); });
   }
   function drvForm(d) {
@@ -347,12 +347,12 @@
     const __viewOv = (function () { const kids = document.body.children; for (let i = kids.length - 1; i >= 0; i--) { const el = kids[i]; if (el.tagName === 'DIV' && el.style && el.style.position === 'fixed' && (el.style.zIndex === '100003' || el.style.zIndex === '100005')) return el; } return null; })();
     const viewOv = __viewOv;
     const dOpts = '<option value="">— انتخاب راننده —</option>' + drivers_().map(d => '<option value="' + d.id + '">' + esc(d.name) + ' · ' + esc(d.plate || '') + ' · ' + esc(d.city || '') + '</option>').join('') + '<option value="__new">+ راننده جدید</option>';
-    const ov = openModal_('<div style="font-weight:700;color:#1d1d1f;font-size:16px">بارگیری ماشین — حواله ' + esc(wb.no) + '</div>' +
+    const ov = openModal_('<div style="font-weight:700;color:#101719;font-size:16px">بارگیری ماشین — حواله ' + esc(wb.no) + '</div>' +
       '<select id="tpPick" style="margin-top:8px">' + dOpts + '</select>' +
-      '<div id="tpNewBox" style="display:none;margin-top:8px;padding:8px;border:1px dashed #d4d4d8;border-radius:10px">' + drvForm({}) + '<label style="font-size:12px;display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="tpSaveDrv" checked style="width:auto"> در دفترچه هم ذخیره شود</label></div>' +
-      '<div id="tpInfo" style="font-size:12px;color:#52525b;margin-top:6px"></div>' +
-      '<div style="margin-top:8px;font-size:12px;color:#555">تعداد بارگیری این ماشین را برای هر کالا بنویسید:</div>' +
-      lines.map(x => '<div class="tp-line" data-li="' + x.idx + '" style="padding:7px 0;border-bottom:1px solid #eee"><div style="display:flex;gap:6px;align-items:center"><div style="flex:1;font-size:13px">' + esc(((state.items || []).find(i => i.id === x.l.itemId) || {}).name || x.l.name || '') + '<div class="muted">باقی‌مانده: ' + faNum(x.rem, 0) + ' کارتن</div></div><input class="tp-qty" type="number" min="0" max="' + x.rem + '" step="1" data-li="' + x.idx + '" value="0" style="width:90px"></div><label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-top:4px"><input class="tp-check" type="checkbox" style="width:auto"> این ردیف را با حواله تطبیق کردم</label><input class="tp-reason" placeholder="در صورت باقی‌ماندن، دلیل را بنویسید" style="width:100%;margin-top:3px;font-size:11px"></div>').join(''), 'امضا و ثبت بارگیری', (ovx) => {
+      '<div id="tpNewBox" style="display:none;margin-top:8px;padding:8px;border:1px dashed #E3DCCE;border-radius:10px">' + drvForm({}) + '<label style="font-size:12px;display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="tpSaveDrv" checked style="width:auto"> در دفترچه هم ذخیره شود</label></div>' +
+      '<div id="tpInfo" style="font-size:12px;color:#42565D;margin-top:6px"></div>' +
+      '<div style="margin-top:8px;font-size:12px;color:#42565D">تعداد بارگیری این ماشین را برای هر کالا بنویسید:</div>' +
+      lines.map(x => '<div class="tp-line" data-li="' + x.idx + '" style="padding:7px 0;border-bottom:1px solid #F1ECE2"><div style="display:flex;gap:6px;align-items:center"><div style="flex:1;font-size:13px">' + esc(((state.items || []).find(i => i.id === x.l.itemId) || {}).name || x.l.name || '') + '<div class="muted">باقی‌مانده: ' + faNum(x.rem, 0) + ' کارتن</div></div><input class="tp-qty" type="number" min="0" max="' + x.rem + '" step="1" data-li="' + x.idx + '" value="0" style="width:90px"></div><label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-top:4px"><input class="tp-check" type="checkbox" style="width:auto"> این ردیف را با حواله تطبیق کردم</label><input class="tp-reason" placeholder="در صورت باقی‌ماندن، دلیل را بنویسید" style="width:100%;margin-top:3px;font-size:11px"></div>').join(''), 'امضا و ثبت بارگیری', (ovx) => {
       const rows = Array.from(ovx.querySelectorAll('.tp-line'));
       const qtyOf = row => parseFloat(typeof toEnNum === 'function' ? toEnNum(row.querySelector('.tp-qty').value) : row.querySelector('.tp-qty').value);
       if (rows.some(row => (qtyOf(row) || 0) > 0 && !row.querySelector('.tp-check').checked)) { toast('ردیف‌هایی که بار می‌شوند را تیک تأیید بزنید'); return false; }
@@ -423,7 +423,7 @@
     if (!anchor) return;
     const bar = document.createElement('div');
     bar.id = 'incEditBanner';
-    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:0 0 10px;border-radius:8px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12px';
+    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:0 0 10px;border-radius:8px;background:#fff7ed;border:1px solid #BEBAB3;color:#9a3412;font-size:12px';
     const lbl = document.createElement('span');
     lbl.textContent = 'در حال ویرایش رسید ورودی #' + (rec.no || '');
     const btn = document.createElement('button');
@@ -615,8 +615,8 @@
     const keys = Object.keys(groups).sort().reverse();
     listBox.innerHTML = keys.length ? keys.map((k, i) => {
       const g = groups[k];
-      return '<details' + (i === 0 ? ' open' : '') + ' style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;margin-bottom:8px;padding:8px"><summary style="cursor:pointer;font-weight:700;color:#1d1d1f">📁 ' + MONTHS[g.m - 1] + ' ' + faNum(g.y, 0) + ' <span style="font-weight:400;color:#6b6b70;font-size:12px">(' + faNum(g.items.length, 0) + ' رسید)</span></summary>' +
-        g.items.map(e => '<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #f4f4f5;font-size:13px"><div style="flex:1"><b>#' + esc(e.no) + '</b> · ' + esc(e.who) + '<div style="font-size:11px;color:#6b6b70">' + faDate(e.date) + ' · ' + e.sub + '</div></div><button class="btn btn-outline btn-sm" data-rec-kind="' + esc(e.kind) + '" data-rec-id="' + esc(e.id) + '" onclick="recOpen(\'' + escJsAttr(e.kind) + '\',\'' + escJsAttr(e.id) + '\')">باز کردن</button></div>').join('') + '</details>';
+      return '<details' + (i === 0 ? ' open' : '') + ' style="background:#fff;border:1px solid #E3DCCE;border-radius:12px;margin-bottom:8px;padding:8px"><summary style="cursor:pointer;font-weight:700;color:#101719">📁 ' + MONTHS[g.m - 1] + ' ' + faNum(g.y, 0) + ' <span style="font-weight:400;color:#71848A;font-size:12px">(' + faNum(g.items.length, 0) + ' رسید)</span></summary>' +
+        g.items.map(e => '<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #F1ECE2;font-size:13px"><div style="flex:1"><b>#' + esc(e.no) + '</b> · ' + esc(e.who) + '<div style="font-size:11px;color:#71848A">' + faDate(e.date) + ' · ' + e.sub + '</div></div><button class="btn btn-outline btn-sm" data-rec-kind="' + esc(e.kind) + '" data-rec-id="' + esc(e.id) + '" onclick="recOpen(\'' + escJsAttr(e.kind) + '\',\'' + escJsAttr(e.id) + '\')">باز کردن</button></div>').join('') + '</details>';
     }).join('') : '<div class="empty">رسیدی پیدا نشد</div>';
   }
   window.recSwitch = function (v) { recView = v; renderArchive(); };
@@ -659,7 +659,7 @@
     const b = document.createElement('button'); b.id = 'whFullBtn'; b.className = 'btn btn-primary btn-block'; b.style.marginTop = '8px'; b.textContent = '⛶ نمایش تمام‌صفحه نقشه';
     b.onclick = window.whFullToggle; sec.querySelector('.card').appendChild(b);
     const bar = document.createElement('div'); bar.id = 'whFullBar';
-    bar.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;z-index:100020;background:#1d1d1f;color:#fff;padding:8px 12px;justify-content:space-between;align-items:center';
+    bar.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;z-index:100020;background:#101719;color:#fff;padding:8px 12px;justify-content:space-between;align-items:center';
     bar.innerHTML = '<b>نقشه انبار</b><button class="btn btn-outline btn-sm" style="background:#fff" onclick="whFullToggle()">خروج از تمام‌صفحه ✕</button>';
     document.body.appendChild(bar);
     const st = document.createElement('style');
@@ -672,7 +672,7 @@
       'body.whFullMode #whMapBox svg{width:100%!important;height:auto!important;max-height:calc(100vh - 120px)!important;display:block;margin:0 auto}' +
       'body.whFullMode #whMapBox{scroll-margin-top:64px}' +
       'body.whFullMode #whFullBtn{display:none!important}' +
-      'body.whFullMode #whPanel{display:block!important;position:fixed;left:8px;right:8px;bottom:8px;z-index:100016;background:#fff;color:#141417;border:1px solid #e4e4e7;border-radius:12px;padding:10px;margin:0;max-height:36vh;overflow:auto;box-shadow:0 -6px 20px rgba(0,0,0,.18)}' +
+      'body.whFullMode #whPanel{display:block!important;position:fixed;left:8px;right:8px;bottom:8px;z-index:100016;background:#fff;color:#131818;border:1px solid #E3DCCE;border-radius:12px;padding:10px;margin:0;max-height:36vh;overflow:auto;box-shadow:0 -6px 20px rgba(0,0,0,.18)}' +
       'body.whFullMode #whUnplaced{display:none!important}';
     document.head.appendChild(st);
   }
@@ -709,7 +709,7 @@
   });
   // نمایش رسیدهای ورودی قابل ویرایش در تب رسیدها
   const __renderIncOrig = window.renderIncomings;
-  window.renderIncomings = function () { try { __renderIncOrig(); } catch (e) {} const box = $('incEditList'); if (box) box.innerHTML = '<h4 style="margin:8px 0;font-size:13px;color:#1d1d1f">رسیدهای ورودی (مشاهده و ویرایش)</h4>' + (incomingRowsHtml_() || '<div class="empty">رسید ورودی نیست</div>'); };
+  window.renderIncomings = function () { try { __renderIncOrig(); } catch (e) {} const box = $('incEditList'); if (box) box.innerHTML = '<h4 style="margin:8px 0;font-size:13px;color:#101719">رسیدهای ورودی (مشاهده و ویرایش)</h4>' + (incomingRowsHtml_() || '<div class="empty">رسید ورودی نیست</div>'); };
 })();
 
 /* --- addon block --- */
@@ -1115,13 +1115,13 @@
       box.style.display = 'block';
       box.innerHTML =
         '<div style="font-weight:700;margin-bottom:6px">لینک عمومی موجودی</div>' +
-        '<div style="font-size:12px;color:#6b6b70;margin-bottom:6px">اعتبار: ' + hours + ' ساعت — فقط‌خواندنی — ' + payload.rows.length + ' کالا</div>' +
+        '<div style="font-size:12px;color:#71848A;margin-bottom:6px">اعتبار: ' + hours + ' ساعت — فقط‌خواندنی — ' + payload.rows.length + ' کالا</div>' +
         '<input id="shareUrlOut" readonly value="' + url.replace(/"/g, '&quot;') + '" style="width:100%;font-size:11px;direction:ltr;text-align:left" />' +
         '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">' +
         '<button class="btn btn-primary btn-sm" type="button" onclick="copyShareLink()">کپی لینک</button>' +
         '<button class="btn btn-outline btn-sm" type="button" onclick="sharePublicLink()">اشتراک‌گذاری</button>' +
         '</div>' +
-        '<div style="font-size:11px;color:#6b6b70;margin-top:8px">توجه: اگر موجودی خیلی زیاد باشد لینک طولانی می‌شود. برای مخاطب دائمی از صفحه viewer با لاگین استفاده کنید.</div>';
+        '<div style="font-size:11px;color:#71848A;margin-top:8px">توجه: اگر موجودی خیلی زیاد باشد لینک طولانی می‌شود. برای مخاطب دائمی از صفحه viewer با لاگین استفاده کنید.</div>';
     }
     // store last link meta
     try {
@@ -1201,10 +1201,7 @@
       localStorage.setItem('themeDark', on ? '1' : '0');
     }
     const dark = document.body.classList.contains('theme-dark');
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', dark ? '#131315' : '#1d1d1f');
-    const b = $('themeBtn');
-    if (b) b.textContent = dark ? 'حالت روز' : 'حالت شب';
+    if (typeof syncThemeChrome_ === 'function') syncThemeChrome_();
     toast(dark ? 'حالت شب فعال شد' : 'حالت روز فعال شد');
   };
 
@@ -1231,7 +1228,7 @@
     if (localStorage.getItem('themeDark') === '1') {
       document.body.classList.add('theme-dark');
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', '#101012');
+      if (meta) meta.setAttribute('content', '#101719');
     }
     if (localStorage.getItem('touchLarge') === '1') document.body.classList.add('touch-large');
   }
@@ -1325,7 +1322,7 @@
     const listHtml = (arr, emptyMsg, rowFn) => {
       if (!arr.length) return '<div class="empty" style="padding:8px;font-size:12px">' + emptyMsg + '</div>';
       return '<div class="tq-list">' + arr.slice(0, 8).map(rowFn).join('') +
-        (arr.length > 8 ? '<div class="meta" style="padding:6px 0;color:#6b6b70">و ' + (arr.length - 8) + ' مورد دیگر…</div>' : '') +
+        (arr.length > 8 ? '<div class="meta" style="padding:6px 0;color:#71848A">و ' + (arr.length - 8) + ' مورد دیگر…</div>' : '') +
         '</div>';
     };
 
@@ -1346,7 +1343,7 @@
       '<div class="n">' + ins.length + '</div><div class="l">ورودی امروز</div></div>' +
       '</div>' +
       (loads.length ? (
-        '<div style="margin-top:12px;font-weight:700;font-size:13px;color:#1d1d1f">اولویت بارگیری</div>' +
+        '<div style="margin-top:12px;font-weight:700;font-size:13px;color:#101719">اولویت بارگیری</div>' +
         listHtml(loads, '', wb => {
           const t = totalsOf(wb);
           const pct = t.totalCartons ? Math.round(t.totalLoaded / t.totalCartons * 100) : 0;
@@ -1511,7 +1508,7 @@
       box.innerHTML = list.map(c =>
         '<div data-name="' + esc(c.name) + '" data-city="' + esc(c.city || '') + '" data-col="' + esc(c.colleague || '') + '" data-last="' + esc(c.lastId || '') + '">' +
         '<b>' + esc(c.name) + '</b>' +
-        '<div style="font-size:11px;color:#6b6b70">' + (c.city ? esc(c.city) + ' · ' : '') +
+        '<div style="font-size:11px;color:#71848A">' + (c.city ? esc(c.city) + ' · ' : '') +
         c.count + ' حواله' + (c.colleague ? ' · ' + esc(c.colleague) : '') + '</div></div>'
       ).join('');
     };
@@ -1667,8 +1664,8 @@
     const ov = document.createElement('div');
     ov.className = 'pin-overlay';
     ov.innerHTML = '<div class="pin-box">' +
-      '<div class="pin-title" style="font-weight:700;color:#1d1d1f;margin-bottom:8px"></div>' +
-      '<p style="font-size:13px;color:#6b6b70;margin:0 0 10px">برای ادامه، رمز کوتاه انبار را وارد کنید.</p>' +
+      '<div class="pin-title" style="font-weight:700;color:#101719;margin-bottom:8px"></div>' +
+      '<p style="font-size:13px;color:#71848A;margin:0 0 10px">برای ادامه، رمز کوتاه انبار را وارد کنید.</p>' +
       '<input id="opsPinInput" type="password" inputmode="numeric" maxlength="8" placeholder="رمز" style="width:100%;padding:12px;font-size:18px;letter-spacing:4px;text-align:center" />' +
       '<div style="display:flex;gap:8px;margin-top:12px">' +
       '<button class="btn btn-primary" style="flex:1" id="opsPinOk">تأیید</button>' +
@@ -1815,47 +1812,51 @@
   });
 })();
 
-/* --- addon: declutter card titles (minimal, no emoji) --- */
+/* --- addon: UI polish icons on cards --- */
 (function () {
-  const LEAD_EMOJI = /^[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2139}\u{2122}\u{2049}\u{203C}\u{FE0F}\s]+/u;
-  const ICON_SVG = {
-    '📷': '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13.2" r="3.2"/></svg>',
-    '🎤': '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0013 0"/><path d="M12 18v3"/></svg>'
+  const TITLE_ICON = {
+    'کار امروز': '📋',
+    'راهنمای جایگاه': '🧭',
+    'نقشه جایگاه': '🗺️',
+    'ورود فایل': '📥',
+    'حواله ورودی': '📦',
+    'افزودن کالای دستی': '➕',
+    'موجودی': '📊',
+    'حواله خروجی': '📝',
+    'حواله جدید': '📝',
+    'بارگیری': '🚚',
+    'نمایش': '🎨',
+    'لینک عمومی': '🔗',
+    'قفل عملیات': '🔐',
+    'اتصال آنلاین': '☁️',
+    'تنظیمات': '⚙️',
+    'پشتیبان': '💾',
+    'حداقل موجودی': '⚠️',
+    'دفترچه': '📒',
+    'راننده': '🚛'
   };
-  const ICON_LABEL = { '📷': 'اسکن بارکد', '🎤': 'ورود صوتی' };
 
-  function declutterTitles(root) {
-    const scope = root || document;
-    // عناوین کارت‌ها و سرفصل‌ها: حذف ایموجی ابتدای متن
-    scope.querySelectorAll('.card > h3, .settings-group-title').forEach(h => {
-      const raw = h.textContent || '';
-      const clean = raw.replace(LEAD_EMOJI, '');
-      if (clean !== raw) h.textContent = clean;
-    });
-    // دکمه‌های متنی: حذف ایموجی ابتدای متن (فقط اگر متنی باقی بماند)
-    scope.querySelectorAll('button.btn').forEach(b => {
-      if (b.firstElementChild) return; /* دکمهٔ دارای SVG/عنصر داخلی */
-      const raw = b.textContent || '';
-      const clean = raw.replace(LEAD_EMOJI, '').trim();
-      if (clean && clean !== raw.trim()) b.textContent = clean;
-    });
-    // دکمه‌های فقط‌ایموجی (📷، 🎤): جایگزینی با SVG مینمال
-    scope.querySelectorAll('button.btn').forEach(b => {
-      if (b.firstElementChild) return;
-      const t = (b.textContent || '').trim();
-      if (ICON_SVG[t]) {
-        b.innerHTML = ICON_SVG[t];
-        if (!b.getAttribute('title')) b.title = ICON_LABEL[t] || '';
-        if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', ICON_LABEL[t] || t);
+  function decorateCardTitles(root) {
+    (root || document).querySelectorAll('.card > h3').forEach(h => {
+      if (h.dataset.iconized) return;
+      const text = (h.textContent || '').trim();
+      for (const [key, icon] of Object.entries(TITLE_ICON)) {
+        if (text.includes(key)) {
+          // remove leading emoji if already present
+          const clean = text.replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\s]+/u, '');
+          h.textContent = icon + ' ' + clean;
+          h.dataset.iconized = '1';
+          break;
+        }
       }
     });
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    declutterTitles();
+    decorateCardTitles();
     // observe dynamic cards
     const main = document.getElementById('main') || document.body;
-    new MutationObserver(() => declutterTitles(main)).observe(main, { childList: true, subtree: true });
+    new MutationObserver(() => decorateCardTitles(main)).observe(main, { childList: true, subtree: true });
   });
 })();
 
@@ -1866,26 +1867,26 @@
   /* ترتیب واحد و قطعی کارت‌های تنظیمات — همهٔ کارت‌های پویا (sfx، letter، pin، share، cloud)
      بعد از ساخته شدن با این لیست مرتب می‌شوند تا صداها و تم‌ها هرگز با بخش‌های دیگر قاطی نشوند. */
   const SETTINGS_GROUPS = [
-    { title: 'صداها و پیام‌ها', match: [
+    { title: '🔔 صداها و پیام‌ها', match: [
         c => c.id === 'sfxCard',
         c => /پیام‌ها و صدای|پیام و صدا/.test(cardHead_(c)),
         c => /لحن/.test(cardHead_(c))
     ]},
-    { title: 'ظاهر و تم', match: [
+    { title: '🎨 ظاهر و تم', match: [
         c => /نمایش|ظاهر برنامه/.test(cardHead_(c)),
         c => c.id === 'fontColorCard',
         c => c.id === 'themePartsCard',
         c => c.id === 'letterCard'
     ]},
-    { title: 'عملیات و امنیت', match: [
+    { title: '🔐 عملیات و امنیت', match: [
         c => c.id === 'opsPinCard',
         c => c.id === 'sharePublicCard',
         c => c.id === 'cloudSettingsCloudCard'
     ]},
-    { title: 'مشخصات انبار', match: [
+    { title: '🏭 مشخصات انبار', match: [
         c => /تنظیمات انبار|مشخصات انبار/.test(cardHead_(c))
     ]},
-    { title: 'داده و پشتیبان', match: [
+    { title: '💾 داده و پشتیبان', match: [
         c => c.id === 'backupStatus',
         c => /پشتیبان و داده/.test(cardHead_(c)),
         c => /بازبینی/.test(cardHead_(c))
@@ -1930,16 +1931,16 @@
   }
 
   const TITLE_MAP = [
-    { test: /قفل عملیات/, title: 'قفل و امنیت', note: 'رمز کوتاه برای حذف و ارسال به سرور' },
-    { test: /لینک عمومی/, title: 'لینک عمومی موجودی', note: 'اشتراک فقط‌خواندنی با مهلت' },
-    { test: /نمایش/, title: 'ظاهر برنامه', note: 'حالت شب و اندازه لمس' },
-    { test: /لحن/, title: 'لحن پیام‌ها', note: 'دوستانه یا رسمی' },
-    { test: /پیام‌ها و صدا/, title: 'پیام و صدا', note: 'متن و صدای رویدادها' },
-    { test: /سربرگ و لوگو/, title: 'سربرگ و لوگو', note: 'رنگ، لوگو و متن چاپ' },
-    { test: /بازبینی اطلاعات/, title: 'بازبینی پس از بازیابی', note: 'چک‌لیست سلامت داده' },
-    { test: /پشتیبان و داده/, title: 'پشتیبان و داده', note: 'دانلود، بازیابی، پاک‌سازی' },
-    { test: /تنظیمات انبار/, title: 'مشخصات انبار و چاپ', note: 'مسئول، آدرس، امضا، فونت، حداقل موجودی' },
-    { test: /پشتیبان|وضعیت/, title: 'وضعیت پشتیبان', note: '' }
+    { test: /قفل عملیات/, title: '🔐 قفل و امنیت', note: 'رمز کوتاه برای حذف و ارسال به سرور' },
+    { test: /لینک عمومی/, title: '🔗 لینک عمومی موجودی', note: 'اشتراک فقط‌خواندنی با مهلت' },
+    { test: /نمایش/, title: '🎨 ظاهر برنامه', note: 'حالت شب و اندازه لمس' },
+    { test: /لحن/, title: '💬 لحن پیام‌ها', note: 'دوستانه یا رسمی' },
+    { test: /پیام‌ها و صدا/, title: '🔊 پیام و صدا', note: 'متن و صدای رویدادها' },
+    { test: /سربرگ و لوگو/, title: '🖼️ سربرگ و لوگو', note: 'رنگ، لوگو و متن چاپ' },
+    { test: /بازبینی اطلاعات/, title: '✅ بازبینی پس از بازیابی', note: 'چک‌لیست سلامت داده' },
+    { test: /پشتیبان و داده/, title: '💾 پشتیبان و داده', note: 'دانلود، بازیابی، پاک‌سازی' },
+    { test: /تنظیمات انبار/, title: '🏭 مشخصات انبار و چاپ', note: 'مسئول، آدرس، امضا، فونت، حداقل موجودی' },
+    { test: /پشتیبان|وضعیت/, title: 'ℹ️ وضعیت پشتیبان', note: '' }
   ];
 
   function ensureSearch() {
@@ -1984,7 +1985,7 @@
     if (!h) {
       // کارت بدون عنوان: پابرگ نسخه vs کارت وضعیت پشتیبان
       h = document.createElement('h3');
-      h.textContent = /amin_v4/.test(card.textContent || '') ? 'درباره برنامه' : 'وضعیت پشتیبان';
+      h.textContent = /amin_v4/.test(card.textContent || '') ? 'ℹ️ درباره برنامه' : 'ℹ️ وضعیت پشتیبان';
       card.insertBefore(h, card.firstChild);
     }
     (window.bindFoldHead || (() => {}))(card, h);
@@ -2027,9 +2028,7 @@
       // start collapsed
       card.classList.remove('open');
     });
-    // open first useful section lightly: appearance if exists
-    const prefer = [...tab.querySelectorAll(':scope > .card')].find(c => /ظاهر|نمایش/.test(c.textContent || ''));
-    if (prefer) prefer.classList.add('open');
+    // هیچ بخشی خودکار باز نمی‌شود؛ همه جمع می‌مانند تا کاربر خودش باز کند
   }
 
   // override older foldSettings behavior when settings tab opens
@@ -2043,8 +2042,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    setTimeout(tidySettings, 200);
-    // also when settings nav clicked
+    // فقط وقتی کاربر به تب تنظیمات می‌رود مرتب می‌شود — نه با هر بار باز کردن برنامه
     document.querySelectorAll('.nav-btn[data-tab="settings"]').forEach(b => {
       b.addEventListener('click', () => setTimeout(tidySettings, 50));
     });
@@ -2058,8 +2056,8 @@
   const $ = id => document.getElementById(id);
   const brandName = () => {
     const t = document.title || '';
-    if (/امین/.test(t)) return { name: 'انبار امین', sub: 'کاشی امین میبد', deep: '#111110', mid: '#111110' };
-    return { name: 'انبار ستاره', sub: 'کاشی ستاره یزد', deep: '#111110', mid: '#111110' };
+    if (/امین/.test(t)) return { name: 'انبار امین', sub: 'کاشی امین میبد', deep: '#101719', mid: '#101719' };
+    return { name: 'انبار ستاره', sub: 'کاشی ستاره یزد', deep: '#101719', mid: '#101719' };
   };
 
   function todayISO_() {
@@ -2518,7 +2516,7 @@
     box.innerHTML =
       '<div class="row"><input id="drvQ" placeholder="جستجوی راننده، تلفن یا پلاک" value="' + esc_(q) + '"></div>' +
       '<div class="row" style="margin-top:6px"><select id="drvCity">' + cityOpts + '</select><select id="drvVt">' + vOpts + '</select></div>' +
-      '<div style="font-size:12px;color:#6b6b70;margin:8px 0">' + fa0(list.length) + ' راننده' + (fc||fv ? ' (فیلتر)' : '') + '</div>' +
+      '<div style="font-size:12px;color:#71848A;margin:8px 0">' + fa0(list.length) + ' راننده' + (fc||fv ? ' (فیلتر)' : '') + '</div>' +
       (list.length ? list.map(d => {
         const star = topIds.has(d.id);
         const phone = String(d.phone || '').replace(/[^0-9+*#()-]/g, '');
@@ -2935,7 +2933,7 @@
       if (row.dataset.tidy) return; row.dataset.tidy = '1';
       const det = document.createElement('details'); det.className = 'in-more';
       det.style.cssText = 'margin-top:6px;grid-column:1/-1';
-      det.innerHTML = '<summary style="cursor:pointer;font-size:12px;color:#7d2519">جزئیات بیشتر (اختیاری)</summary>';
+      det.innerHTML = '<summary style="cursor:pointer;font-size:12px;color:#42565D">جزئیات بیشتر (اختیاری)</summary>';
       const grid = document.createElement('div'); grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px';
       det.appendChild(grid);
       Array.from(row.children).forEach(ch => {
@@ -2948,7 +2946,7 @@
     if (first && !first.dataset.tidy) {
       first.dataset.tidy = '1';
       const box = document.createElement('details'); box.className = 'in-more'; box.style.cssText = 'margin:8px 0';
-      box.innerHTML = '<summary style="cursor:pointer;font-size:12px;color:#7d2519">جزئیات رسید: پالت، وزن، قیمت و ارزش (اختیاری)</summary>';
+      box.innerHTML = '<summary style="cursor:pointer;font-size:12px;color:#42565D">جزئیات رسید: پالت، وزن، قیمت و ارزش (اختیاری)</summary>';
       const grid = document.createElement('div'); grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px';
       box.appendChild(grid);
       HEAD_MORE.forEach(id => { const el = document.getElementById(id); if (!el) return; const holder = el.parentElement; if (holder && holder.parentElement && holder !== grid) grid.appendChild(holder); });
@@ -2974,8 +2972,8 @@
     const old = tb.querySelector('[data-panel="entry"]'); if (!old) return false;
     const btn = old.cloneNode(true); old.parentNode.replaceChild(btn, old);
     const sheet = document.createElement('div'); sheet.id = 'entrySheet';
-    sheet.style.cssText = 'display:none;position:fixed;inset:0;z-index:100040;background:#f5f2eb;overflow:auto;direction:rtl;padding:12px 12px 90px';
-    sheet.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:17px;color:#241f18">📦 ورود کالا</b><button type="button" id="entryClose" class="btn btn-outline">✕ بستن</button></div><div id="entryBody"></div>';
+    sheet.style.cssText = 'display:none;position:fixed;inset:0;z-index:100040;background:#F7F3EA;overflow:auto;direction:rtl;padding:12px 12px 90px';
+    sheet.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:17px;color:#162024">📦 ورود کالا</b><button type="button" id="entryClose" class="btn btn-outline">✕ بستن</button></div><div id="entryBody"></div>';
     document.body.appendChild(sheet);
     const body = sheet.querySelector('#entryBody');
     const openSheet = () => { Array.from(panel.children).forEach(c => body.appendChild(c)); panel.hidden = true; sheet.style.display = 'block'; sheet.scrollTop = 0; };
@@ -3042,7 +3040,7 @@
   function sfxCard() {
     const t = document.getElementById('tab-settings'); if (!t || document.getElementById('sfxCard')) return;
     const c = document.createElement('div'); c.className = 'card'; c.id = 'sfxCard';
-    c.innerHTML = '<h3>تأیید با صدا</h3><div style="font-size:12px;color:var(--ink-2);margin-bottom:8px">بعد از هر ثبت یا ذخیره، تیک سبز می‌آید. صدای کوتاه هم اگر روشن باشد پخش می‌شود.</div><button type="button" class="btn btn-outline btn-block" id="sfxBtn"></button>';
+    c.innerHTML = '<h3>🔔 تأیید با صدا</h3><div style="font-size:12px;color:var(--ink-2);margin-bottom:8px">بعد از هر ثبت یا ذخیره، تیک سبز می‌آید. صدای کوتاه هم اگر روشن باشد پخش می‌شود.</div><button type="button" class="btn btn-outline btn-block" id="sfxBtn"></button>';
     t.insertBefore(c, t.firstChild);
     const b = c.querySelector('#sfxBtn');
     const label = () => { b.textContent = sfxOn() ? '🔊 صدا روشن است (برای خاموش لمس کنید)' : '🔈 صدا خاموش است (برای روشن کردن لمس کنید)'; };
@@ -3106,7 +3104,7 @@ window.unitToCartons_ = unitToCartons_;
     btn.type = 'button';
     btn.id = 'pwaInstallBtn';
     btn.textContent = 'نصب برنامه';
-    btn.style.cssText = 'position:fixed;left:12px;bottom:78px;z-index:100060;background:#1d1d1f;color:#fff;border:1px solid rgba(201,162,39,.55);border-radius:999px;padding:10px 16px;font:inherit;font-weight:800;box-shadow:0 8px 18px rgba(0,0,0,.28);display:none';
+    btn.style.cssText = 'position:fixed;left:12px;bottom:78px;z-index:100060;background:#101719;color:#fff;border:1px solid rgba(139,144,147,.55);border-radius:999px;padding:10px 16px;font:inherit;font-weight:800;box-shadow:0 8px 18px rgba(0,0,0,.28);display:none';
     document.body.appendChild(btn);
     btn.addEventListener('click', async function () {
       if (deferred) {
@@ -3198,36 +3196,42 @@ window.unitToCartons_ = unitToCartons_;
   };
 })();
 
-/* --- addon: corner nav toggle (دکمهٔ گوشه‌ای + لیست عمودی مخفی) --- */
+/* --- addon: منوی سه‌خط سربرگ (جایگزین دکمهٔ گوشه/نوار پایین) --- */
 (function () {
-  const getNav = () => document.querySelector('.bottom-nav');
-  const getFab = () => document.getElementById('navFab');
-  function setOpen(open) {
-    const nav = getNav(), fab = getFab();
-    if (!nav) return;
-    nav.classList.toggle('open', open);
-    if (fab) fab.setAttribute('aria-expanded', open ? 'true' : 'false');
+  function ready(fn) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true });
+    else fn();
   }
-  function isOpen() { const nav = getNav(); return !!nav && nav.classList.contains('open'); }
+  ready(function () {
+    const btn = document.getElementById('navToggle');
+    const nav = document.getElementById('bottomNav');
+    const backdrop = document.getElementById('navBackdrop');
+    if (!btn || !nav) return;
 
-  document.addEventListener('DOMContentLoaded', () => {
-    const nav = getNav(), fab = getFab();
-    if (!nav || !fab) return;
-    fab.addEventListener('click', e => {
+    function setOpen(open) {
+      nav.classList.toggle('open', open);
+      document.body.classList.toggle('nav-open', open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (backdrop) backdrop.classList.toggle('show', open);
+    }
+    window.toggleAppNav = function () { setOpen(!nav.classList.contains('open')); };
+    window.closeAppNav = function () { setOpen(false); };
+
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
       e.stopPropagation();
-      setOpen(!isOpen());
+      window.toggleAppNav();
     });
-    /* کلیک روی هر آیتم: اجرا (switchTab) + بستن لیست */
-    nav.addEventListener('click', e => {
-      if (e.target.closest('.nav-btn')) setOpen(false);
+    if (backdrop) backdrop.addEventListener('click', function () { setOpen(false); });
+    // انتخاب هر بخش، منو را می‌بندد
+    nav.querySelectorAll('.nav-btn').forEach(function (b) {
+      b.addEventListener('click', function () { setTimeout(function () { setOpen(false); }, 120); });
     });
-    /* کلیک بیرون از منو: بستن */
-    document.addEventListener('click', e => {
-      if (!e.target.closest('.bottom-nav')) setOpen(false);
-    });
-    /* کلید Escape: بستن */
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') setOpen(false);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+    document.addEventListener('click', function (e) {
+      if (!nav.classList.contains('open')) return;
+      if (nav.contains(e.target) || btn.contains(e.target)) return;
+      setOpen(false);
     });
   });
 })();

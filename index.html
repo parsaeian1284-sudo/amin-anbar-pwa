@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#1d1d1f" />
-  <meta name="apple-mobile-web-app-title" content="انبار امین v5.14.0" />
+  <meta name="theme-color" content="#101719" />
+  <meta name="apple-mobile-web-app-title" content="انبار امین v5.16.1" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="application-name" content="انبار امین" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>انبار کاشی امین میبد · v5.14.0</title>
+  <title>انبار کاشی امین میبد · v5.16.1</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
@@ -20,37 +20,38 @@
   <link rel="stylesheet" href="./styles.css" />
 <style id="themeUiCss">
 /* v5.8.0 — تنظیمات رنگ و فونت بخش‌ها: همه با var() خوانده می‌شوند */
-:root { --sec-head-bg: #1d1d1f; --sec-head-tx: #ffffff; --card-bg: #ffffff; --card-tx: #1f2937; --nav-tx: #3f3f46; --nav-bg: #ffffff; --nav-on: #1d1d1f; --bar-bg: #ffffff; --bar-tx: #3f3f46; --bar-on: #1d1d1f; --load-bg: #1d1d1f; --load-tx: #ffffff; --footer-tx: #6b6b70; --footer-bg: transparent; --footer-size: 12px; }
-body.theme-dark { --sec-head-bg: #1c1c1f; --sec-head-tx: #ffe9b8; --card-bg: #1c1c1f; --card-tx: #e5e7eb; --nav-tx: #a1a1aa; --nav-bg: #0e0e10; --nav-on: #e9c46a; --bar-bg: #0e0e10; --bar-tx: #a1a1aa; --bar-on: #e9c46a; --load-bg: #1c1c1f; --load-tx: #ffe9b8; --footer-tx: #a1a1aa; --footer-bg: transparent; }
-.app-card { background: var(--card-bg) !important; color: var(--card-tx) !important; border: 1px solid rgba(29,29,31,.35); box-shadow: 0 6px 18px rgba(15,25,45,.10); }
-body.theme-dark .app-card { border-color: rgba(233,203,126,.3); }
-.app-card h3 { color: var(--sec-head-tx) !important; background: linear-gradient(90deg, var(--sec-head-bg), rgba(0,0,0,.18)) !important; padding: 9px 12px !important; margin: -14px -14px 10px !important; border-radius: 14px 14px 0 0 !important; border-bottom: 2px solid #c9a227 !important; font-weight: 800 !important; }
+:root { --sec-head-bg: #FFFFFF; --sec-head-tx: #0F5F5B; --card-bg: #FFFEFB; --card-tx: #142126; --nav-tx: #42565D; --nav-bg: #FFFEFB; --nav-on: #0E8F87; --bar-bg: #FFFEFB; --bar-tx: #42565D; --bar-on: #0E8F87; --load-bg: #0E8F87; --load-tx: #FFFFFF; --footer-tx: #71848A; --footer-bg: transparent; --footer-size: 12px; }
+body.theme-dark { --sec-head-bg: #191F23; --sec-head-tx: #9FE7DF; --card-bg: #191F23; --card-tx: #F2F5F6; --nav-tx: #C6D0D4; --nav-bg: #101719; --nav-on: #19D4C3; --bar-bg: #101719; --bar-tx: #C6D0D4; --bar-on: #19D4C3; --load-bg: #19D4C3; --load-tx: #062624; --footer-tx: #8E9BA1; --footer-bg: transparent; }
+.app-card { background: var(--card-bg) !important; color: var(--card-tx) !important; border: 0 !important; box-shadow: 0 1px 2px rgba(20,33,38,.04), 0 10px 24px rgba(20,33,38,.06); }
+body.theme-dark .app-card { border-color: rgba(61,85,89,.3); }
+.app-card h3 { color: var(--sec-head-tx) !important; background: transparent !important; padding: 0 !important; margin: 0 0 10px !important; border: 0 !important; font-weight: 800 !important; }
 .app-card label { color: var(--card-tx) !important; font-weight: 600; }
-.app-card input, .app-card select, .app-card textarea { color: #101826 !important; background: #fbfbfa !important; border: 1px solid rgba(22,50,95,.35) !important; }
+.app-card input, .app-card select, .app-card textarea { color: #142126 !important; background: #FFFFFF !important; border: 1px solid #DAD2C2 !important; }
 .app-card .btn-outline { color: var(--sec-head-bg) !important; border-color: var(--sec-head-bg) !important; background: transparent !important; }
-.bottom-nav, .nav-bar { background: var(--nav-bg) !important; border-top: 1px solid rgba(201,162,39,.4) !important; }
+.bottom-nav, .nav-bar { background: var(--nav-bg) !important; border-top: 0 !important; }
 .bottom-nav .nav-btn, .nav-bar .nav-btn { color: var(--nav-tx) !important; }
 .bottom-nav .nav-btn.active, .nav-bar .nav-btn.active { color: var(--nav-on) !important; font-weight: 800 !important; }
 .bottom-nav .nav-btn.active .nav-ico, .nav-bar .nav-btn.active .nav-ico { color: var(--nav-on) !important; }
 #backupStatus, .backup-banner { background: var(--bar-bg) !important; color: var(--bar-tx) !important; }
-#backupStatus h3, .backup-banner h3 { color: var(--sec-head-tx) !important; background: var(--sec-head-bg) !important; padding: 9px 12px !important; border-radius: 12px !important; border-bottom: 2px solid #c9a227 !important; }
+#backupStatus h3, .backup-banner h3 { color: var(--sec-head-tx) !important; background: transparent !important; padding: 0 !important; border: 0 !important; }
 #backupStatus button, .backup-banner button { color: #fff !important; background: var(--load-bg) !important; border: none !important; }
 .load-bar { background: color-mix(in srgb, var(--load-bg) 18%, var(--card-bg, #fff)) !important; }
-.load-bar > span { background: linear-gradient(90deg, var(--load-bg), color-mix(in srgb, var(--load-bg) 60%, #e9c46a)) !important; color: var(--load-tx) !important; }
+.load-bar > span { background: linear-gradient(90deg, var(--load-bg), color-mix(in srgb, var(--load-bg) 60%, #8E9BA1)) !important; color: var(--load-tx) !important; }
 .load-bar-meta { color: var(--load-tx) !important; }
 .app-footer { color: var(--footer-tx) !important; background: var(--footer-bg) !important; font-size: var(--footer-size) !important; text-align: center; padding: 14px 10px 22px; }
 .app-footer .fbrand { color: var(--footer-tx) !important; font-weight: 800; letter-spacing: .5px; }
 #themePartsCard label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
-#themePartsCard input[type=color] { width: 64px; height: 36px; padding: 2px; border: 1px solid rgba(29,29,31,.4); border-radius: 10px; background: #fbfbfa; flex: none; cursor: pointer; }
+#themePartsCard input[type=color] { width: 64px; height: 36px; padding: 2px; border: 1px solid rgba(61,85,89,.4); border-radius: 10px; background: #FBF8F1; flex: none; cursor: pointer; }
 #themePartsCard input[type=number] { width: 90px; flex: none; }
-#themePartsCard .tp-sec { font-weight: 800; color: var(--sec-head-bg); margin-top: 14px; padding-bottom: 4px; border-bottom: 1px dashed rgba(201,162,39,.65); }
-body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bottom-color: rgba(233,203,126,.4); }
+#themePartsCard .tp-sec { font-weight: 800; color: var(--sec-head-bg); margin-top: 14px; padding-bottom: 4px; border-bottom: 1px dashed rgba(214,205,187,.65); }
+body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bottom-color: rgba(61,85,89,.4); }
 </style>
 
 <script src="./cloud-config.js" defer></script>
   <script src="./logo.js" defer></script>
 </head>
 <body class="theme-dark">
+<script>try{if(localStorage.getItem('themeDark')==='0'){document.body.classList.remove('theme-dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#173B3D')}}catch(e){}</script>
 
   <section id="cloudPanel" dir="rtl">
     <div id="cloudLoginBrand" class="cloud-login-brand"><img src="./amin-emblem.png" alt="نشان طلایی انبار امین"><strong>اتصال آنلاین انبار امین</strong></div>
@@ -68,13 +69,13 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
   </section>
 
   <section id="inventoryViewer" dir="rtl" style="display:none;padding:14px;max-width:900px;margin:0 auto;width:100%">
-    <h2 style="color:#1d1d1f;margin:8px 0">موجودی انبار امین</h2>
-    <p id="viewerUpdated" style="font-size:12px;color:#666">برای مشاهده آخرین موجودی، دریافت از سرور را بزنید.</p>
+    <h2 style="color:#101719;margin:8px 0">موجودی انبار امین</h2>
+    <p id="viewerUpdated" style="font-size:12px;color:#71848A">برای مشاهده آخرین موجودی، دریافت از سرور را بزنید.</p>
     <input id="viewerSearch" type="search" placeholder="جستجوی کد یا نام کالا..." oninput="renderCloudInventory()"
-      style="width:100%;padding:11px;border:1px solid #ccd2dc;border-radius:9px;font:inherit;margin:8px 0 12px">
-    <div style="overflow:auto;background:#fff;border:1px solid #e5e7eb;border-radius:10px">
+      style="width:100%;padding:11px;border:1px solid #D8D5D0;border-radius:9px;font:inherit;margin:8px 0 12px">
+    <div style="overflow:auto;background:#fff;border:1px solid #E3DCCE;border-radius:10px">
       <table style="width:100%;border-collapse:collapse;min-width:520px">
-        <thead><tr style="background:#f8f1e5">
+        <thead><tr style="background:#F7F3EA">
           <th style="padding:10px">کد</th><th style="padding:10px">نام کالا</th><th style="padding:10px">سایز</th>
           <th style="padding:10px">درجه</th><th style="padding:10px">برند</th><th style="padding:10px">موجودی (مترمربع)</th>
         </tr></thead>
@@ -92,13 +93,15 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
         <h1>انبار کاشی امین میبد</h1>
         <p class="subtitle-fa">انبار یزد</p>
       </div>
-      <div style="width:52px"></div>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="منوی برنامه" aria-expanded="false" aria-controls="bottomNav">
+        <span></span><span></span><span></span>
+      </button>
     </div>
   </div>
 
   <div class="main" id="main">
     <!-- ========== TAB: موجودی ========== -->
-    <div id="backupBanner" style="display:none;background:#fff7e6;border:1px solid #f5c518;border-radius:10px;padding:10px;margin:10px 12px;font-size:13px">
+    <div id="backupBanner" style="display:none;background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 12px;font-size:13px">
       <div>وقت پشتیبان هفتگی است. اطلاعات فقط روی همین گوشی ذخیره می‌شود.</div>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="backupJSON()">پشتیبان بگیر</button><button class="btn btn-outline btn-sm" onclick="hideBackupBanner()">بعداً</button></div>
     </div>
@@ -108,7 +111,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
     </div>
     <div class="tab-content active" id="tab-inventory">
       <div id="seasonBanner"></div>
-      <div class="card" style="border:2px dashed #f59e0b;background:#fffbeb"><h3>🧭 راهنمای جایگاه</h3><div style="display:flex;gap:6px"><input id="locSearch" placeholder="اسم یا کد کالا را بنویسید" style="flex:1"><button class="btn btn-primary" onclick="showLocationGuide()">بیاب!</button></div><div id="locGuideOut" style="margin-top:8px"></div></div>
+      <div class="card"><h3>🧭 راهنمای جایگاه</h3><div style="display:flex;gap:6px"><input id="locSearch" placeholder="اسم یا کد کالا را بنویسید" style="flex:1"><button class="btn btn-primary" onclick="showLocationGuide()">بیاب!</button></div><div id="locGuideOut" style="margin-top:8px"></div></div>
       <div class="card"><h3>نقشه جایگاه</h3><div style="font-size:12px;color:var(--muted);margin-bottom:6px">هر کادر یک جایگاه است؛ پررنگ‌تر یعنی متراژ بیشتر.</div><button class="btn btn-outline btn-block" onclick="document.getElementById('locMap').innerHTML=locationMapHtml()">نمایش نقشه جایگاه</button><div id="locMap" style="margin-top:8px"></div></div>
 
       <div class="card">
@@ -148,7 +151,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
         <div class="row">
           <div><label>برگ در هر کارتن (اختیاری)</label><input id="mSPC" type="number" min="1" step="1" placeholder="مثلاً ۲ یا ۱" oninput="syncManualSheets()" /></div>
         </div>
-        <div id="mSPCHint" style="font-size:11px;color:#666;margin:-4px 0 6px"></div>
+        <div id="mSPCHint" style="font-size:11px;color:#71848A;margin:-4px 0 6px"></div>
         <div class="row">
           <div><label>متراژ موجود</label><input id="mStock" type="number" min="0" step="0.01" /></div>
           <div><label>متراژ هر کارتن *</label><input id="mM2" type="number" min="0.01" step="0.01" required oninput="manualM2Typed()" /></div>
@@ -315,7 +318,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
     <div class="tab-content" id="tab-more">
       <div class="card">
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn btn-outline btn-sm" onclick="openLedger()" style="border-color:#c9a227;color:#c9a227;font-weight:700">💰 دفتر حساب مشتریان</button>
+          <button class="btn btn-outline btn-sm" onclick="openLedger()" style="border-color:#71848A;color:#71848A;font-weight:700">💰 دفتر حساب مشتریان</button>
           <button class="btn btn-outline btn-sm" onclick="showMore('recon')">مغایرت با حسابداری</button>
           <button class="btn btn-outline btn-sm" onclick="showMore('cash')">صندوق انبار</button>
           <button class="btn btn-outline btn-sm" onclick="showMore('shift')">ساعت کار انباردارها</button>
@@ -361,7 +364,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
       <div id="more-whmap" class="more-part" style="display:none">
         <div class="card">
           <h3>🗺️ نقشه انبار (۷۰ × ۳۰ متر)</h3>
-          <div style="font-size:11px;color:#666;margin-bottom:6px">شش ردیف A، BR، BL، CR، CL و D؛ هر ردیف ۱۰ قسمت. جایگاه کالا را در «ویرایش کالا» یا همین‌جا به شکل A1 یا BR10 بنویسید؛ نقشه خودکار به‌روز می‌شود.</div>
+          <div style="font-size:11px;color:#71848A;margin-bottom:6px">شش ردیف A، BR، BL، CR، CL و D؛ هر ردیف ۱۰ قسمت. جایگاه کالا را در «ویرایش کالا» یا همین‌جا به شکل A1 یا BR10 بنویسید؛ نقشه خودکار به‌روز می‌شود.</div>
           <div style="display:flex;gap:6px"><input id="whSearch" placeholder="جستجوی کالا روی نقشه" oninput="whOnSearch()" style="flex:1"><button class="btn btn-outline" onclick="whClearHl()">پاک</button></div>
           <div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-outline" style="flex:1" onclick="whToggleOrient()">چرخش نقشه ⟳</button><button class="btn btn-outline" style="flex:1" onclick="whToggleMirror()">برعکس چپ و راست ⇄</button></div>
           <div id="whPanel" style="margin-top:8px"></div>
@@ -411,7 +414,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
       <div id="more-import" class="more-part" style="display:none">
         <div class="card">
           <h3>وارد کردن حواله از فایل یا متن</h3>
-          <p style="font-size:12px;color:#444;line-height:1.7">عکس حواله را با یک ابزار هوش مصنوعی (مثلاً Claude یا ChatGPT) به جدول متنی تبدیل کنید، بعد اینجا بچسبانید یا فایل CSV را انتخاب کنید. سطر اول باید همین عنوان‌ها باشد:<br><b>no,date,time,customer,phone,city,colleague,driver,driver_phone,vehicle,code,qty,unit</b><br>هر ردیف یک کالا است؛ ردیف‌های یک شماره حواله یک حواله می‌شوند. unit یکی از «کارتن»، «متراژ» یا «برگ» است. ستون تاریخ (date) اجباری و به شکل 2026-11-21 است. اگر در نام مشتری کاما وجود دارد از جداکنندهٔ Tab استفاده کنید.</p>
+          <p style="font-size:12px;color:var(--ink-2);line-height:1.7">عکس حواله را با یک ابزار هوش مصنوعی (مثلاً Claude یا ChatGPT) به جدول متنی تبدیل کنید، بعد اینجا بچسبانید یا فایل CSV را انتخاب کنید. سطر اول باید همین عنوان‌ها باشد:<br><b>no,date,time,customer,phone,city,colleague,driver,driver_phone,vehicle,code,qty,unit</b><br>هر ردیف یک کالا است؛ ردیف‌های یک شماره حواله یک حواله می‌شوند. unit یکی از «کارتن»، «متراژ» یا «برگ» است. ستون تاریخ (date) اجباری و به شکل 2026-11-21 است. اگر در نام مشتری کاما وجود دارد از جداکنندهٔ Tab استفاده کنید.</p>
           <input type="file" id="impFile" accept=".csv,.txt,.tsv" onchange="loadImportFile(this)" />
           <textarea id="impText" rows="7" placeholder="متن جدول را اینجا بچسبانید"></textarea>
           <button class="btn btn-outline btn-block" onclick="previewImport()">بررسی</button>
@@ -485,8 +488,8 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
     <!-- ========== TAB: تنظیمات ========== -->
     <div class="tab-content" id="tab-settings">
        <div class="card" id="backupStatus"></div>
-       <div class="card"><h3>پیام‌ها و صدای برنامه</h3><div style="font-size:11px;color:#666;margin-bottom:6px">برای هر کار، متن یا صدای دلخواه خودتان را بگذارید. اگر خالی باشد، پیام پیش‌فرض نشان داده می‌شود.</div><div id="voiceCfgBox"></div></div>
-       <div class="card"><h3>لحن برنامه</h3><button id="toneBtn" class="btn btn-outline btn-block" onclick="toggleTone()">لحن دوستانه / رسمی</button><div style="font-size:11px;color:#666;margin-top:4px">حالت دوستانه پیام‌ها را گرم‌تر و شاد می‌کند.</div></div>
+       <div class="card"><h3>پیام‌ها و صدای برنامه</h3><div style="font-size:11px;color:#71848A;margin-bottom:6px">برای هر کار، متن یا صدای دلخواه خودتان را بگذارید. اگر خالی باشد، پیام پیش‌فرض نشان داده می‌شود.</div><div id="voiceCfgBox"></div></div>
+       <div class="card"><h3>لحن برنامه</h3><button id="toneBtn" class="btn btn-outline btn-block" onclick="toggleTone()">لحن دوستانه / رسمی</button><div style="font-size:11px;color:#71848A;margin-top:4px">حالت دوستانه پیام‌ها را گرم‌تر و شاد می‌کند.</div></div>
        <div class="card"><h3>نمایش</h3><button id="themeBtn" class="btn btn-outline btn-block" onclick="toggleTheme()">حالت شب / روز</button><button id="accentBtn" class="btn btn-outline btn-block" onclick="toggleAccent()" style="margin-top:8px">💠 تم فیروزه‌ای / زغالی</button><div style="font-size:11px;color:var(--muted);margin-top:4px">تم فیروزه‌ای در حالت شب فعال است.</div></div>
       <div class="card settings-card" id="fontColorCard">
         <h3>🔤 فونت برنامه و فونت چاپ</h3>
@@ -495,17 +498,17 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
           <tr><th colspan="2">نمایش داخل برنامه</th></tr>
           <tr><td>نوع فونت برنامه</td><td><select id="setFontFamily"><option value="Vazirmatn, Tahoma, sans-serif">Vazirmatn (پیشنهاد)</option><option value="Tahoma, sans-serif">Tahoma</option><option value="Arial, sans-serif">Arial</option><option value="'Times New Roman', serif">Times New Roman</option><option value="Georgia, serif">Georgia</option></select></td></tr>
           <tr><td>اندازه فونت</td><td><input id="setFontSize" type="number" min="10" max="22" value="14" /></td></tr>
-          <tr><td>رنگ نوشته</td><td><label class="settings-check"><input type="checkbox" id="setFontColorAuto" checked /> پیروی از تم شب و روز</label><input id="setFontColor" type="color" value="#111111" class="legacy-setting" /></td></tr>
+          <tr><td>رنگ نوشته</td><td><label class="settings-check"><input type="checkbox" id="setFontColorAuto" checked /> پیروی از تم شب و روز</label><input id="setFontColor" type="color" value="#0F1313" class="legacy-setting" /></td></tr>
           <tr><th colspan="2">فونت جدول‌ها، رسید و گزارش چاپی</th></tr>
           <tr><td>نوع فونت چاپ</td><td><select id="setTblFam"><option value="Vazirmatn, Tahoma, sans-serif">Vazirmatn (پیشنهاد)</option><option value="Tahoma, Arial, sans-serif">Tahoma</option><option value="Arial, sans-serif">Arial</option><option value="'Times New Roman', serif">Times New Roman</option><option value="'Courier New', monospace">Courier New</option></select></td></tr>
           <tr><td>اندازه و ضخامت جدول</td><td><div class="settings-inline"><input id="setTblSize" type="number" min="8" max="20" step="0.5" value="11.5" /><select id="setTblWeight"><option value="300">کم‌رنگ</option><option value="400">معمولی</option><option value="600">نیمه‌پررنگ</option><option value="700">پررنگ</option></select></div></td></tr>
-          <tr><td>عنوان جدول</td><td><div class="settings-inline"><select id="setTblHeadWeight"><option value="400">معمولی</option><option value="700" selected>پررنگ</option></select><input id="setTblHeadBg" type="color" value="#2e2e32" title="رنگ زمینه عنوان جدول" /></div></td></tr>
+          <tr><td>عنوان جدول</td><td><div class="settings-inline"><select id="setTblHeadWeight"><option value="400">معمولی</option><option value="700" selected>پررنگ</option></select><input id="setTblHeadBg" type="color" value="#202A2F" title="رنگ زمینه عنوان جدول" /></div></td></tr>
           <tr><th colspan="2">دو رنگ کاربردی گزارش</th></tr>
-          <tr><td>رنگ عنوان سربرگ گزارش</td><td><input id="setLetterColor" type="color" value="#e9c46a" /></td></tr>
+          <tr><td>رنگ عنوان سربرگ گزارش</td><td><input id="setLetterColor" type="color" value="#8E9BA1" /></td></tr>
           <tr><td>رنگ عنوان بالای برنامه</td><td><input id="setAppHeaderColor" type="color" value="#ffffff" /></td></tr>
         </tbody></table></div>
         <div class="legacy-settings" style="display:none !important" aria-hidden="true">
-          <input id="setDBandText" type="color" value="#ffffff" /><input id="setDSizeBg" type="color" value="#f8f1e5" /><input id="setDSizeText" type="color" value="#241f18" /><input id="setDHeadText" type="color" value="#ffffff" /><input id="setTblColor" type="color" value="#111111" /><input id="setTblHeadColor" type="color" value="#ffffff" /><input id="setSizeRowBg" type="color" value="#f8f1e5" /><input id="setSizeRowTx" type="color" value="#241f18" /><input id="setLetterBg" type="color" value="#111110" /><input id="setNoteColor" type="color" value="#111111" /><input id="setNoteBg" type="color" value="#ffffff" /><input id="setDailyColor" type="color" value="#e9c46a" />
+          <input id="setDBandText" type="color" value="#ffffff" /><input id="setDSizeBg" type="color" value="#F7F3EA" /><input id="setDSizeText" type="color" value="#162024" /><input id="setDHeadText" type="color" value="#ffffff" /><input id="setTblColor" type="color" value="#0F1313" /><input id="setTblHeadColor" type="color" value="#ffffff" /><input id="setSizeRowBg" type="color" value="#F7F3EA" /><input id="setSizeRowTx" type="color" value="#162024" /><input id="setLetterBg" type="color" value="#101719" /><input id="setNoteColor" type="color" value="#0F1313" /><input id="setNoteBg" type="color" value="#ffffff" /><input id="setDailyColor" type="color" value="#8E9BA1" />
         </div>
         <button class="btn btn-primary btn-block" onclick="saveFontSettings()">ذخیره فونت و تنظیمات چاپ</button>
       </div>
@@ -515,16 +518,16 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
         <p class="settings-group-note">رنگ کارت‌ها، منو، نوارها و فوتر از پالت اصلی برنامه می‌آید تا ظاهر یکدست بماند. تنظیمات رنگی قدیمی برای سازگاری نگه داشته شده‌اند اما در این صفحه نمایش داده نمی‌شوند.</p>
         <button class="btn btn-outline btn-block" onclick="resetThemeParts()">بازگردانی ظاهر استاندارد</button>
         <div class="legacy-settings" style="display:none !important" aria-hidden="true">
-          <input id="secHeadBg" type="color" value="#1d1d1f" /><input id="secHeadTx" type="color" value="#ffffff" /><input id="cardBg" type="color" value="#ffffff" /><input id="cardTx" type="color" value="#232326" /><input id="navBg" type="color" value="#ffffff" /><input id="navTx" type="color" value="#3f3f46" /><input id="navOn" type="color" value="#1d1d1f" /><input id="barBg" type="color" value="#ffffff" /><input id="barTx" type="color" value="#3f3f46" /><input id="barOn" type="color" value="#1d1d1f" /><input id="loadBg" type="color" value="#1d1d1f" /><input id="loadTx" type="color" value="#ffffff" /><input id="footTx" type="color" value="#6b6b70" /><input id="footBg" type="color" value="#ececec" /><input id="footSz" type="number" value="12" />
+          <input id="secHeadBg" type="color" value="#101719" /><input id="secHeadTx" type="color" value="#ffffff" /><input id="cardBg" type="color" value="#ffffff" /><input id="cardTx" type="color" value="#162024" /><input id="navBg" type="color" value="#ffffff" /><input id="navTx" type="color" value="#202A2F" /><input id="navOn" type="color" value="#101719" /><input id="barBg" type="color" value="#ffffff" /><input id="barTx" type="color" value="#202A2F" /><input id="barOn" type="color" value="#101719" /><input id="loadBg" type="color" value="#101719" /><input id="loadTx" type="color" value="#ffffff" /><input id="footTx" type="color" value="#71848A" /><input id="footBg" type="color" value="#F1ECE2" /><input id="footSz" type="number" value="12" />
         </div>
       </div>
 
-      <div class="card" id="reviewCard" style="border:2px solid #c9a227">
+      <div class="card" id="reviewCard" style="border:2px solid #71848A">
          <h3>بازبینی اطلاعات (برای مقایسه بعد از بازیابی)</h3>
-         <div style="font-size:12px;color:#555;margin-bottom:6px">اگر برنامه پاک شد یا روی گوشی جدید بازیابی کردید، با این خلاصه مطمئن می‌شوید همه‌چیز برگشته است.</div>
+         <div style="font-size:12px;color:#42565D;margin-bottom:6px">اگر برنامه پاک شد یا روی گوشی جدید بازیابی کردید، با این خلاصه مطمئن می‌شوید همه‌چیز برگشته است.</div>
          <button class="btn btn-primary btn-block" onclick="showReviewSummary()">نمایش خلاصه اطلاعات</button>
          <button class="btn btn-outline btn-block" style="margin-top:6px" onclick="copyReviewSummary()">کپی خلاصه</button>
-         <div id="reviewSummary" style="margin-top:8px;font-size:12.5px;white-space:pre-line;background:#fbf6ea;border-radius:8px;padding:8px"></div>
+         <div id="reviewSummary" style="margin-top:8px;font-size:12.5px;white-space:pre-line;background:var(--surface-2);color:var(--ink);border-radius:8px;padding:8px"></div>
        </div>
        
       <div class="card">
@@ -558,7 +561,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
         <label>نام تنظیم‌کننده در موجودی روزانه: بالا یا پایین گزارش</label><select id="setPrepPos"><option value="top">بالای گزارش</option><option value="bottom">پایین گزارش</option></select>
         <label>امضا یا مهر تنظیم‌کننده (فایل PNG شفاف، اختیاری)</label>
         <input id="setPrepSig" type="file" accept="image/png" onchange="savePrepSig(this)" /><button class="btn btn-outline btn-sm" style="margin-top:4px" onclick="clearImg('prepSig')">حذف این تصویر</button>
-        <div id="prepSigState" style="font-size:12px;color:#444"></div>
+        <div id="prepSigState" style="font-size:12px;color:var(--ink-2)"></div>
         <label>لوگوی کم‌رنگ پایین صفحه گزارش روزانه و حواله (PNG)</label>
         <input id="setFootLogo" type="file" accept="image/png" onchange="saveFootLogo(this)" /><button class="btn btn-outline btn-sm" style="margin-top:4px" onclick="clearImg('footLogo')">حذف این تصویر</button>
         <label>میزان کم‌رنگی لوگو (درصد)</label><input id="setFootOpacity" type="range" min="5" max="60" value="15" />
@@ -581,7 +584,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
         <select id="setDigits"><option value="en" selected>اعداد انگلیسی (123) — پیش‌فرض</option><option value="fa">اعداد فارسی (۱۲۳)</option></select>
         <label>نوع تاریخ</label>
         <select id="setCalendar"><option value="shamsi">شمسی</option><option value="miladi">میلادی</option></select>
-        <div id="storageInfo" style="font-size:12px;color:#555;margin:6px 0"></div>
+        <div id="storageInfo" style="font-size:12px;color:#42565D;margin:6px 0"></div>
         <label>امضای مسئول انبار (یک بار ذخیره می‌شود)</label>
         <input id="setStockSig" type="file" accept="image/*" onchange="saveStockSig(this)" /><button class="btn btn-outline btn-sm" style="margin-top:4px" onclick="clearImg('stockSig')">حذف این تصویر</button>
         <label>امضای دیجیتال تحویل‌گیرنده (اختیاری، برای رسید)</label>
@@ -616,7 +619,8 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
       <div class="fbrand">✦ انبار امین ✦</div>
       <div id="appVersionLabel">مدیریت انبار کاشی — نسخه ۵.۱۴.۰</div>
     </footer>
-<nav class="bottom-nav">
+<div class="nav-backdrop" id="navBackdrop"></div>
+  <nav class="bottom-nav" id="bottomNav">
     <button class="nav-btn active" data-tab="inventory" onclick="switchTab('inventory')">
       <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 4l9 5.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg></span>
       <span class="nav-lbl">موجودی</span>
@@ -644,9 +648,6 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
     <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
       <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></span>
       <span class="nav-lbl">تنظیم</span>
-    </button>
-    <button class="nav-fab" id="navFab" type="button" aria-label="منوی برنامه" aria-expanded="false" aria-haspopup="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>
     </button>
   </nav>
 
