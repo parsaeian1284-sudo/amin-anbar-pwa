@@ -28,9 +28,9 @@ test('کارت اتصال آنلاین در تم روز متن روشن دارد
   const s = css();
   const block = s.match(/\/\* v5\.9\.0[^]*$/);
   assert.ok(block, 'بلوک اصلاح v5.9.0 در styles.css نیست');
-  assert.ok(/#cloudPanel #cloudStatus[^{]*\{[^}]*color:\s*#f3ecdb\s*!important/.test(block[0]),
+  assert.ok(/#cloudPanel #cloudStatus[^{]*\{[^}]*color:\s*#f2f5f6\s*!important/i.test(block[0]),
     'رنگ نوار وضعیت روشن نشده');
-  assert.ok(/#cloudPanel \.cloud-login-brand strong[^{]*\{[^}]*color:\s*#f3ecdb\s*!important/.test(block[0]),
+  assert.ok(/#cloudPanel \.cloud-login-brand strong[^{]*\{[^}]*color:\s*#f2f5f6\s*!important/i.test(block[0]),
     'رنگ عنوان کارت روشن نشده');
 });
 
@@ -39,7 +39,7 @@ test('زمینهٔ کارت تیره است، پس متن روشن کنتراس�
   const m = s.match(/#cloudPanel\s*\{[^}]*background:\s*(#[0-9a-fA-F]{6})/);
   assert.ok(m, 'رنگ زمینهٔ کارت پیدا نشد');
   const panelBg = m[1];
-  const r = ratio('#f3ecdb', panelBg);
+  const r = ratio('#f2f5f6', panelBg);
   assert.ok(r >= 4.5, 'کنتراست متن روی کارت ' + r + ' است (کمتر از 4.5)');
 });
 
@@ -56,19 +56,19 @@ test('پنجره‌ی بررسی سلامت در هر دو تم رنگ ثابت 
   const block = s.match(/\/\* v5\.9\.1[^]*$/);
   assert.ok(block, 'بلوک v5.9.1 در styles.css نیست');
   const b = block[0];
-  assert.ok(/\.hc-panel\s*\{[^}]*background:\s*#ffffff\s*!important/.test(b), 'زمینه‌ی روز تعیین نشده');
-  assert.ok(/\.hc-title\s*\{[^}]*color:\s*#8f1d2c\s*!important/.test(b), 'رنگ عنوان روز تعیین نشده');
-  assert.ok(/body\.theme-dark \.hc-panel\s*\{[^}]*background:\s*#1c1c1f\s*!important/.test(b), 'زمینه‌ی شب تعیین نشده');
-  assert.ok(/body\.theme-dark \.hc-title\s*\{[^}]*color:\s*#f2a9b3\s*!important/.test(b), 'رنگ عنوان شب تعیین نشده');
+  assert.ok(/\.hc-panel\s*\{[^}]*background:\s*#ffffff\s*!important/i.test(b), 'زمینه‌ی روز تعیین نشده');
+  assert.ok(/\.hc-title\s*\{[^}]*color:\s*#8f1d2c\s*!important/i.test(b), 'رنگ عنوان روز تعیین نشده');
+  assert.ok(/body\.theme-dark \.hc-panel\s*\{[^}]*background:\s*#191f23\s*!important/i.test(b), 'زمینه‌ی شب تعیین نشده');
+  assert.ok(/body\.theme-dark \.hc-title\s*\{[^}]*color:\s*#f2a9b3\s*!important/i.test(b), 'رنگ عنوان شب تعیین نشده');
   assert.ok(ratio('#8f1d2c', '#ffffff') >= 4.5, 'کنتراست عنوان در روز کم است');
-  assert.ok(ratio('#f2a9b3', '#1c1c1f') >= 4.5, 'کنتراست عنوان در شب کم است');
+  assert.ok(ratio('#f2a9b3', '#191f23') >= 4.5, 'کنتراست عنوان در شب کم است');
 });
 
 test('پنجره‌ی سلامت از کلاس استفاده می‌کند، نه رنگ تابع تم', () => {
   const js = fs.readFileSync(path.join(ROOT, 'addons.js'), 'utf8');
-  assert.ok(/class="hc-panel"/.test(js), 'پنل کلاس hc-panel ندارد');
-  assert.ok(/class="hc-title"/.test(js), 'عنوان کلاس hc-title ندارد');
-  assert.ok(!/background:#fff;color:#1d1d1f;border-radius:18px 18px 0 0/.test(js), 'رنگ ثابت قدیمی هنوز داخل تابع است');
+  assert.ok(/class="hc-panel"/i.test(js), 'پنل کلاس hc-panel ندارد');
+  assert.ok(/class="hc-title"/i.test(js), 'عنوان کلاس hc-title ندارد');
+  assert.ok(!/background:#fff;color:#1d1d1f;border-radius:18px 18px 0 0/i.test(js), 'رنگ ثابت قدیمی هنوز داخل تابع است');
 });
 
 test.after(() => setTimeout(() => process.exit(0), 50));
