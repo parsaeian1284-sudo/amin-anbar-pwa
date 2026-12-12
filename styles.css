@@ -3808,3 +3808,7 @@ html body.theme-dark #cloudPanel .cloud-row input,
 html body.theme-dark #smartSug{background:#101316!important;color:#F2F5F6!important;border-color:#303A40!important}
 html body.theme-dark #tab-settings .settings-search input:focus,
 html body.theme-dark #invSearch:focus{border-color:#19D4C3!important}
+
+/* رفع باگ: #tab-settings با display:flex بر .tab-content{display:none} غلبه می‌کرد و تنظیمات زیر همهٔ تب‌ها می‌آمد */
+#tab-settings:not(.active) { display: none !important; }
+#tab-settings.active { display: flex; }
