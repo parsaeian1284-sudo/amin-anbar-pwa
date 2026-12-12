@@ -10,7 +10,7 @@
       });
     }
     const STORAGE_KEY = 'amin_v4';
-    const APP_VERSION = '5.16.1';
+    const APP_VERSION = '5.16.2';
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
     const LOGO_HAFEZ = window.LOGO_HAFEZ || "";
