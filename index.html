@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#101719" />
-  <meta name="apple-mobile-web-app-title" content="انبار امین v5.16.2" />
+  <meta name="apple-mobile-web-app-title" content="انبار امین v5.16.6" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="application-name" content="انبار امین" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>انبار کاشی امین میبد · v5.16.2</title>
+  <title>انبار کاشی امین میبد · v5.16.6</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
@@ -448,9 +448,9 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
           </select>
           <div id="cashPalletBox" style="display:none" class="row">
             <div><label>تعداد پالت</label><input id="cashPalletQty" type="number" min="0" /></div>
-            <div><label>قیمت هر پالت</label><input id="cashPalletPrice" type="number" min="0" /></div>
+            <div><label>قیمت هر پالت</label><input id="cashPalletPrice" type="text" inputmode="numeric" /></div>
           </div>
-          <label>مبلغ (تومان)</label><input id="cashAmount" type="number" min="0" />
+          <label>مبلغ (تومان)</label><input id="cashAmount" type="text" inputmode="numeric" />
           <label>توضیح</label><input id="cashNote" placeholder="مثلاً: بار شرکت فلان / راننده لیفتراک" />
           <button class="btn btn-primary btn-block" onclick="addCash()">ثبت</button>
         </div>
@@ -617,7 +617,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
     <!-- فوتر داخلی برنامه -->
     <footer class="app-footer" id="appFooter">
       <div class="fbrand">✦ انبار امین ✦</div>
-      <div id="appVersionLabel">مدیریت انبار کاشی — نسخه ۵.۱۴.۰</div>
+      <div id="appVersionLabel">مدیریت انبار کاشی — نسخه ۵.۱۶.۶</div>
     </footer>
 <div class="nav-backdrop" id="navBackdrop"></div>
   <nav class="bottom-nav" id="bottomNav">

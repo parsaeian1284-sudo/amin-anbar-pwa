@@ -161,3 +161,12 @@ test('جایگاه منفی یا NaN، رسید null و کالای بدون id �
   assert.strictEqual(codes(issues).includes('BAD_CELL_STOCK'), true);
   assert.strictEqual(codes(issues).includes('MISSING_ITEM_ID'), true);
 });
+
+test('داده‌های تودرتوی خراب در بررسی سلامت به‌جای throw خطای ساختار می‌دهند', () => {
+  const issues = Health.checkState(base({
+    waybills: [{ id: 'w-bad', no: 'BAD', items: { itemId: 'i1' } }],
+    incomings: [{ id: 'in-bad', no: 'IN-BAD', items: { itemId: 'i1' } }]
+  }));
+  assert.ok(codes(issues).includes('BAD_SHAPE_WAYBILL_ITEMS'));
+  assert.ok(codes(issues).includes('BAD_SHAPE_INCOMING_ITEMS'));
+});

@@ -55,7 +55,8 @@
           c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
           state.settings.logoData = c.toDataURL('image/png');
-          LOGO_DATA = state.settings.logoData; saveState(); renderAll(); toast('لوگوی سربرگ ذخیره شد'); e.target.value = '';
+          if (!saveState()) { renderAll(); return; }
+          LOGO_DATA = state.settings.logoData; renderAll(); toast('لوگوی سربرگ ذخیره شد'); e.target.value = '';
         };
         img.src = r.result;
       };
@@ -143,9 +144,14 @@
     const panel = $('cloudPanel');
     const settings = $('tab-settings');
     if (!panel || !settings) return;
-    const authenticated = document.body.classList.contains('manager-authenticated') || document.body.classList.contains('inventory-viewer-mode');
+    const viewerMode = document.body.classList.contains('inventory-viewer-mode');
+    const authenticated = document.body.classList.contains('manager-authenticated') || viewerMode;
     let card = $('cloudSettingsCloudCard');
-    if (authenticated) {
+    if (viewerMode) {
+      const viewer = $('inventoryViewer');
+      if (viewer && panel.parentElement !== viewer) viewer.insertBefore(panel, viewer.firstChild);
+      if (card) card.remove();
+    } else if (authenticated) {
       if (!card) {
         card = document.createElement('div');
         card.id = 'cloudSettingsCloudCard';
@@ -315,9 +321,9 @@
       '<datalist id="dfCityList">' + uniqCities_().map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>' +
       '<div class="row" style="margin-top:6px"><select id="dfVt">' + vOpts(d.vt, false) + '</select><input id="dfPlate" placeholder="پلاک" value="' + esc(d.plate || '') + '"></div>';
   }
-  window.drvNew = function () { openModal_(drvForm({}), 'ثبت راننده', (ov) => { const d = readDrvForm_(); if (!d) return; drivers_().push(Object.assign({ id: uid() }, d)); saveState(); renderAll(); renderDriverRegistry(); toast('راننده ثبت شد'); return true; }); };
-  window.drvEdit = function (id) { const d = drivers_().find(x => x.id === id); if (!d) return; openModal_(drvForm(d), 'ذخیره', () => { const v = readDrvForm_(); if (!v) return; Object.assign(d, v); saveState(); renderAll(); renderDriverRegistry(); toast('ذخیره شد'); return true; }); };
-  window.drvDelete = function (id) { if (!confirm('این راننده از دفترچه حذف شود؟ (بارگیری‌های قبلی دست‌نخورده می‌مانند)')) return; state.drivers = drivers_().filter(d => d.id !== id); saveState(); renderAll(); renderDriverRegistry(); toast('حذف شد'); };
+  window.drvNew = function () { openModal_(drvForm({}), 'ثبت راننده', () => { const d = readDrvForm_(); if (!d) return false; drivers_().push(Object.assign({ id: uid() }, d)); if (!saveState()) return false; renderAll(); renderDriverRegistry(); toast('راننده ثبت شد'); return true; }); };
+  window.drvEdit = function (id) { const d = drivers_().find(x => x.id === id); if (!d) return; openModal_(drvForm(d), 'ذخیره', () => { const v = readDrvForm_(); if (!v) return false; Object.assign(d, v); if (!saveState()) return false; renderAll(); renderDriverRegistry(); toast('ذخیره شد'); return true; }); };
+  window.drvDelete = function (id) { if (!confirm('این راننده از دفترچه حذف شود؟ (بارگیری‌های قبلی دست‌نخورده می‌مانند)')) return; state.drivers = drivers_().filter(d => d.id !== id); if (!saveState()) { renderDriverRegistry(); return false; } renderAll(); renderDriverRegistry(); toast('حذف شد'); };
   function readDrvForm_() {
     const name = ($('dfName').value || '').trim(); if (!name) { toast('نام راننده را بنویسید'); return null; }
     return { name: name, phone: ($('dfPhone').value || '').trim(), city: ($('dfCity').value || '').trim(), vt: $('dfVt').value, plate: ($('dfPlate').value || '').trim() };
@@ -342,6 +348,7 @@
   /* فرم بارگیری: انتخاب راننده‌ی ثبت‌شده یا ثبت راننده‌ی جدید از همان فرم */
   window.openTripModal = function (wbId) {
     const wb = state.waybills.find(w => w.id === wbId); if (!wb) return;
+    if (wb.archived || (wb.kind || 'sale') !== 'sale') { toast('بارگیری فقط برای حوالهٔ فروش فعال مجاز است'); return; }
     const lines = (wb.items || []).map((l, idx) => ({ l, idx, rem: tripRemaining_(wb, idx) })).filter(x => x.rem > 0);
     if (!lines.length) { toast('همه کالاهای این حواله بارگیری شده‌اند'); return; }
     const __viewOv = (function () { const kids = document.body.children; for (let i = kids.length - 1; i >= 0; i--) { const el = kids[i]; if (el.tagName === 'DIV' && el.style && el.style.position === 'fixed' && (el.style.zIndex === '100003' || el.style.zIndex === '100005')) return el; } return null; })();
@@ -361,8 +368,9 @@
         const idx = Number(row.dataset.li), raw = qtyOf(row);
         if (!Number.isFinite(raw) || raw < 0) { badNumber = true; return; }
         const item = (state.items || []).find(i => i.id === wb.items[idx].itemId) || {};
+        const lineSnapshot = wb.items[idx] || {};
         const unit = (row.querySelector('.tp-unit') || {}).value || 'carton';
-        const n = unitToCartons_(item, raw, unit);
+        const n = unitToCartons_(item, raw, unit, lineSnapshot);
         const remain = tripRemaining_(wb, idx);
         if (n > remain + 0.0005) { bad = true; return; }
         const reason = (row.querySelector('.tp-reason').value || '').trim();
@@ -388,7 +396,9 @@
         trip.sig = sig; trip.receiver = String(window.__recvName || '').trim();
         wb.trips = wb.trips || [];
         picks.forEach(p => { wb.items[p.idx].loaded = (Number(wb.items[p.idx].loaded) || 0) + p.n; });
-        wb.trips.push(trip); saveState(); renderAll(); toast('بارگیری ثبت شد؛ خوشه خو 🚚');
+        wb.trips.push(trip);
+        if (!saveState()) { toast('بارگیری ذخیره نشد؛ دوباره تلاش کنید'); return; }
+        renderAll(); toast('بارگیری ثبت شد؛ خوشه خو 🚚');
         if (viewOv && viewOv.parentNode) viewOv.remove(); openWaybillView(wb.id);
       });
       return false;
@@ -407,8 +417,8 @@
     wrap.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0';
     wrap.innerHTML = '<div><label>تعداد پالت</label><input id="inPallets" type="number" min="0" step="1" placeholder="۰"></div>' +
       '<div><label>وزن کل (کیلوگرم)</label><input id="inWeight" type="number" min="0" step="0.1" placeholder="۰"></div>' +
-      '<div><label>قیمت هر متر مربع (تومان)</label><input id="inPrice" type="number" min="0" step="1000" placeholder="۰"></div>' +
-      '<div><label>ارزش کل خرید (تومان)</label><input id="inValue" type="number" min="0" step="1000" placeholder="محاسبه خودکار اگر خالی باشد"></div>';
+      '<div><label>قیمت هر متر مربع (تومان)</label><input id="inPrice" type="text" inputmode="numeric" placeholder="۰"></div>' +
+      '<div><label>ارزش کل خرید (تومان)</label><input id="inValue" type="text" inputmode="numeric" placeholder="محاسبه خودکار اگر خالی باشد"></div>';
     notes.parentElement.insertBefore(wrap, notes);
   }
   let editingIncId = null;
@@ -462,10 +472,13 @@
       (rec.items || []).forEach(l => {
         addIncomingItemRow();
         const row = $('inItems').lastElementChild;
+        row.dataset.originalLine = JSON.stringify(l);
         const sel = row.querySelector('.in-item-select');
         if (sel) sel.value = l.itemId || '';
         const cInp = row.querySelector('.in-cartons');
         if (cInp) cInp.value = l.cartons != null ? l.cartons : '';
+        const rateInp = row.querySelector('.in-m2c');
+        if (rateInp) rateInp.value = Number(l.m2PerCarton) > 0 ? l.m2PerCarton : ((Number(l.m2) > 0 && Number(l.cartons) > 0) ? Number(l.m2) / Number(l.cartons) : '');
         const g = row.querySelector('.in-grade');
         if (g) g.value = l.grade || '';
       });
@@ -490,84 +503,51 @@
   const __saveIncOrig = window.saveIncoming;
   window.saveIncoming = function () {
     const num = el => {
-      const v = parseFloat(typeof toEnNum === 'function' ? toEnNum(el && el.value) : (el && el.value));
+      const raw = typeof toEnNum === 'function' ? toEnNum(el && el.value) : (el && el.value);
+      const v = parseFloat(raw);
       return Number.isFinite(v) && v > 0 ? v : 0;
     };
-    const extra = { pallets: num($('inPallets')), weight: num($('inWeight')), price: num($('inPrice')), value: num($('inValue')) };
-    const finalizeExtra = (rec) => {
-      if (!rec) return;
-      if (!extra.value && extra.price > 0) {
-        const totM2 = (rec.items || []).reduce((s, l) => s + (Number(l && l.m2) || 0), 0);
-        if (totM2 > 0) extra.value = Math.round(totM2 * extra.price);
+    for (const id of ['inPrice', 'inValue']) {
+      const el = $(id), raw = String(el && el.value || '').trim();
+      if (raw && typeof window.__parseTomanAmount_ === 'function' && window.__parseTomanAmount_(raw) === null) {
+        toast('مبلغ رسید را با ارقام و جداکننده هزارگان معتبر وارد کنید'); return false;
       }
-      Object.assign(rec, extra);
-      clearIncomingExtraFields_();
+    }
+    const wasEditing = !!editingIncId;
+    const old = wasEditing && (state.incomings || []).find(r => r.id === editingIncId);
+    if (wasEditing && !old) { editingIncId = null; updateIncEditBanner_(null); toast('رسید برای ویرایش پیدا نشد'); return false; }
+    const readExtra = (id, key, parse) => {
+      const el = $(id), raw = String(el && el.value || '').trim();
+      if (wasEditing && !raw && old && old[key] != null) return old[key];
+      return parse ? (parse(raw) || 0) : num(el);
     };
-    if (editingIncId) {
-      const old = (state.incomings || []).find(r => r.id === editingIncId);
-      if (!old) { editingIncId = null; updateIncEditBanner_(null); }
-      else {
-        if (typeof incomingReversalBlockers_ === 'function') {
-          const blockers = incomingReversalBlockers_(old.items, []);
-          if (blockers.bad.length || blockers.unresolved.length) {
-            toast(typeof incomingBlockMessage_ === 'function' ? incomingBlockMessage_(blockers) : 'ویرایش رد شد: موجودی فعلی از مقدار رسید قبلی کمتر است.');
-            return false;
-          }
-        }
-        const oldM2ByItem = new Map();
-        (old.items || []).forEach(line => {
-          const item = (typeof incomingItemForLine_ === 'function') ? incomingItemForLine_(line) : (state.items || []).find(x => x.id === line.itemId);
-          if (!item) return;
-          const amount = (typeof incomingLineM2_ === 'function') ? incomingLineM2_(line, item) : (Number(line.m2) || ((Number(line.cartons) || 0) * (Number(item.m2PerCarton) || 0)));
-          if (amount === null || !Number.isFinite(amount)) return;
-          oldM2ByItem.set(item.id, (oldM2ByItem.get(item.id) || 0) + amount);
-        });
-        for (const [itemId, oldM2] of oldM2ByItem) {
-          const item = (state.items || []).find(x => x.id === itemId);
-          const currentM2 = Number(item && item.stockM2) || 0;
-          if (currentM2 + 0.0001 < oldM2) {
-            toast('ویرایش رد شد: موجودی فعلیِ «' + item.name + '» از مقدار رسید قبلی کمتر است. ابتدا حواله‌های خروج یا برگشتی‌های بعدی را اصلاح کنید تا مانده با رسید تطبیق داده شود.');
-            return false;
-          }
-        }
-        const snap = JSON.parse(JSON.stringify({ items: state.items, incomings: state.incomings || [] }));
-        oldM2ByItem.forEach((oldM2, itemId) => {
-          const item = (state.items || []).find(x => x.id === itemId);
-          if (item) {
-            const next = (Number(item.stockM2) || 0) - oldM2;
-            item.stockM2 = Math.abs(next) <= 0.0001 ? 0 : +next.toFixed(4);
-          }
-        });
-        state.incomings = state.incomings.filter(r => r.id !== editingIncId);
-        const before = state.incomings.length, createdAt = old.createdAt;
-        let ok;
-        try { ok = __saveIncOrig(); } catch (e) { ok = false; }
-        if ((state.incomings || []).length === before) {
-          state.items = snap.items; state.incomings = snap.incomings;
-          toast('ثبت ویرایش ناموفق؛ رسید قبلی حفظ شد');
-          return false;
-        }
-        const rec = state.incomings[0];
-        rec.id = old.id; rec.createdAt = createdAt;
-        finalizeExtra(rec);
-        editingIncId = null;
-        updateIncEditBanner_(null);
-        saveState(); renderAll(); toast('رسید ورودی ویرایش شد (بدون تکرار)');
-        return ok !== false;
+    const money = raw => typeof window.__parseTomanAmount_ === 'function' ? window.__parseTomanAmount_(raw) : num({ value: raw });
+    const extra = {
+      pallets: readExtra('inPallets', 'pallets'), weight: readExtra('inWeight', 'weight'),
+      price: readExtra('inPrice', 'price', money), value: readExtra('inValue', 'value', money)
+    };
+    if (old && typeof incomingReversalBlockers_ === 'function') {
+      const blockers = incomingReversalBlockers_(old.items, []);
+      if (blockers.bad.length || blockers.unresolved.length) {
+        toast(typeof incomingBlockMessage_ === 'function' ? incomingBlockMessage_(blockers) : 'ویرایش رد شد: موجودی فعلی از مقدار رسید قبلی کمتر است.');
+        return false;
       }
     }
-    const prevLen = (state.incomings || []).length;
-    const prevTopId = prevLen ? state.incomings[0].id : null;
-    const ok = __saveIncOrig();
-    const curLen = (state.incomings || []).length;
-    const rec = curLen ? state.incomings[0] : null;
-    if (rec && curLen > prevLen && rec.id !== prevTopId) {
-      finalizeExtra(rec);
-      saveState();
-      if (typeof renderIncomings === 'function') renderIncomings();
+    window.__editingIncomingId = old ? old.id : null;
+    window.__incomingExtra = extra;
+    let ok = false;
+    try { ok = __saveIncOrig(); } catch (e) { ok = false; }
+    finally { window.__editingIncomingId = null; window.__incomingExtra = null; }
+    if (!ok) return false;
+    clearIncomingExtraFields_();
+    if (wasEditing) {
+      editingIncId = null;
+      updateIncEditBanner_(null);
+      renderAll();
+      toast('رسید ورودی ویرایش شد — موجودی فقط به‌اندازه تغییر اصلاح شد');
     }
-    return ok;
-  }
+    return true;
+  };
 
   function incomingRowsHtml_() {
     return (state.incomings || []).filter(r => !r.archived).slice(0, 40).map(r => {
@@ -765,11 +745,11 @@
   const $ = id => document.getElementById(id);
   window.archiveWaybill = function (id) {
     const wb = (state.waybills || []).find(w => w.id === id); if (!wb) return;
-    wb.archived = true; saveState(); renderAll(); toast('حواله به آرشیو منتقل شد');
+    wb.archived = true; if (!saveState()) { renderAll(); return false; } renderAll(); toast('حواله به آرشیو منتقل شد');
   };
   window.restoreWaybill = function (id) {
     const wb = (state.waybills || []).find(w => w.id === id); if (!wb) return;
-    wb.archived = false; saveState(); renderAll(); toast('حواله به فهرست برگشت');
+    wb.archived = false; if (!saveState()) { renderAll(); return false; } renderAll(); toast('حواله به فهرست برگشت');
   };
   // فهرست خروجی فقط حواله‌های غیرآرشیوی را نشان بدهد؛ بقیه‌ی منطق همان قبلی است
   const __rw = window.renderWaybills;
@@ -824,7 +804,7 @@
     const rec = (state.incomings || []).find(r => r.id === id);
     if (!rec) return;
     rec.archived = true;
-    saveState();
+    if (!saveState()) { if (typeof renderIncomings === 'function') renderIncomings(); if (typeof renderArchive === 'function') renderArchive(); return false; }
     if (typeof renderIncomings === 'function') renderIncomings();
     if (typeof renderArchive === 'function') renderArchive();
     if (typeof renderAll === 'function') renderAll();
@@ -835,7 +815,7 @@
     const rec = (state.incomings || []).find(r => r.id === id);
     if (!rec) return;
     rec.archived = false;
-    saveState();
+    if (!saveState()) { if (typeof renderIncomings === 'function') renderIncomings(); if (typeof renderArchive === 'function') renderArchive(); return false; }
     if (typeof renderIncomings === 'function') renderIncomings();
     if (typeof renderArchive === 'function') renderArchive();
     if (typeof renderAll === 'function') renderAll();
@@ -3053,13 +3033,14 @@
 })();
 
 /* v5.2: بارگیری با کارتن، متراژ یا برگ؛ همه به کارتن تبدیل می‌شوند (همان قاعده‌ی حواله) */
-function unitToCartons_(item, v, unit) {
-  const m = Number(item && item.m2PerCarton) || 0;
+function unitToCartons_(item, v, unit, historicalLine) {
+  const m = Number(historicalLine && historicalLine.m2PerCarton) || Number(item && item.m2PerCarton) || 0;
+  const size = String(historicalLine && historicalLine.size || item && item.size || '');
   const n = parseFloat(typeof toEnNum === 'function' ? toEnNum(v) : v);
   if (!Number.isFinite(n) || n <= 0) return 0;
   if (unit === 'm2') return m > 0 ? +(n / m).toFixed(4) : 0;
   if (unit === 'sheet') {
-    const sheet = (typeof sheetM2 === 'function') ? sheetM2(item && item.size) : 0;
+    const sheet = (typeof sheetM2 === 'function') ? sheetM2(size) : 0;
     return (m > 0 && sheet > 0) ? +((n * sheet) / m).toFixed(4) : 0;
   }
   return +n.toFixed(4);

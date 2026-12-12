@@ -1917,6 +1917,17 @@ body.inventory-viewer-mode #cloudPanel #cloudStatus { display: none !important; 
 /* After authentication, cloud controls live only inside Settings */
 body.manager-authenticated #cloudPanel,
 body.inventory-viewer-mode #cloudPanel { display: none !important; }
+body.inventory-viewer-mode #inventoryViewer #cloudPanel {
+  display: block !important;
+  position: static !important;
+  inset: auto !important;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 0 10px !important;
+  padding: 10px !important;
+  box-shadow: none !important;
+}
+body.inventory-viewer-mode #inventoryViewer #cloudPanel #cloudActions { display: flex !important; }
 body.manager-authenticated #cloudSettingsCloudCard #cloudPanel,
 body.inventory-viewer-mode #cloudSettingsCloudCard #cloudPanel {
   display: block !important;

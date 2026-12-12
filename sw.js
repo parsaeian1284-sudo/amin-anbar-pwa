@@ -1,4 +1,4 @@
-const CACHE = 'amin-anbar-v5.16.2';
+const CACHE = 'amin-anbar-v5.16.6';
 const FILES = [
   './',
   './index.html',
@@ -22,27 +22,30 @@ const FILES = [
   './icon-512.png'
 ];
 
+const REQUIRED_FILES = [
+  './', './index.html', './styles.css', './app.js', './addons.js',
+  './scanner.js', './assistant.js', './logo.js', './cloud-config.js',
+  './lib/health.js', './lib/stock.js', './lib/assistant.js', './manifest.json'
+];
+const OPTIONAL_FILES = FILES.filter(url => !REQUIRED_FILES.includes(url));
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(CACHE).then(async (cache) => {
-      await Promise.all(FILES.map((url) =>
-        cache.add(url).catch((err) => {
-          console.warn('[SW] precache failed:', url, err && err.message ? err.message : err);
-        })
-      ));
-    })
-  );
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    // Do not install a partial app shell: keep the previous active cache intact on failure.
+    await cache.addAll(REQUIRED_FILES);
+    await Promise.all(OPTIONAL_FILES.map(url => cache.add(url).catch(err => {
+      console.warn('[SW] optional precache failed:', url, err && err.message ? err.message : err);
+    })));
+  })());
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys()
-      .then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-      .catch((err) => {
-        console.warn('[SW] activate cleanup failed:', err && err.message ? err.message : err);
-      })
-  );
+  e.waitUntil(caches.keys().then(ks => Promise.all(
+    ks.filter(k => k.startsWith('amin-anbar-') && k !== CACHE).map(k => caches.delete(k))
+  )).then(() => self.clients.claim()).catch(err => {
+    console.warn('[SW] activate cleanup failed:', err && err.message ? err.message : err);
+  }));
 });
 
 self.addEventListener('message', (e) => {

@@ -17,7 +17,5 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Syntax check
-        run: npm run check
-      - name: Unit + E2E tests
-        run: node --test "test/*.test.js" && node --test "e2e/*.dom.test.js"
+      - name: Verify syntax and tests
+        run: npm run verify

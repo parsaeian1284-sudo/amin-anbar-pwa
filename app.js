@@ -10,7 +10,7 @@
       });
     }
     const STORAGE_KEY = 'amin_v4';
-    const APP_VERSION = '5.16.2';
+    const APP_VERSION = '5.16.6';
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
     const LOGO_HAFEZ = window.LOGO_HAFEZ || "";
@@ -39,6 +39,7 @@
 
     let stockAuditBaseline_ = null;
     let stockAuditContext_ = null;
+    let lastGoodStateJson_ = null;
     const ITEM_STOCK_ZERO_EPSILON = 0.0001;
     let inventoryArchiveView_ = false;
 
@@ -121,6 +122,8 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
+          const shape = validateStateSnapshot_(parsed);
+          if (!shape.ok) throw new Error(shape.reason);
           if (parsed && Array.isArray(parsed.items) && Array.isArray(parsed.waybills)) {
             const originalSettings = parsed.settings;
             state = parsed;
@@ -134,6 +137,7 @@
             if (!Array.isArray(state.stockMovements)) state.stockMovements = [];
             reconcileZeroStockArchive_(true);
             stockAuditBaseline_ = stockSnapshot_();
+            lastGoodStateJson_ = JSON.stringify(state);
             return true;
           }
         }
@@ -143,6 +147,7 @@
       }
       if (!Array.isArray(state.stockMovements)) state.stockMovements = [];
       stockAuditBaseline_ = stockSnapshot_();
+      lastGoodStateJson_ = JSON.stringify(state);
       return false;
     }
 
@@ -202,9 +207,19 @@
     }
 
     function saveState() {
-      const previousMovements = Array.isArray(state.stockMovements) ? state.stockMovements.slice() : null;
+      let lastSaved = lastGoodStateJson_;
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          const shape = validateStateSnapshot_(parsed);
+          if (shape.ok) lastSaved = stored;
+        }
+      } catch (e) {}
+      const previousBaseline = stockAuditBaseline_ instanceof Map ? new Map(stockAuditBaseline_) : null;
       try {
         if (!Array.isArray(state.stockMovements)) state.stockMovements = [];
+        if (typeof syncCells === 'function') syncCells();
         reconcileZeroStockArchive_();
         if (stockAuditBaseline_ instanceof Map) {
           const next = stockSnapshot_();
@@ -228,7 +243,9 @@
           });
           if (state.stockMovements.length > 5000) state.stockMovements.length = 5000;
         }
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const serialized = JSON.stringify(state);
+        localStorage.setItem(STORAGE_KEY, serialized);
+        lastGoodStateJson_ = serialized;
         stockAuditBaseline_ = stockSnapshot_();
         try { if (localStorage.getItem('amin_last_save_failed') || document.getElementById('unsavedBanner')?.style.display === 'block') markUnsaved_(false); } catch (e) { markUnsaved_(false); }
         return true;
@@ -238,7 +255,7 @@
           const freed = pruneOldBackups_();
           let retried = false;
           if (freed !== '0') {
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); retried = true; } catch (e2) {}
+            try { const serialized = JSON.stringify(state); localStorage.setItem(STORAGE_KEY, serialized); lastGoodStateJson_ = serialized; retried = true; } catch (e2) {}
           }
           if (retried) {
             stockAuditBaseline_ = stockSnapshot_();
@@ -246,13 +263,15 @@
             toast('حافظه پر شده بود؛ پشتیبان قدیمی پاک شد (' + freed + ' کیلوبایت) و اطلاعات ذخیره شد.');
             return true;
           } else {
-            state.stockMovements = previousMovements || [];
+            if (lastSaved) { try { state = JSON.parse(lastSaved); } catch (restoreError) {} }
+            if (previousBaseline) stockAuditBaseline_ = previousBaseline;
             markUnsaved_(true, e);
             toast('اخطار: حافظه پر است و تغییرات ذخیره نشد. پیش از بستن برنامه خروجی پشتیبان بگیرید.');
             return false;
           }
         } else {
-          state.stockMovements = previousMovements || [];
+          if (lastSaved) { try { state = JSON.parse(lastSaved); } catch (restoreError) {} }
+          if (previousBaseline) stockAuditBaseline_ = previousBaseline;
           markUnsaved_(true, e);
           toast('خطا در ذخیره: ' + e.message);
           return false;
@@ -652,7 +671,7 @@
         photo: photo
       };
       state.items.push(item);
-      saveStateWithAudit_({ type: 'opening', reason: 'ثبت کالای جدید', reference: item.code });
+      if (!saveStateWithAudit_({ type: 'opening', reason: 'ثبت کالای جدید', reference: item.code })) return false;
       if (document.getElementById('mPhoto')) document.getElementById('mPhoto').value = '';
       ['mCode','mName','mSize','mGrade','mStock','mM2','mSPC','mCpp','mPallets','mWgt','mLoc','mDesc'].forEach(id => {
         const el = document.getElementById(id); if (el) el.value = '';
@@ -838,7 +857,7 @@
         it.weightPerCarton = Math.max(0, parseFloat(toEnNum(get('weightPerCarton'))) || 0);
         it.valuePerM2 = Math.max(0, parseFloat(toEnNum(get('valuePerM2'))) || 0);
         it.location = get('location'); it.description = get('description'); it.brand = getBrand(it.description);
-        saveStateWithAudit_({ type: 'adjustment', reason: auditReason || 'ویرایش مشخصات کالا', reference: it.code });
+        if (!saveStateWithAudit_({ type: 'adjustment', reason: auditReason || 'ویرایش مشخصات کالا', reference: it.code })) { renderInventory(); return; }
         ov.remove(); renderInventory(); toast('کالا ویرایش شد');
       };
     }
@@ -856,7 +875,7 @@
       it.archiveType = 'manual';
       it.archivedAt = new Date().toISOString();
       it.archiveReason = 'بایگانی دستی توسط کاربر';
-      saveStateWithAudit_({ type: 'item-delete', reason: hasStock ? 'بایگانی دستی کالا و اصلاح موجودی' : 'بایگانی دستی کالا', reference: it.code || '' });
+      if (!saveStateWithAudit_({ type: 'item-delete', reason: hasStock ? 'بایگانی دستی کالا و اصلاح موجودی' : 'بایگانی دستی کالا', reference: it.code || '' })) { renderInventory(); return false; }
       renderInventory();
       toast('کالا با حفظ سوابق به بایگانی منتقل شد');
     }
@@ -870,7 +889,7 @@
       delete it.archiveType;
       delete it.archivedAt;
       delete it.archiveReason;
-      saveState();
+      if (!saveState()) { renderInventory(); return false; }
       renderInventory();
       toast('کالا از بایگانی خارج شد');
     }
@@ -986,15 +1005,8 @@
                 const d = code.getDate();
                 if (y === curYear) code = m + '-' + d;
                 else code = y + '-' + m;
-              } else if (typeof code === 'number') {
-                try {
-                  const dt = XLSX.SSF.parse_date_code(code);
-                  if (dt) {
-                    if (dt.y === curYear) code = dt.m + '-' + dt.d;
-                    else code = dt.y + '-' + dt.m;
-                  }
-                } catch (_) {}
               }
+              // Keep numeric SKU codes as entered; with cellDates:true actual Excel dates arrive as Date objects.
               code = String(code).trim();
               name = String(name).trim();
               if (!code || !name) return; // skip summary rows
@@ -1004,17 +1016,22 @@
               let grade = numFa(gradeRaw).trim();
               if (/^\d+(\.0+)?$/.test(grade)) grade = String(parseInt(grade, 10));
 
-              const cpp = Math.max(0, Math.floor(parseFloat(numFa(row['کارتن در هر پالت'] ?? row['کارتن در پالت'] ?? 0)) || 0));
-              const m2c = Math.max(0, parseFloat(numFa(row['متراژ هر کارتن'] ?? 0)) || 0);
-              const wgt = Math.max(0, parseFloat(numFa(row['وزن هر کارتن'] ?? 0)) || 0);
-              const valM2 = Math.max(0, parseFloat(String(row['ارزش'] ?? 0).replace(/[۰-۹٠-٩]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d) >= 0 ? '۰۱۲۳۴۵۶۷۸۹'.indexOf(d) : '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/,|٬/g, '')) || 0);
-              const stockRaw = pickCol(row, ['موجودی نهایی (متراژ)', 'موجودی نهایی', 'موجودی', 'متراژ کل']);
-              const cartonsRaw = pickCol(row, ['کل کارتن']);
-              if (stockRaw === '' && cartonsRaw === '') return; // no stock column in this row: never overwrite stock with zero
-              const stock = stockRaw !== '' ? parseFloat(numFa(stockRaw)) : ((parseFloat(numFa(cartonsRaw)) || 0) * m2c);
-              if (!Number.isFinite(stock) || stock < 0) { skippedNegative++; return; }
-              let loc = String(row['جایگاه نهایی'] ?? row['جایگاه'] ?? '').trim();
-              let desc = String(row['توضیحات'] ?? '').trim();
+              const cppRaw = pickCol(row, ['کارتن در هر پالت', 'کارتن در پالت', 'کارتن در پالت']);
+              const cpp = Math.max(0, Math.floor(parseFloat(numFa(cppRaw || 0)) || 0));
+              const m2cRaw = pickCol(row, ['متراژ هر کارتن', 'متراژ کارتن', 'm2percarton']);
+              const m2c = Math.max(0, parseFloat(numFa(m2cRaw || 0)) || 0);
+              const wgtRaw = pickCol(row, ['وزن هر کارتن', 'وزن کارتن']);
+              const wgt = Math.max(0, parseFloat(numFa(wgtRaw || 0)) || 0);
+              const valRaw = pickCol(row, ['ارزش هر متر', 'ارزش', 'valueperm2']);
+              const valM2 = Math.max(0, parseFloat(numFa(valRaw || 0)) || 0);
+              const stockRaw = pickCol(row, ['موجودی نهایی (متراژ)', 'موجودی نهایی', 'موجودی', 'متراژ کل', 'متراژ']);
+              const cartonsRaw = pickCol(row, ['کل کارتن', 'کارتن']);
+              const stockProvided = stockRaw !== '' || cartonsRaw !== '';
+              const parsedStock = stockRaw !== '' ? parseFloat(numFa(stockRaw)) : (cartonsRaw !== '' ? (parseFloat(numFa(cartonsRaw)) || 0) * m2c : null);
+              if (stockProvided && (!Number.isFinite(parsedStock) || parsedStock < 0)) { skippedNegative++; return; }
+              const stock = parsedStock == null ? 0 : parsedStock;
+              let loc = String(pickCol(row, ['جایگاه نهایی', 'جایگاه', 'location']) || '').trim();
+              let desc = String(pickCol(row, ['توضیحات', 'description']) || '').trim();
 
               items.push({
                 id: uid(),
@@ -1026,7 +1043,8 @@
                 stockM2: +stock.toFixed(4),
                 location: loc,
                 description: desc,
-                brand: getBrand(desc)
+                brand: desc ? getBrand(desc) : '',
+                __provided: { stock: stockProvided, size: pickCol(row, ['سایز', 'size']) !== '', cpp: cppRaw !== '', m2c: m2cRaw !== '', weight: wgtRaw !== '', value: valRaw !== '', location: pickCol(row, ['جایگاه نهایی', 'جایگاه', 'location']) !== '', description: pickCol(row, ['توضیحات', 'description']) !== '' }
               });
             });
 
@@ -1034,17 +1052,38 @@
             const oldItems = state.items || [];
             const usedOldIds = new Set();
             const keyOf = (x) => String(x.code || '').trim() + '\u0000' + String(gradeShow(x.grade) || '').trim();
-            items.forEach(ni => {
+            const importedKeys = new Set();
+            for (const row of items) {
+              const key = keyOf(row);
+              if (importedKeys.has(key)) { toast('واردسازی لغو شد؛ فایل برای کد و گرید تکراری ردیف دارد: ' + key.split('\u0000').join(' / ')); return; }
+              importedKeys.add(key);
+            }
+            items.forEach((ni, itemIndex) => {
               const nk = keyOf(ni);
               const exact = oldItems.find(x => !usedOldIds.has(x.id) && keyOf(x) === nk);
               if (exact) {
-                ni.id = exact.id;
+                const provided = ni.__provided || {};
+                const merged = Object.assign({}, exact, ni, { id: exact.id });
+                if (!provided.stock) merged.stockM2 = exact.stockM2;
+                if (!provided.size) merged.size = exact.size;
+                if (!provided.cpp) merged.cartonsPerPallet = exact.cartonsPerPallet;
+                if (!provided.m2c) merged.m2PerCarton = exact.m2PerCarton;
+                if (!provided.weight) merged.weightPerCarton = exact.weightPerCarton;
+                if (!provided.value) merged.valuePerM2 = exact.valuePerM2;
+                if (!provided.location) merged.location = exact.location;
+                if (!provided.description) { merged.description = exact.description; merged.brand = exact.brand; }
+                ni = merged;
+                items[itemIndex] = ni;
                 usedOldIds.add(exact.id);
+              } else if (!ni.__provided.stock) {
+                ni.stockM2 = 0;
               }
+              delete ni.__provided;
             });
             const keptOld = oldItems.filter(o => !usedOldIds.has(o.id));
+            const previousItems = state.items;
             state.items = items.concat(keptOld);
-            saveStateWithAudit_({ type: 'import', reason: 'ورود/به‌روزرسانی موجودی از فایل اکسل' });
+            if (!saveStateWithAudit_({ type: 'import', reason: 'ورود/به‌روزرسانی موجودی از فایل اکسل' })) { state.items = previousItems; toast('واردسازی ذخیره نشد؛ موجودی قبلی حفظ شد.'); return; }
             renderAll();
             if (typeof refreshItemList === 'function') refreshItemList();
             toast(faNum(items.length, 0) + ' کالا وارد شد' + (skippedNegative ? ' (' + faNum(skippedNegative, 0) + ' ردیف نامعتبر/منفی رد شد)' : ''));
@@ -1073,6 +1112,10 @@
             'جایگاه': i.location,
             'متراژ': i.stockM2,
             'کارتن': cartons,
+            'متراژ هر کارتن': i.m2PerCarton,
+            'کارتن در هر پالت': i.cartonsPerPallet,
+            'وزن هر کارتن': i.weightPerCarton,
+            'ارزش هر متر': i.valuePerM2,
             'برگ': rem.sheets,
             'باقیمانده متراژ': rem.leftM2,
             'پالت': pallets,
@@ -1126,6 +1169,8 @@
       const supplier = (document.getElementById('inSupplier')?.value || '').trim();
       const notes = (document.getElementById('inNotes')?.value || '').trim();
       const driverIn = (document.getElementById('inDriver')?.value || '').trim();
+      const editingId = window.__editingIncomingId || null;
+      const priorReceipt = editingId && (state.incomings || []).find(r => r.id === editingId);
       const lines = [], stagedItems = [], stockDeltas = new Map(), stagedByGrade = new Map();
       let hasError = false;
       const stagedKey = (code, grade) => String(code) + '\u0000' + String(grade || '');
@@ -1156,11 +1201,23 @@
               stagedItems.push(created); stagedByGrade.set(key, created); item = created;
             }
           }
-          const rate = Number(item.m2PerCarton);
+          const enteredRate = parseFloat(toEnNum(row.querySelector('.in-m2c')?.value || ''));
+          const rate = Number.isFinite(enteredRate) && enteredRate > 0 ? enteredRate : Number(item.m2PerCarton);
           if (!Number.isFinite(rate) || rate <= 0) { toast('متراژ هر کارتن برای «' + item.name + '» باید بیشتر از صفر باشد'); hasError = true; return; }
           const m2 = +(cartons * rate).toFixed(4);
           stockDeltas.set(item.id, (stockDeltas.get(item.id) || 0) + m2);
-          lines.push({ itemId: item.id, code: item.code, name: item.name, size: item.size, grade: item.grade || '', cartons, m2, m2PerCarton: rate });
+          let originalLine = null;
+          if (priorReceipt && row.dataset.originalLine) {
+            try { originalLine = JSON.parse(row.dataset.originalLine); } catch (e) {}
+            if (!originalLine || originalLine.itemId !== item.id) originalLine = null;
+          }
+          lines.push(Object.assign({}, originalLine || {}, {
+            itemId: item.id, code: (originalLine && originalLine.code) || item.code,
+            name: (originalLine && originalLine.name) || item.name,
+            size: (originalLine && originalLine.size) || item.size,
+            grade: originalLine && originalLine.grade != null ? originalLine.grade : (item.grade || ''),
+            cartons, m2, m2PerCarton: rate
+          }));
         } else {
           const code = (row.querySelector('.in-new-code')?.value || '').trim();
           const name = (row.querySelector('.in-new-name')?.value || '').trim();
@@ -1210,22 +1267,49 @@
       if (hasError) return;
       if (!lines.length) { toast('حداقل یک ردیف کالا وارد کنید'); return; }
 
-      // Commit only after every row is valid; a failed receipt must never leave phantom stock.
-      state.items.push(...stagedItems);
-      stockDeltas.forEach((delta, itemId) => {
+      // Apply a single net stock delta. On edits the old receipt's historical area is reversed,
+      // then the replacement is applied atomically; no intermediate duplicate receipt is saved.
+      const oldDeltas = new Map();
+      (priorReceipt && priorReceipt.items || []).forEach(line => {
+        const item = (state.items || []).find(i => i.id === line.itemId);
+        if (!item) { toast('ویرایش رد شد؛ کالای رسید قبلی پیدا نشد'); hasError = true; return; }
+        const amount = Number(line.m2) > 0 ? Number(line.m2) : (Number(line.cartons) || 0) * (Number(line.m2PerCarton) || Number(item.m2PerCarton) || 0);
+        oldDeltas.set(item.id, (oldDeltas.get(item.id) || 0) + amount);
+      });
+      if (hasError) return false;
+      for (const [itemId, oldM2] of oldDeltas) {
         const item = state.items.find(i => i.id === itemId);
-        if (item) item.stockM2 = +((Number(item.stockM2) || 0) + delta).toFixed(4);
+        if ((Number(item.stockM2) || 0) + 0.0001 < oldM2) { toast('ویرایش رد شد؛ موجودی فعلی کمتر از رسید قبلی است'); return false; }
+      }
+      state.items.push(...stagedItems);
+      const netDeltas = new Map(stockDeltas);
+      oldDeltas.forEach((amount, id) => netDeltas.set(id, (netDeltas.get(id) || 0) - amount));
+      for (const [itemId, delta] of netDeltas) {
+        const item = state.items.find(i => i.id === itemId);
+        if (!item || (Number(item.stockM2) || 0) + delta < -0.0001) { toast('ویرایش رد شد؛ موجودی کالا کافی نیست'); return false; }
+      }
+      netDeltas.forEach((delta, itemId) => {
+        const item = state.items.find(i => i.id === itemId);
+        if (item) item.stockM2 = +Math.max(0, (Number(item.stockM2) || 0) + delta).toFixed(4);
       });
 
-      const rec = {
-        id: uid(), no: no || ('IN-' + Date.now().toString(36).toUpperCase()),
-        date, supplier, notes, driver: driverIn, items: lines, createdAt: new Date().toISOString()
-      };
+      const extra = window.__incomingExtra || {};
+      const rec = Object.assign({}, priorReceipt || {}, {
+        id: priorReceipt ? priorReceipt.id : uid(),
+        no: no || (priorReceipt && priorReceipt.no) || ('IN-' + Date.now().toString(36).toUpperCase()),
+        date, supplier, notes, driver: driverIn, items: lines,
+        createdAt: priorReceipt ? priorReceipt.createdAt : new Date().toISOString()
+      }, extra);
+      if (!extra.value && Number(extra.price) > 0) {
+        const totalM2 = lines.reduce((sum, line) => sum + (Number(line.m2) || 0), 0);
+        if (totalM2 > 0) rec.value = Math.round(totalM2 * Number(extra.price));
+      }
       if (!state.incomings) state.incomings = [];
-      state.incomings.unshift(rec);
-      if (rec.driver) { state.book = state.book || { drivers: {}, colleagues: {} }; state.book.drivers[String(rec.driver).trim()] = state.book.drivers[String(rec.driver).trim()] || { phone: '' }; }
+      if (priorReceipt) state.incomings[state.incomings.findIndex(r => r.id === editingId)] = rec;
+      else state.incomings.unshift(rec);
+      if (rec.driver) { state.book = state.book || { drivers: {}, colleagues: {}, customers: {} }; state.book.drivers[String(rec.driver).trim()] = state.book.drivers[String(rec.driver).trim()] || { phone: '' }; }
+      if (!saveStateWithAudit_({ type: priorReceipt ? 'incoming-edit' : 'incoming', reason: (priorReceipt ? 'ویرایش رسید ورودی' : 'ثبت حواله ورودی') + (supplier ? ' از ' + supplier : ''), reference: rec.no })) return false;
       setTimeout(() => printIncoming(rec), 300);
-      saveStateWithAudit_({ type: 'incoming', reason: 'ثبت حواله ورودی' + (supplier ? ' از ' + supplier : ''), reference: rec.no });
 
       document.getElementById('inNo').value = '';
       document.getElementById('inSupplier').value = '';
@@ -1345,7 +1429,7 @@
         item.stockM2 = Math.abs(next) <= ITEM_STOCK_ZERO_EPSILON ? 0 : next;
       });
       state.incomings = state.incomings.filter(r => r.id !== id);
-      saveStateWithAudit_({ type: 'incoming-reversal', reason: 'حذف حواله ورودی و کسر از موجودی', reference: rec.no });
+      if (!saveStateWithAudit_({ type: 'incoming-reversal', reason: 'حذف حواله ورودی و کسر از موجودی', reference: rec.no })) return false;
       renderIncomings();
       renderInventory();
       toast('حذف شد');
@@ -1541,8 +1625,8 @@
         if (wb.driverName && wb.driverPhone) state.book.drivers[wb.driverName] = { phone: wb.driverPhone, at: Date.now() };
       } catch (e) {}
       state.waybills.unshift(wb);
-      if (wb.colleague) localStorage.setItem('lastColleague', wb.colleague);
-      saveStateWithAudit_({ type: wb.kind === 'breakage' ? 'breakage' : 'outbound', reason: wb.kind === 'breakage' ? (wb.reason || 'ثبت حواله شکستگی/ضایعات') : 'ثبت حواله خروجی', reference: wb.no + (wb.customer ? ' · ' + wb.customer : '') });
+      if (wb.colleague) { try { localStorage.setItem('lastColleague', wb.colleague); } catch (e) {} }
+      if (!saveStateWithAudit_({ type: wb.kind === 'breakage' ? 'breakage' : 'outbound', reason: wb.kind === 'breakage' ? (wb.reason || 'ثبت حواله شکستگی/ضایعات') : 'ثبت حواله خروجی', reference: wb.no + (wb.customer ? ' · ' + wb.customer : '') })) return false;
       let kg = 0, cartons = 0;
       wb.items.forEach(l => { const it = itemById.get(l.itemId); if (it) { kg += l.cartons * (it.weightPerCarton || 0); cartons += l.cartons; } });
       sendToChannel({ type: 'waybill', no: wb.no, date: wb.date, customer: wb.customer, city: wb.city, colleague: wb.colleague, cartons: cartons, weightKg: kg, vehicle: vehicleFor(kg), driver: wb.driverInfo });
@@ -1637,7 +1721,7 @@
         item.stockM2 = Math.abs(next) <= ITEM_STOCK_ZERO_EPSILON ? 0 : +next.toFixed(4);
       });
       state.waybills = state.waybills.filter(w => w.id !== id);
-      saveStateWithAudit_({ type: isReturn ? 'return-reversal' : 'waybill-cancel', reason: isReturn ? 'حذف برگشتی و معکوس‌کردن اثر آن' : 'حذف حواله و بازگشت موجودی', reference: wb.no });
+      if (!saveStateWithAudit_({ type: isReturn ? 'return-reversal' : 'waybill-cancel', reason: isReturn ? 'حذف برگشتی و معکوس‌کردن اثر آن' : 'حذف حواله و بازگشت موجودی', reference: wb.no })) return false;
       renderAll();
       toast(isReturn ? 'برگشتی حذف و اثر آن از موجودی کسر شد' : 'حواله حذف شد و موجودی برگشت');
       return true;
@@ -1707,7 +1791,7 @@
           item.stockM2 = next <= ITEM_STOCK_ZERO_EPSILON ? 0 : +next.toFixed(4);
         });
         wb.items = newLines;
-        saveStateWithAudit_({ type: 'waybill-edit', reason: 'ویرایش اقلام حواله', reference: wb.no });
+        if (!saveStateWithAudit_({ type: 'waybill-edit', reason: 'ویرایش اقلام حواله', reference: wb.no })) return false;
         ov.remove(); renderAll(); toast('کالاهای حواله به‌روز شد');
       };
     }
@@ -1782,7 +1866,9 @@
         while (existingNos.has(prefix + seq)) seq++;
         const ret = { id: uid(), no: prefix + seq, date: todayISO(), time: nowTime(), customer: wb.customer, phone: wb.phone, city: wb.city, colleague: wb.colleague, driverName: '', driverPhone: '', driverInfo: '', kind: 'return', returnOf: wb.id, reason, items, pickups: [], signCustomer: '', signatures: {} };
         stockDelta.forEach((m2, itemId) => { const item = itemById.get(itemId); item.stockM2 = +((Number(item.stockM2) || 0) + m2).toFixed(4); });
-        state.waybills.unshift(ret); saveStateWithAudit_({ type: 'return', reason: reason || 'ثبت برگشتی از مشتری', reference: ret.no }); ov.remove(); renderAll(); toast('برگشتی ثبت شد و به موجودی برگشت');
+        state.waybills.unshift(ret);
+        if (!saveStateWithAudit_({ type: 'return', reason: reason || 'ثبت برگشتی از مشتری', reference: ret.no })) { ov.remove(); renderAll(); return; }
+        ov.remove(); renderAll(); toast('برگشتی ثبت شد و به موجودی برگشت');
       };
     }
 
@@ -1910,11 +1996,13 @@
         loadBg: g('loadBg'), loadTx: g('loadTx'),
         footTx: g('footTx'), footBg: g('footBg'), footSz: g('footSz')
       };
-      saveState(); applyThemeParts(); toast('رنگ و فونت بخش‌ها اعمال شد');
+      if (!saveState()) { loadThemePartsToForm(); applyThemeParts(); return false; }
+      applyThemeParts(); toast('رنگ و فونت بخش‌ها اعمال شد');
     }
     function resetThemeParts() {
       tpStore_()[tpMode_()] = {};
-      saveState(); applyThemeParts(); loadThemePartsToForm();
+      if (!saveState()) { loadThemePartsToForm(); applyThemeParts(); return false; }
+      applyThemeParts(); loadThemePartsToForm();
       toast('رنگ‌ها به حالت پیش‌فرض برگشت');
     }
     function loadThemePartsToForm() {
@@ -1943,7 +2031,7 @@
           const wb = state.waybills.find(w => w.id === id);
           if (wb) {
             wb.photo = dataUrl;
-            saveState();
+            if (!saveState()) { renderWaybills(); return; }
             renderWaybills();
             toast('عکس ذخیره شد');
           }
@@ -1956,7 +2044,7 @@
 
     // ==================== LOADING ====================
     function renderLoading() {
-      const list = state.waybills.filter(w => getWaybillTotals(w).remain > 0);
+      const list = (state.waybills || []).filter(w => !w.archived && (w.kind || 'sale') === 'sale' && getWaybillTotals(w).remain > 0);
       const container = document.getElementById('loadingList');
       if (!list.length) {
         container.innerHTML = '<div class="empty">حواله مانده‌داری وجود ندارد</div>';
@@ -2011,7 +2099,7 @@
           wb.items[idx].loaded = (wb.items[idx].loaded || 0) + Math.min(val, remain);
         }
       });
-      saveState();
+      if (!saveState()) { closeLoadModal(); renderAll(); return false; }
       closeLoadModal();
       renderAll();
       toast('بارگیری ثبت شد');
@@ -2089,21 +2177,28 @@
         const lines2 = [];
         let ok = true;
         rows.forEach(r => {
-          const code = toEnNum(r.code);
-          const it = state.items.find(i => String(i.code) === code);
-          if (!it) { errors.push('حواله ' + no + ' سطر ' + r.line + ': کد ' + code + ' در موجودی نیست'); ok = false; return; }
+          const code = toEnNum(r.code).trim();
+          const candidates = state.items.filter(i => String(toEnNum(i.code)).trim() === code);
+          const gradeRaw = r.grade == null ? '' : String(r.grade).trim();
+          const normGradeImport = g => toEnNum(String(g || '').replace(/^درجه\s*/i, '')).trim().toLowerCase();
+          const gradeCandidates = gradeRaw ? candidates.filter(i => normGradeImport(i.grade) === normGradeImport(gradeRaw)) : candidates;
+          if (!gradeCandidates.length) { errors.push('حواله ' + no + ' سطر ' + r.line + ': کد/گرید ' + code + (gradeRaw ? ' / ' + gradeRaw : '') + ' در موجودی نیست'); ok = false; return; }
+          if (gradeCandidates.length > 1) { errors.push('حواله ' + no + ' سطر ' + r.line + ': کد ' + code + ' چند گرید دارد؛ ستون grade را اضافه کنید'); ok = false; return; }
+          const it = gradeCandidates[0];
           const qty = parseFloat(toEnNum(r.qty));
-          if (!(qty > 0)) { errors.push('حواله ' + no + ' سطر ' + r.line + ': تعداد نامعتبر'); ok = false; return; }
+          if (!(qty > 0) || !Number.isFinite(qty)) { errors.push('حواله ' + no + ' سطر ' + r.line + ': تعداد نامعتبر'); ok = false; return; }
           const unit = String(r.unit || '').trim();
           const isSheet = /برگ|sheet/i.test(unit);
           const isM2 = !isSheet && /متر|m2|m²|متراژ/i.test(unit);
           const isCarton = /کارتن|carton/i.test(unit);
           if (!isSheet && !isM2 && !isCarton) { errors.push('حواله ' + no + ' سطر ' + r.line + ': واحد باید کارتن، متراژ یا برگ باشد'); ok = false; return; }
           const m2in = isSheet ? qty * sheetM2(it.size) : (isM2 ? qty : 0);
-          const cartons = (isSheet || isM2) ? (it.m2PerCarton > 0 ? +(m2in / it.m2PerCarton).toFixed(4) : 0) : Math.round(qty);
-          if (cartons <= 0) { errors.push('حواله ' + no + ' سطر ' + r.line + ': تعداد کارتن صفر شد'); ok = false; return; }
-          need2[it.id] = (need2[it.id] || 0) + cartons * (it.m2PerCarton || 0);
-          lines2.push({ itemId: it.id, cartons, loaded: 0, value: cartons * (it.m2PerCarton || 0) * (it.valuePerM2 || 0) });
+          const rate = Number(it.m2PerCarton) || 0;
+          const cartons = (isSheet || isM2) ? (rate > 0 ? +(m2in / rate).toFixed(4) : 0) : +qty.toFixed(4);
+          if (cartons <= 0 || !Number.isFinite(cartons) || !(rate > 0)) { errors.push('حواله ' + no + ' سطر ' + r.line + ': تعداد کارتن یا نرخ تبدیل معتبر نیست'); ok = false; return; }
+          const m2 = +(cartons * rate).toFixed(4);
+          need2[it.id] = (need2[it.id] || 0) + m2;
+          lines2.push({ itemId: it.id, cartons, loaded: 0, m2PerCarton: rate, m2, valuePerM2: Number(it.valuePerM2) || 0, value: m2 * (Number(it.valuePerM2) || 0) });
         });
         if (ok && lines2.length) {
           plan.push({ no, date: rawDate, time: toEnNum(first.time) || '', customer: first.customer, phone: toEnNum(first.phone) || first.phone || '', city: first.city || '', colleague: first.colleague || '', driverName: first.driver || '', driverPhone: toEnNum(first.driver_phone) || '', driverInfo: first.vehicle || '', lines: lines2 });
@@ -2137,8 +2232,9 @@
         for (const line of p.lines) {
           const item = itemById.get(line.itemId), cartons = Number(line.cartons);
           if (!item || !(Number(item.m2PerCarton) > 0) || !Number.isFinite(cartons) || cartons <= 0 || item.archived) { toast('ثبت واردسازی رد شد؛ یکی از کالاها یا مقادیر نامعتبر است'); return false; }
-          const m2 = cartons * Number(item.m2PerCarton);
-          if (!Number.isFinite(m2) || m2 <= 0) { toast('ثبت واردسازی رد شد؛ متراژ یکی از ردیف‌ها نامعتبر است'); return false; }
+          const rate = Number(line.m2PerCarton) || Number(item.m2PerCarton);
+          const m2 = Number(line.m2) > 0 ? Number(line.m2) : cartons * rate;
+          if (!(rate > 0) || !Number.isFinite(m2) || m2 <= 0) { toast('ثبت واردسازی رد شد؛ متراژ یکی از ردیف‌ها نامعتبر است'); return false; }
           requiredM2.set(item.id, (requiredM2.get(item.id) || 0) + m2);
         }
       }
@@ -2146,10 +2242,11 @@
         const item = itemById.get(itemId), available = Number(item.stockM2) || 0;
         if (amount > available + ITEM_STOCK_ZERO_EPSILON) { toast('ثبت واردسازی رد شد؛ موجودی «' + item.name + '» پس از پیش‌نمایش تغییر کرده یا کافی نیست (نیاز: ' + faNum(amount) + '، موجود: ' + faNum(available) + ')'); return false; }
       }
-      const created = plan.map(p => ({ id: uid(), no: String(p.no).trim(), date: p.date, time: p.time, customer: p.customer, phone: p.phone, city: p.city, colleague: p.colleague, driverName: p.driverName, driverPhone: p.driverPhone, driverInfo: p.driverInfo, kind: 'sale', reason: '', items: p.lines.map(line => ({ ...line, m2PerCarton: Number(itemById.get(line.itemId).m2PerCarton) })), pickups: [], signCustomer: '', signatures: { customer: null } }));
+      const created = plan.map(p => ({ id: uid(), no: String(p.no).trim(), date: p.date, time: p.time, customer: p.customer, phone: p.phone, city: p.city, colleague: p.colleague, driverName: p.driverName, driverPhone: p.driverPhone, driverInfo: p.driverInfo, kind: 'sale', reason: '', items: p.lines.map(line => ({ ...line, m2PerCarton: Number(line.m2PerCarton) || Number(itemById.get(line.itemId).m2PerCarton) })), pickups: [], signCustomer: '', signatures: { customer: null } }));
       requiredM2.forEach((amount, itemId) => { const item = itemById.get(itemId); const next = (Number(item.stockM2) || 0) - amount; item.stockM2 = next <= ITEM_STOCK_ZERO_EPSILON ? 0 : +next.toFixed(4); });
       created.forEach(wb => state.waybills.unshift(wb));
-      saveStateWithAudit_({ type: 'outbound', reason: 'ثبت حواله‌های خروجی از فایل', reference: created.map(p => p.no).join('، ') }); renderAll();
+      if (!saveStateWithAudit_({ type: 'outbound', reason: 'ثبت حواله‌های خروجی از فایل', reference: created.map(p => p.no).join('، ') })) return false;
+      renderAll();
       window._impPlan = null; document.getElementById('impGo').style.display = 'none';
       document.getElementById('impPreview').innerHTML = '<div style="color:#15803d">' + created.length + ' حواله ثبت شد.</div>';
       toast('حواله‌ها ثبت شدند'); return true;
@@ -2206,7 +2303,9 @@
         }
         ctx.putImageData(data, 0, 0);
         state.settings.footLogo = c.toDataURL('image/png');
-        URL.revokeObjectURL(url); saveState(); input.value = ''; toast('لوگوی پایین صفحه ذخیره شد (پس‌زمینه سفید حذف شد)'); storageInfo();
+        URL.revokeObjectURL(url);
+        if (!saveState()) return;
+        input.value = ''; toast('لوگوی پایین صفحه ذخیره شد (پس‌زمینه سفید حذف شد)'); storageInfo();
       };
       img.onerror = () => { URL.revokeObjectURL(url); toast('فایل خوانده نشد'); };
       img.src = url;
@@ -2216,7 +2315,8 @@
     function clearImg(key) {
       if (!confirm('امضا/تصویر حذف شود؟')) return;
       delete state.settings[key];
-      saveState(); toast('حذف شد');
+      if (!saveState()) return false;
+      toast('حذف شد');
     }
     function tblCss() {
       const t = state.settings.tbl || {};
@@ -2256,7 +2356,8 @@
       state.settings.dStyle = { bandText: document.getElementById('setDBandText')?.value || '#ffffff', sizeBg: document.getElementById('setDSizeBg')?.value || '#F7F3EA', sizeText: document.getElementById('setDSizeText')?.value || '#162024', headText: document.getElementById('setDHeadText')?.value || '#ffffff' };
       state.settings.letterColor = document.getElementById('setLetterColor')?.value || '#8E9BA1';
       state.settings.sizeRowBg = document.getElementById('setSizeRowBg')?.value || ''; state.settings.sizeRowTx = document.getElementById('setSizeRowTx')?.value || ''; state.settings.letterBg = document.getElementById('setLetterBg')?.value || '';
-      saveState(); applyFont(); applyThemeParts(); toast('تنظیمات فونت ذخیره شد');
+      if (!saveState()) return false;
+      applyFont(); applyThemeParts(); toast('تنظیمات فونت ذخیره شد');
     }
     function addReturn() {
       const ref = (document.getElementById('retRef')?.value || '').trim();
@@ -2286,7 +2387,7 @@
       const ret = { id: uid(), date: todayISO(), refNo: ref, customer: out.customer || '', itemId: item.id, code: item.code, name: item.name, size: historicalSize, cartons: normalizedCartons, m2, m2PerCarton: rate, reason: (document.getElementById('retReason')?.value || '').trim() };
       item.stockM2 = +((Number(item.stockM2) || 0) + m2).toFixed(4);
       state.returns = state.returns || []; state.returns.unshift(ret);
-      saveStateWithAudit_({ type: 'return', reason: ret.reason || 'ثبت برگشتی از مشتری', reference: ref }); renderReturns(); renderAll(); toast('برگشتی ثبت شد و به موجودی برگشت'); return true;
+      if (!saveStateWithAudit_({ type: 'return', reason: ret.reason || 'ثبت برگشتی از مشتری', reference: ref })) return false; renderReturns(); renderAll(); toast('برگشتی ثبت شد و به موجودی برگشت'); return true;
     }
     function deleteReturn(id) {
       const idx = (state.returns || []).findIndex(x => x.id === id);
@@ -2300,7 +2401,7 @@
       if (!confirm('این برگشتی حذف شود؟ موجودی دوباره کم می‌شود.')) return false;
       const next = current - m2; item.stockM2 = Math.abs(next) <= ITEM_STOCK_ZERO_EPSILON ? 0 : +next.toFixed(4);
       state.returns = (state.returns || []).filter(x => x.id !== id);
-      saveStateWithAudit_({ type: 'return-reversal', reason: 'حذف برگشتی legacy و معکوس‌کردن اثر آن', reference: r.refNo || r.id }); renderReturns(); renderAll(); return true;
+      if (!saveStateWithAudit_({ type: 'return-reversal', reason: 'حذف برگشتی legacy و معکوس‌کردن اثر آن', reference: r.refNo || r.id })) return false; renderReturns(); renderAll(); return true;
     }
 
     function renderReturns() {
@@ -2493,7 +2594,8 @@
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         state.settings.prepSig = c.toDataURL('image/png');
         URL.revokeObjectURL(url);
-        saveState(); input.value = ''; toast('امضای تنظیم‌کننده ذخیره شد'); storageInfo();
+        if (!saveState()) return;
+        input.value = ''; toast('امضای تنظیم‌کننده ذخیره شد'); storageInfo();
         const st = document.getElementById('prepSigState'); if (st) st.textContent = 'فایل ذخیره شد';
       };
       img.onerror = () => { URL.revokeObjectURL(url); toast('فایل خوانده نشد'); };
@@ -2519,7 +2621,8 @@
       if (!from || !to) { toast('هر دو سایز را وارد کنید'); return; }
       let n = 0;
       state.items.forEach(i => { if (normSize(i.size) === from) { i.size = to; n++; } });
-      saveState(); renderAll();
+      if (!saveState()) { renderAll(); return false; }
+      renderAll();
       toast(n ? faNum(n, 0) + ' کالا به سایز ' + to + ' تغییر کرد' : 'کالایی با این سایز پیدا نشد');
     }
 
@@ -2596,7 +2699,7 @@
     function saveDayNote() {
       state.dayNotes = state.dayNotes || {};
       state.dayNotes[todayISO()] = (document.getElementById('dayNote')?.value || '');
-      saveState();
+      if (!saveState()) { renderDaily(); return false; }
     }
     function dayNoteHtml() {
       const t = (state.dayNotes || {})[todayISO()] || '';
@@ -2767,7 +2870,8 @@
       if (driver === null) return;
       wb.customer = customer.trim(); wb.phone = phone.trim(); wb.city = city.trim();
       wb.colleague = colleague.trim(); wb.driverInfo = driver.trim();
-      saveState(); renderWaybills(); toast('مشخصات حواله به‌روز شد');
+      if (!saveState()) { renderWaybills(); return false; }
+      renderWaybills(); toast('مشخصات حواله به‌روز شد');
     }
 
     function openFullSig(which) {
@@ -2819,7 +2923,7 @@
         wb.signatures.customer = document.getElementById('sigCustomer').toDataURL('image/png');
         wb.signatures.warehouse = document.getElementById('sigWarehouse').toDataURL('image/png');
       } catch (e) { toast('خطا در ذخیره امضا'); return; }
-      saveState();
+      if (!saveState()) { renderWaybills(); return false; }
       renderWaybills();
       toast('امضاها ذخیره شد');
     }
@@ -3496,7 +3600,11 @@
       whSel = code; renderWhMap();
       if (code) { const p = document.getElementById('whPanel'); if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
     }
-    function whAfterChange_() { saveState(); renderAll(); renderWhMap(); }
+    function whAfterChange_() {
+      const saved = saveState();
+      renderAll(); renderWhMap();
+      return saved;
+    }
     function whAddItem() {
       if (!whSel) return;
       const v = (document.getElementById('whAddIn').value || '').trim(); if (!v) { toast('نام یا کد کالا را بنویسید'); return; }
@@ -3510,12 +3618,12 @@
       if (whCellsOf_(it).indexOf(whSel) >= 0) { toast('این کالا از قبل در جایگاه ' + whSel + ' است'); return; }
       const cur = String(it.location || '').trim();
       it.location = cur ? cur + ' + ' + whSel : whSel;
-      whAfterChange_(); toast(it.name + ' به جایگاه ' + whSel + ' اضافه شد');
+      if (whAfterChange_()) toast(it.name + ' به جایگاه ' + whSel + ' اضافه شد');
     }
     function whRemove(code, id) {
       const it = (state.items || []).find(i => i.id === id); if (!it) return;
       it.location = whTokens_(it.location).filter(t => t !== code).join(' + ');
-      whAfterChange_(); toast('از جایگاه ' + code + ' حذف شد');
+      if (whAfterChange_()) toast('از جایگاه ' + code + ' حذف شد');
     }
     function whFixItem(id) {
       const it = (state.items || []).find(i => i.id === id); if (!it) return;
@@ -3524,8 +3632,7 @@
       const toks = whTokens_(ans), ok = Array.from(new Set(toks.filter(t => WH_CODE.test(t)))), bad = toks.filter(t => !WH_CODE.test(t));
       if (!ok.length && toks.length) { toast('جایگاه معتبر نوشته نشد؛ قالب درست مثل A3 یا BR10 است'); return; }
       it.location = ok.join(' + ');
-      whAfterChange_();
-      toast(bad.length ? 'ذخیره شد؛ این موارد معتبر نبودند: ' + bad.join(' ، ') : 'جایگاه ذخیره شد');
+      if (whAfterChange_()) toast(bad.length ? 'ذخیره شد؛ این موارد معتبر نبودند: ' + bad.join(' ، ') : 'جایگاه ذخیره شد');
     }
     function whOnSearch() { whQuery = (document.getElementById('whSearch').value || '').trim(); renderWhMap(); }
     function whClearHl() { whQuery = ''; whHlIds = new Set(); const i = document.getElementById('whSearch'); if (i) i.value = ''; renderWhMap(); }
@@ -3562,8 +3669,7 @@
           cells.forEach(c => { if (!(c in it.cellStock)) it.cellStock[c] = 0; });
         }
         const total = Number(it.stockM2) || 0;
-        const base = (it._lastTotal === undefined || it._lastTotal === null) ? cellsSum_(it) : Number(it._lastTotal);
-        const delta = total - base;
+        const delta = total - cellsSum_(it);
         if (Math.abs(delta) > WH_EPS) {
           if (delta < 0) {
             let need = -delta;
@@ -3579,10 +3685,6 @@
         it._lastTotal = it.stockM2;
       });
     }
-    (function () {
-      const orig = saveState;
-      saveState = function () { try { syncCells(); } catch (e) {} return orig(); };
-    })();
     function setCellM2(id, code, val, reason) {
       const it = (state.items || []).find(i => i.id === id); if (!it) return;
       syncCells();
@@ -3593,7 +3695,8 @@
       if (Math.abs(next - before) >= 0.0001 && !reasonText) { toast('برای تغییر موجودی جایگاه، دلیل را وارد کنید'); return; }
       it.cellStock[code] = next;
       it.stockM2 = +cellsSum_(it).toFixed(4); it._lastTotal = it.stockM2;
-      saveStateWithAudit_({ type: 'cell-adjustment', reason: reasonText || 'بدون تغییر مقدار موجودی', reference: code }); renderAll(); renderWhMap(); toast('مقدار جایگاه ' + code + ' ذخیره شد');
+      if (!saveStateWithAudit_({ type: 'cell-adjustment', reason: reasonText || 'بدون تغییر مقدار موجودی', reference: code })) return false;
+      renderAll(); renderWhMap(); toast('مقدار جایگاه ' + code + ' ذخیره شد');
     }
     function whMoveCellOut_(it, code) {
       const m2 = (it.cellStock && it.cellStock[code]) || 0;
@@ -3625,7 +3728,7 @@
         it.stockM2 = +cellsSum_(it).toFixed(4);
       }
       it._lastTotal = it.stockM2;
-      whAfterChange_(); toast('از جایگاه ' + code + ' حذف شد');
+      if (whAfterChange_()) toast('از جایگاه ' + code + ' حذف شد');
     };
 
     // ---------- بارگیری (چند ماشین، هر کدام با امضای خودش) ----------
@@ -3648,6 +3751,7 @@
     }
     function openTripModal(wbId) {
       const wb = state.waybills.find(w => w.id === wbId); if (!wb) return;
+      if (wb.archived || (wb.kind || 'sale') !== 'sale') { toast('بارگیری فقط برای حوالهٔ فروش فعال مجاز است'); return; }
       const lines = (wb.items || []).map((l, idx) => ({ l, idx, rem: tripRemaining_(wb, idx) })).filter(x => x.rem > 0);
       if (!lines.length) { toast('همه کالاهای این حواله بارگیری شده‌اند'); return; }
       const viewOv = (function () { const kids = document.body.children; for (let i = kids.length - 1; i >= 0; i--) { const el = kids[i]; if (el.tagName === 'DIV' && el.style && el.style.position === 'fixed' && el.style.zIndex === '100003') return el; } return null; })();
@@ -3675,7 +3779,9 @@
           wb.trips = wb.trips || [];
           const trip = { id: uid(), at: new Date().toISOString(), date: todayISO(), time: nowTime(), driver: driver, phone: phone, vehicle: vehicle, lines: picks.map(p => ({ idx: p.idx, cartons: p.n, itemId: wb.items[p.idx].itemId })), sig: sig };
           picks.forEach(p => { wb.items[p.idx].loaded = (Number(wb.items[p.idx].loaded) || 0) + p.n; });
-          wb.trips.push(trip); saveState(); renderAll(); toast('بارگیری ثبت شد؛ خوشه خو 🚚');
+          wb.trips.push(trip);
+          if (!saveState()) { renderAll(); return; }
+          renderAll(); toast('بارگیری ثبت شد؛ خوشه خو 🚚');
           if (viewOv && viewOv.parentNode) viewOv.remove();
           openWaybillView(wb.id);
         });
@@ -3686,7 +3792,7 @@
       const t = (wb.trips || []).find(x => x.id === tripId); if (!t) return;
       if (!confirm('این بارگیری حذف شود؟ (تعداد به باقی‌مانده برمی‌گردد)')) return;
       t.lines.forEach(l => { const line = wb.items[l.idx]; if (line) line.loaded = Math.max(0, (Number(line.loaded) || 0) - l.cartons); });
-      wb.trips = wb.trips.filter(x => x.id !== tripId); saveState(); renderAll();
+      wb.trips = wb.trips.filter(x => x.id !== tripId); if (!saveState()) { renderAll(); return false; } renderAll();
       // بستن پنجرهٔ قبلی پیش از باز کردن مجدد تا مودال‌ها روی هم انباشته نشوند
       const kids = Array.from(document.body.children);
       for (let i = kids.length - 1; i >= 0; i--) {
@@ -3735,7 +3841,8 @@
       state.book = state.book || { drivers: {}, colleagues: {}, customers: {} };
       const key = type === 'customer' ? 'customers' : (type === 'driver' ? 'drivers' : 'colleagues');
       state.book[key] = state.book[key] || {}; state.book[key][name] = { phone };
-      saveState(); renderBook();
+      if (!saveState()) { renderBook(); return false; }
+      renderBook();
       document.getElementById('bookName').value = ''; document.getElementById('bookPhone').value = '';
       toast('شماره ذخیره شد');
     }
@@ -3780,53 +3887,70 @@
     /* ---------- مغایرت (فقط متراژ) ---------- */
     function runRecon(input) {
       const f = input.files && input.files[0]; if (!f) return;
-      if (typeof XLSX === 'undefined') {
-        return withXlsx(() => runRecon(input));
-      }
+      if (typeof XLSX === 'undefined') return withXlsx(() => runRecon(input));
       const reader = new FileReader();
       reader.onload = e => {
-        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
-        // find the header row: a row that has a code column and a metre column
-        let hr = rows.findIndex(r => r.some(c => /کد/.test(String(c))) && r.some(c => /متر|موجودی/.test(String(c))));
-        if (hr < 0) hr = 0;
-        const head = rows[hr].map(c => String(c));
-        let cCode = head.findIndex(c => /کد/.test(c)); if (cCode < 0) cCode = 0;
-        let cM = head.findIndex(c => /متر|موجودی/.test(c));
-        if (cM < 0) cM = head.length - 1;
-        const byName = !!document.getElementById('reconByName')?.checked;
-        const cName = head.findIndex(c => /نام/.test(c));
-        const cGrade = head.findIndex(c => /گرید|درجه/.test(c));
-        const normK = s => String(s ?? '').replace(/\s+/g, '').trim();
-        const sysList = byName ? (() => {
-          const g = {};
-          state.items.forEach(i => { const k = normK(i.name) + '|' + normK(gradeShow(i.grade)); if (!g[k]) g[k] = { code: k, name: i.name, size: i.size, grade: gradeShow(i.grade), stockM2: 0 }; g[k].stockM2 += i.stockM2; });
-          return Object.values(g);
-        })() : state.items;
-        const acct = {};
-        rows.slice(hr + 1).forEach(r => {
-          const code = byName ? (normK(r[cName]) + '|' + normK(r[cGrade])) : String(r[cCode] ?? '').trim();
-          const val = Number(String(r[cM] ?? '').replace(/,/g, ''));
-          if (!code || isNaN(val)) return;
-          acct[code] = (acct[code] || 0) + val;
-        });
-        const diffs = [];
-        let sysTotal = 0, acctTotal = 0;
-        sysList.forEach(it => {
-          const a = acct[it.code] ?? 0; sysTotal += it.stockM2; acctTotal += a;
-          const d = +(it.stockM2 - a).toFixed(2);
-          if (Math.abs(d) > 0.009) diffs.push({ code: it.code, name: it.name, size: it.size, sys: it.stockM2, acct: a, diff: d });
-        });
-        const onlyAcct = Object.keys(acct).filter(c => !sysList.some(i => i.code === c));
-        window._reconResult = { diffs, onlyAcct, sysTotal, acctTotal, file: f.name };
-        const sign = v => (v > 0 ? '+' : '') + faNum(v);
-        const rowsHtml = diffs.map(d => '<tr><td>' + esc(d.code) + '</td><td style="text-align:right">' + esc(d.name) + '</td><td>' + faNum(d.sys) + '</td><td>' + faNum(d.acct) + '</td><td style="font-weight:700;color:' + (d.diff < 0 ? '#b42318' : '#15803d') + '">' + sign(d.diff) + '</td></tr>').join('');
-        document.getElementById('reconOut').innerHTML =
-          '<div style="font-size:13px">ستون کد: <b>' + esc(head[cCode]) + '</b> · ستون متراژ: <b>' + esc(head[cM]) + '</b></div>' +
-          '<div style="margin:8px 0">اختلاف‌ها: <b>' + faNum(diffs.length, 0) + '</b> کالا · جمع سیستم: <b>' + faNum(sysTotal) + '</b> · جمع حسابداری: <b>' + faNum(acctTotal) + '</b></div>' +
-          (diffs.length ? '<div style="overflow-x:auto"><table style="width:100%;font-size:12px;text-align:center"><thead><tr><th>کد</th><th>نام</th><th>سیستم</th><th>حسابداری</th><th>اختلاف</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' : '<div>مغایرتی نیست.</div>') +
-          (onlyAcct.length ? '<div style="margin-top:8px;color:#b42318">فقط در حسابداری: ' + esc(onlyAcct.join('، ')) + '</div>' : '') +
-          '<button class="btn btn-primary btn-block" style="margin-top:10px" onclick="printRecon()">چاپ / PDF گزارش مغایرت</button>';
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+          const normK = s => toEnNum(String(s ?? '')).replace(/[\s\u200c\u200f]/g, '').trim().toUpperCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
+          const hr = rows.findIndex(r => r.some(c => /کد|نام/.test(String(c))) && r.some(c => /متر|موجودی/.test(String(c))));
+          if (hr < 0) { toast('سرستون کد/نام و متراژ در فایل پیدا نشد'); return; }
+          const head = rows[hr].map(c => String(c));
+          const cCode = head.findIndex(c => /کد/.test(c));
+          const cName = head.findIndex(c => /نام/.test(c));
+          const cGrade = head.findIndex(c => /گرید|درجه/.test(c));
+          const cM = head.findIndex(c => /متر|موجودی/.test(c));
+          if (cM < 0 || (!document.getElementById('reconByName')?.checked && cCode < 0) || (document.getElementById('reconByName')?.checked && cName < 0)) {
+            toast('ستون شناسه و متراژ فایل کامل نیست'); return;
+          }
+          const byName = !!document.getElementById('reconByName')?.checked;
+          const keyFor = (code, name, grade) => byName
+            ? normK(name) + (cGrade >= 0 ? '|' + normK(grade) : '')
+            : normK(code) + (cGrade >= 0 ? '|' + normK(grade) : '');
+          const sys = new Map();
+          (state.items || []).forEach(item => {
+            const key = keyFor(item.code, item.name, item.grade);
+            if (!key.replace('|', '')) return;
+            if (!sys.has(key)) sys.set(key, { code: byName ? key : item.code, name: item.name || '', size: item.size || '', grade: gradeShow(item.grade), stockM2: 0 });
+            sys.get(key).stockM2 += Number(item.stockM2) || 0;
+          });
+          const acct = new Map();
+          rows.slice(hr + 1).forEach(row => {
+            const code = cCode >= 0 ? row[cCode] : '';
+            const name = cName >= 0 ? row[cName] : '';
+            const grade = cGrade >= 0 ? row[cGrade] : '';
+            const key = keyFor(code, name, grade);
+            const raw = numFa(row[cM] ?? '');
+            if (!key.replace('|', '') || !String(raw).trim()) return;
+            const value = Number(raw);
+            if (!Number.isFinite(value)) return;
+            acct.set(key, (acct.get(key) || 0) + value);
+          });
+          let sysTotal = 0, acctTotal = 0;
+          sys.forEach(row => { sysTotal += row.stockM2; });
+          acct.forEach(value => { acctTotal += value; });
+          const keys = new Set([...sys.keys(), ...acct.keys()]);
+          const diffs = [];
+          keys.forEach(key => {
+            const item = sys.get(key), systemStock = item ? item.stockM2 : 0, accountStock = acct.get(key) || 0;
+            const diff = +(systemStock - accountStock).toFixed(2);
+            if (Math.abs(diff) > 0.009 || !item) diffs.push({ code: item ? item.code : (byName ? '' : key.split('|')[0]), name: item ? item.name : '', size: item ? item.size : '', sys: systemStock, acct: accountStock, diff, key, missingSystem: !item });
+          });
+          const onlyAcct = [...acct.keys()].filter(key => !sys.has(key));
+          const onlySystem = [...sys.keys()].filter(key => !acct.has(key));
+          window._reconResult = { diffs, onlyAcct, onlySystem, sysTotal, acctTotal, file: f.name };
+          const sign = v => (v > 0 ? '+' : '') + faNum(v);
+          const rowsHtml = diffs.map(d => '<tr><td>' + esc(d.code) + '</td><td style="text-align:right">' + esc(d.name || (d.missingSystem ? 'در سیستم نیست' : '')) + '</td><td>' + faNum(d.sys) + '</td><td>' + faNum(d.acct) + '</td><td style="font-weight:700;color:' + (d.diff < 0 ? '#b42318' : '#15803d') + '">' + sign(d.diff) + '</td></tr>').join('');
+          document.getElementById('reconOut').innerHTML =
+            '<div style="font-size:13px">ستون شناسه: <b>' + esc(head[byName ? cName : cCode]) + '</b> · ستون متراژ: <b>' + esc(head[cM]) + '</b></div>' +
+            '<div style="margin:8px 0">اختلاف‌ها: <b>' + faNum(diffs.length, 0) + '</b> ردیف · جمع سیستم: <b>' + faNum(sysTotal) + '</b> · جمع حسابداری: <b>' + faNum(acctTotal) + '</b></div>' +
+            (diffs.length ? '<div style="overflow-x:auto"><table style="width:100%;font-size:12px;text-align:center"><thead><tr><th>کد</th><th>نام</th><th>سیستم</th><th>حسابداری</th><th>اختلاف</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' : '<div>مغایرتی نیست.</div>') +
+            (onlyAcct.length ? '<div style="margin-top:8px;color:#b42318">فقط در حسابداری: ' + esc(onlyAcct.map(k => k.replace('|', ' / ')).join('، ')) + '</div>' : '') +
+            (onlySystem.length ? '<div style="margin-top:8px;color:#92400e">فقط در سیستم: ' + esc(onlySystem.map(k => k.replace('|', ' / ')).join('، ')) + '</div>' : '') +
+            '<button class="btn btn-primary btn-block" style="margin-top:10px" onclick="printRecon()">چاپ / PDF گزارش مغایرت</button>';
+        } catch (err) { console.error(err); toast('خواندن فایل مغایرت ناموفق بود: ' + (err.message || '')); }
+        finally { input.value = ''; }
       };
       reader.readAsArrayBuffer(f);
     }
@@ -3837,6 +3961,7 @@
       const th = 'border:1px solid #101719;padding:6px;background:#202A2F;color:#fff';
       printHtmlNow('<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;padding:10px">' + receiptHeaderHtml('مغایرت متراژ با حسابداری', null, 'تاریخ', '') +
         '<div style="margin:10px 2px;font-size:12px">فایل: ' + esc(r.file) + ' · اختلاف = سیستم − حسابداری</div>' +
+        (r.onlyAcct && r.onlyAcct.length ? '<div>فقط در حسابداری: ' + esc(r.onlyAcct.join('، ')) + '</div>' : '') + (r.onlySystem && r.onlySystem.length ? '<div>فقط در سیستم: ' + esc(r.onlySystem.join('، ')) + '</div>' : '') +
         '<table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr><th style="' + th + '">کد</th><th style="' + th + '">نام</th><th style="' + th + '">سایز</th><th style="' + th + '">سیستم</th><th style="' + th + '">حسابداری</th><th style="' + th + '">اختلاف</th></tr></thead><tbody>' + (rows || '<tr><td colspan="6" style="' + td + '">مغایرتی نیست</td></tr>') + '</tbody></table></div>');
     }
 
@@ -3849,20 +3974,32 @@
     }
     function addCash() {
       const t = document.getElementById('cashType').value;
-      let amount = Number(document.getElementById('cashAmount').value) || 0;
+      const amountInput = document.getElementById('cashAmount').value;
+      const parsedAmount = parseTomanAmount_(amountInput);
+      let amount = parsedAmount || 0;
       let note = document.getElementById('cashNote').value.trim();
+      if (String(amountInput || '').trim() && parsedAmount === null) { toast('مبلغ را با ارقام و جداکننده هزارگان معتبر وارد کنید'); return; }
       if (t === 'in-pallet') {
-        const q = Number(document.getElementById('cashPalletQty').value) || 0;
-        const pr = Number(document.getElementById('cashPalletPrice').value) || 0;
-        if (q > 0 && pr > 0) { amount = q * pr; note = (note ? note + ' — ' : '') + faNum(q, 0) + ' پالت × ' + faNum(pr, 0); }
+        const qRaw = toEnNum(document.getElementById('cashPalletQty').value).trim();
+        if (qRaw && !/^\d+$/.test(qRaw)) { toast('تعداد پالت باید عدد صحیح نامنفی باشد'); return; }
+        const q = qRaw ? Number(qRaw) : 0;
+        const priceInput = document.getElementById('cashPalletPrice').value;
+        const pr = parseTomanAmount_(priceInput);
+        if (String(priceInput || '').trim() && pr === null) { toast('قیمت پالت را با ارقام معتبر وارد کنید'); return; }
+        if (q > 0 && pr > 0) {
+          const total = q * pr;
+          if (!Number.isSafeInteger(total)) { toast('جمع قیمت پالت از محدودهٔ مجاز خارج است'); return; }
+          amount = total; note = (note ? note + ' — ' : '') + faNum(q, 0) + ' پالت × ' + faNum(pr, 0);
+        }
       }
       if (amount <= 0) { toast('مبلغ را وارد کنید'); return; }
       const date = document.getElementById('cashDate').value || todayISO();
       state.cash = state.cash || [];
-      const palQ = t === 'in-pallet' ? (Number(document.getElementById('cashPalletQty').value) || 0) : 0;
-      const palP = t === 'in-pallet' ? (Number(document.getElementById('cashPalletPrice').value) || 0) : 0;
+      const palQ = t === 'in-pallet' ? (parseFloat(toEnNum(document.getElementById('cashPalletQty').value)) || 0) : 0;
+      const palP = t === 'in-pallet' ? (parseTomanAmount_(document.getElementById('cashPalletPrice').value) || 0) : 0;
       state.cash.push({ id: uid(), date, type: t, amount, note, qty: palQ, price: palP });
-      saveState(); renderCash();
+      if (!saveState()) return false;
+      renderCash();
       document.getElementById('cashAmount').value = ''; document.getElementById('cashNote').value = '';
       document.getElementById('cashPalletQty').value = ''; document.getElementById('cashPalletPrice').value = '';
       toast('ثبت شد');
@@ -3892,7 +4029,9 @@
     }
     function deleteCash(id) {
       if (!confirm('این تراکنش حذف شود؟')) return;
-      state.cash = (state.cash || []).filter(c => c.id !== id); saveState(); renderCash();
+      state.cash = (state.cash || []).filter(c => c.id !== id);
+      if (!saveState()) { renderCash(); return false; }
+      renderCash();
     }
     function printCashMonth() {
       const month = document.getElementById('cashMonth').value || todayISO().slice(0, 7);
@@ -3917,7 +4056,8 @@
       if (!tin || !tout) { toast('ساعت ورود و خروج را وارد کنید'); return; }
       state.shifts = state.shifts || [];
       state.shifts.push({ id: uid(), date, keeper, tin, tout, loads: Number(document.getElementById('shiftLoads').value) || 0 });
-      saveState(); renderShifts(); toast('ثبت شد');
+      if (!saveState()) { renderShifts(); return false; }
+      renderShifts(); toast('ثبت شد');
     }
     function hoursBetween(a, b) { const [h1, m1] = a.split(':').map(Number), [h2, m2] = b.split(':').map(Number); let m = (h2 * 60 + m2) - (h1 * 60 + m1); if (m < 0) m += 1440; return m; }
     function renderShifts() {
@@ -3929,11 +4069,15 @@
       const list = (state.shifts || []).filter(s => s.date === d);
       document.getElementById('shiftList').innerHTML = list.length ? list.map(s => '<div style="padding:6px 0;border-bottom:1px solid #F1ECE2;font-size:13px"><b>' + esc(s.keeper) + '</b> · ورود ' + esc(s.tin) + ' · خروج ' + esc(s.tout) + ' · ' + faNum(hoursBetween(s.tin, s.tout) / 60) + ' ساعت · بارگیری: ' + faNum(s.loads, 0) + ' <button class="del" onclick="deleteShift(\'' + escJsAttr(s.id) + '\')">✕</button></div>').join('') : '<div class="muted">برای این روز ثبتی نیست</div>';
     }
-    function deleteShift(id) { state.shifts = (state.shifts || []).filter(s => s.id !== id); saveState(); renderShifts(); }
+    function deleteShift(id) {
+      state.shifts = (state.shifts || []).filter(s => s.id !== id);
+      if (!saveState()) { renderShifts(); return false; }
+      renderShifts();
+    }
     function saveShiftNote() {
       state.shiftNotes = state.shiftNotes || {};
       state.shiftNotes[document.getElementById('shiftReportDate').value || todayISO()] = document.getElementById('shiftNote').value || '';
-      saveState();
+      if (!saveState()) { loadShiftNote(); return false; }
     }
     function loadShiftNote() {
       const el = document.getElementById('shiftNote'); if (!el) return;
@@ -4005,14 +4149,14 @@
       const f = input.files && input.files[0];
       if (!f) return;
       input.__done = true; setTimeout(() => { input.value = ''; }, 0);
-      compressImage(f, 260, 0.8).then(url => { state.settings.custSig = url; saveState(); input.value = ''; toast('امضای دیجیتال ذخیره شد'); storageInfo(); }).catch(() => toast('امضا ذخیره نشد'));
+      compressImage(f, 260, 0.8).then(url => { state.settings.custSig = url; if (!saveState()) return; input.value = ''; toast('امضای دیجیتال ذخیره شد'); storageInfo(); }).catch(() => toast('امضا ذخیره نشد'));
     }
     function saveStockSig(input) {
       const f = input.files && input.files[0];
       if (!f) return;
       input.__done = true; setTimeout(() => { input.value = ''; }, 0);
       compressImage(f, 260, 0.8).then(url => {
-        state.settings.stockSig = url; saveState(); input.value = ''; toast('امضای مسئول انبار ذخیره شد'); storageInfo();
+        state.settings.stockSig = url; if (!saveState()) return; input.value = ''; toast('امضای مسئول انبار ذخیره شد'); storageInfo();
       }).catch(() => toast('امضا ذخیره نشد'));
     }
 
@@ -4318,7 +4462,7 @@
         if (size && !isNaN(val)) min[size] = val;
       });
       state.settings.minStock = min;
-      saveState();
+      if (!saveState()) { loadSettingsToForm(); applyFont(); applyThemeParts(); renderAll(); return false; }
       toast('تنظیمات ذخیره شد');
       renderDaily();
     }
@@ -4364,6 +4508,41 @@
         '<div><input class="min-val" type="number" placeholder="حداقل متر" /></div>' +
         '<button class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">×</button>';
       container.appendChild(div);
+    }
+
+    // Structural guard shared by backup restore and cloud pull. Reject malformed nested
+    // collections before replacing the active state; never coerce an object into a list.
+    function validateStateSnapshot_(candidate) {
+      if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return { ok: false, reason: 'ساختار ریشهٔ نسخه معتبر نیست' };
+      for (const key of ['items', 'waybills']) if (!Array.isArray(candidate[key])) return { ok: false, reason: 'فهرست «' + key + '» آرایه نیست' };
+      const arrayKeys = ['incomings', 'returns', 'stockMovements', 'drivers', 'payments', 'cash', 'shifts', 'trips'];
+      for (const key of arrayKeys) if (candidate[key] != null && !Array.isArray(candidate[key])) return { ok: false, reason: 'فهرست «' + key + '» آرایه نیست' };
+      if (candidate.settings != null && (typeof candidate.settings !== 'object' || Array.isArray(candidate.settings))) return { ok: false, reason: 'تنظیمات نسخه معتبر نیست' };
+      const objectRows = (rows, label) => {
+        for (let i = 0; i < rows.length; i++) if (!rows[i] || typeof rows[i] !== 'object' || Array.isArray(rows[i])) return label + '، ردیف ' + (i + 1) + ' معتبر نیست';
+        return '';
+      };
+      for (const key of ['items', 'waybills', ...(Array.isArray(candidate.incomings) ? ['incomings'] : []), ...(Array.isArray(candidate.returns) ? ['returns'] : [])]) {
+        const err = objectRows(candidate[key], key); if (err) return { ok: false, reason: err };
+      }
+      const checkLines = (rows, label) => {
+        for (let i = 0; i < rows.length; i++) {
+          const doc = rows[i];
+          if (doc.items != null && !Array.isArray(doc.items)) return label + ' «' + String(doc.no || doc.id || i + 1) + '»: فهرست اقلام آرایه نیست';
+          if (Array.isArray(doc.items)) { const err = objectRows(doc.items, label + ' اقلام'); if (err) return err; }
+        }
+        return '';
+      };
+      let err = checkLines(candidate.waybills, 'حواله'); if (err) return { ok: false, reason: err };
+      err = checkLines(candidate.incomings || [], 'رسید ورودی'); if (err) return { ok: false, reason: err };
+      for (const wb of candidate.waybills) {
+        if (wb.trips != null && !Array.isArray(wb.trips)) return { ok: false, reason: 'بارگیری‌های حواله «' + String(wb.no || wb.id || '') + '» آرایه نیست' };
+        for (const trip of wb.trips || []) {
+          if (!trip || typeof trip !== 'object' || Array.isArray(trip) || (trip.lines != null && !Array.isArray(trip.lines))) return { ok: false, reason: 'ساختار یکی از بارگیری‌ها معتبر نیست' };
+          if (Array.isArray(trip.lines)) { err = objectRows(trip.lines, 'بارگیری اقلام'); if (err) return { ok: false, reason: err }; }
+        }
+      }
+      return { ok: true, reason: '' };
     }
 
     // ==================== BACKUP ====================
@@ -4493,10 +4672,8 @@
         const previousState = state;
         try {
           const parsed = JSON.parse(ev.target.result);
-          if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.items) || !Array.isArray(parsed.waybills)) {
-            toast('فایل نامعتبر است');
-            return;
-          }
+          const shape = validateStateSnapshot_(parsed);
+          if (!shape.ok) { toast('بازیابی رد شد: ' + shape.reason + '؛ داده‌های فعلی تغییری نکردند.'); return; }
           const originalSettings = parsed.settings;
           state = parsed;
           if (!Array.isArray(state.incomings)) state.incomings = [];
@@ -4529,9 +4706,9 @@
     function clearAllData() {
       if (!confirm('همه داده‌ها پاک شود؟ این عمل غیرقابل بازگشت است.')) return;
       if (!confirm('مطمئن هستید؟')) return;
+      const previousState = state;
       state = { items: [], waybills: [], incomings: [], stockMovements: [], settings: { ...DEFAULT_SETTINGS } };
-      stockAuditBaseline_ = stockSnapshot_();
-      saveState();
+      if (!saveState()) { state = previousState; renderAll(); return false; }
       renderAll();
       loadSettingsToForm();
       toast('همه داده‌ها پاک شد');
@@ -4747,11 +4924,15 @@
     async function cloudPullInventory(){
       if(!cloudClient||!cloudUser){cloudStatus('ابتدا وارد حساب خودت شو.',true);return;}
       cloudStatus('در حال دریافت فهرست موجودی...');
-      const {data,error}=await cloudClient.from('warehouse_inventory')
-        .select('code,name,size,grade,brand,stock_m2').eq('warehouse_id',CLOUD_WAREHOUSE_ID)
-        .order('name',{ascending:true});
-      if(error){cloudStatus('دریافت موجودی ناموفق: '+error.message,true);return;}
-      cloudInventoryRows=data||[];
+      let data, error;
+      try {
+        ({data,error}=await cloudClient.from('warehouse_inventory')
+          .select('code,name,size,grade,brand,stock_m2').eq('warehouse_id',CLOUD_WAREHOUSE_ID)
+          .order('name',{ascending:true}));
+      } catch(e) { cloudStatus('دریافت موجودی ناموفق: '+(e && e.message || 'خطای اتصال'),true); return false; }
+      if(error){cloudStatus('دریافت موجودی ناموفق: '+error.message,true);return false;}
+      if(!Array.isArray(data) || data.some(row => !row || typeof row !== 'object' || Array.isArray(row))){cloudStatus('دریافت موجودی ناموفق: ساختار پاسخ سرور معتبر نیست.',true);return false;}
+      cloudInventoryRows=data;
       renderCloudInventory();
       const stamp=new Date().toLocaleString(calLocale());
       document.getElementById('viewerUpdated').textContent='آخرین دریافت: '+stamp+' — تعداد ردیف کالا: '+cloudInventoryRows.length;
@@ -4778,8 +4959,16 @@
         document.getElementById('cloudActions').style.display='none';
         cloudStatus('حساب واردشده معتبر نیست؛ دوباره وارد شو.',true);return;
       }
-      const {data:membership,error}=await cloudClient.from('warehouse_memberships')
-        .select('role').eq('warehouse_id',CLOUD_WAREHOUSE_ID).eq('user_id',user.id).maybeSingle();
+      let membership, membershipError;
+      try {
+        ({data:membership,error:membershipError}=await cloudClient.from('warehouse_memberships')
+          .select('role').eq('warehouse_id',CLOUD_WAREHOUSE_ID).eq('user_id',user.id).maybeSingle());
+      } catch(e) {
+        if(cloudTryOfflineAccess_('خطای شبکه در بررسی عضویت؛ حالت آفلاین فعال است.')) return;
+        document.body.classList.remove('manager-authenticated','inventory-viewer-mode');
+        cloudStatus('خطا در بررسی عضویت: '+(e && e.message || 'خطای اتصال'),true); return;
+      }
+      const error = membershipError;
       if(error){
         const isNetErr=/fetch|network|offline|timeout/i.test(String(error.message||''));
         if(isNetErr && cloudTryOfflineAccess_('خطای شبکه در بررسی عضویت؛ حالت آفلاین فعال است.')) return;
@@ -4836,12 +5025,15 @@
       if(!cloudClient||!cloudUser){cloudStatus('ابتدا وارد حساب مدیر شو.',true);return;}
       if(!confirm('اطلاعات فعلی این گوشی با نسخه سرور جایگزین می‌شود. قبل از ادامه از اطلاعات فعلی پشتیبان بگیر. ادامه می‌دهی؟'))return;
       cloudStatus('در حال دریافت اطلاعات از سرور...');
-      const {data,error}=await cloudClient.from('warehouse_private_state').select('state,updated_at').eq('warehouse_id',CLOUD_WAREHOUSE_ID).maybeSingle();
-      if(error){cloudStatus('دریافت ناموفق: '+error.message,true);return;}
+      let data, error;
+      try { ({data,error}=await cloudClient.from('warehouse_private_state').select('state,updated_at').eq('warehouse_id',CLOUD_WAREHOUSE_ID).maybeSingle()); }
+      catch(e) { cloudStatus('دریافت ناموفق: '+(e && e.message || 'خطای اتصال'),true); return false; }
+      if(error){cloudStatus('دریافت ناموفق: '+error.message,true);return false;}
       if(!data){cloudStatus('هنوز اطلاعاتی برای این انبار روی سرور ثبت نشده است. برای انتقال اطلاعات این گوشی از «ارسال نسخه فعلی» استفاده کن.',true);return;}
       const remote=data.state;
-      if(!remote||!Array.isArray(remote.items)||!Array.isArray(remote.waybills)){
-        cloudStatus('ساختار اطلاعات سرور با برنامه سازگار نیست؛ هیچ داده‌ای تغییر نکرد.',true);return;
+      const remoteShape=validateStateSnapshot_(remote);
+      if(!remoteShape.ok){
+        cloudStatus('ساختار اطلاعات سرور با برنامه سازگار نیست ('+remoteShape.reason+')؛ هیچ داده‌ای تغییر نکرد.',true);return;
       }
       const backupKey='amin_backup_before_pull_'+new Date().toISOString().replace(/[:.]/g,'-');
       const stateJson=JSON.stringify(state);
@@ -4862,7 +5054,7 @@
       applyDigitPreferenceMigration_(fixedRemote.settings, remote.settings);
       fixedRemote.settings.minStock=Object.assign({},(DEFAULT_SETTINGS&&DEFAULT_SETTINGS.minStock)||{},fixedRemote.settings.minStock||{});
       state=fixedRemote;
-      saveStateWithAudit_({ type: 'cloud-sync', reason: 'دریافت نسخه کامل از سرور' });
+      if(!saveStateWithAudit_({ type: 'cloud-sync', reason: 'دریافت نسخه کامل از سرور' })) { cloudStatus('ذخیره نسخه دریافتی در این دستگاه ناموفق بود؛ داده قبلی حفظ شد.',true); return; }
       try{ if(data.updated_at) localStorage.setItem(CLOUD_UPDATED_KEY, String(data.updated_at)); }catch(e){}
       renderAll();
       if(typeof refreshItemList==='function')refreshItemList();
@@ -4874,10 +5066,15 @@
       if(cloudRole!=='manager'){cloudStatus('فقط حساب مدیر مجاز به ارسال نسخه به سرور است.',true);return;}
       if(!cloudClient||!cloudUser){cloudStatus('ابتدا وارد حساب مدیر شو.',true);return;}
       if(!confirm('نسخه فعلی این گوشی در سرور ذخیره می‌شود و اطلاعات قبلی سرور را جایگزین می‌کند. فقط اگر از صحت اطلاعات مطمئنی ادامه بده.'))return;
+      const payload=JSON.parse(JSON.stringify(state));
+      const payloadFingerprint=JSON.stringify(payload);
       cloudStatus('در حال بررسی وضعیت سرور...');
-      const {data:existing,error:readError}=await cloudClient.from('warehouse_private_state')
-        .select('warehouse_id,updated_at').eq('warehouse_id',CLOUD_WAREHOUSE_ID).maybeSingle();
-      if(readError){cloudStatus('بررسی وضعیت سرور ناموفق: '+readError.message,true);return;}
+      let existing, readError;
+      try {
+        ({data:existing,error:readError}=await cloudClient.from('warehouse_private_state')
+          .select('warehouse_id,updated_at').eq('warehouse_id',CLOUD_WAREHOUSE_ID).maybeSingle());
+      } catch(e) { cloudStatus('بررسی وضعیت سرور ناموفق: '+(e && e.message || 'خطای اتصال'),true); return false; }
+      if(readError){cloudStatus('بررسی وضعیت سرور ناموفق: '+readError.message,true);return false;}
       const lastKnown=localStorage.getItem(CLOUD_UPDATED_KEY)||'';
       if(existing && existing.updated_at && lastKnown && String(existing.updated_at) > lastKnown){
         const when=new Date(existing.updated_at).toLocaleString(calLocale());
@@ -4887,16 +5084,21 @@
         }
       }
       cloudStatus('در حال ارسال اطلاعات به سرور...');
+      if(JSON.stringify(state)!==payloadFingerprint){cloudStatus('داده‌های این دستگاه هنگام بررسی تغییر کرد؛ ارسال لغو شد. دوباره بررسی و ارسال کنید.',true);return;}
       const nowIso=new Date().toISOString();
-      const payload=JSON.parse(JSON.stringify(state));
       let result;
-      if(existing){
-        result=await cloudClient.from('warehouse_private_state').update({state:payload,updated_at:nowIso}).eq('warehouse_id',CLOUD_WAREHOUSE_ID);
-      }else{
-        result=await cloudClient.from('warehouse_private_state').insert({warehouse_id:CLOUD_WAREHOUSE_ID,state:payload,updated_at:nowIso});
-      }
-      if(result.error){cloudStatus('ارسال ناموفق: '+result.error.message,true);return;}
-      const inventoryRows=(state.items||[]).filter(item=>!item.archived).map(item=>({
+      try {
+        if(existing){
+          let updateQuery=cloudClient.from('warehouse_private_state').update({state:payload,updated_at:nowIso}).eq('warehouse_id',CLOUD_WAREHOUSE_ID);
+          updateQuery=existing.updated_at ? updateQuery.eq('updated_at',existing.updated_at) : updateQuery.is('updated_at',null);
+          result=await updateQuery.select('updated_at').maybeSingle();
+        }else{
+          result=await cloudClient.from('warehouse_private_state').insert({warehouse_id:CLOUD_WAREHOUSE_ID,state:payload,updated_at:nowIso}).select('updated_at').maybeSingle();
+        }
+      } catch(e) { cloudStatus('ارسال ناموفق: '+(e && e.message || 'خطای اتصال'),true); return false; }
+      if(result.error){cloudStatus('ارسال ناموفق: '+result.error.message,true);return false;}
+      if(!result.data){cloudStatus('تداخل هم‌زمان: نسخه سرور تغییر کرده است؛ هیچ داده‌ای منتشر نشد. ابتدا از سرور دریافت کنید.',true);return;}
+      const inventoryRows=(payload.items||[]).filter(item=>!item.archived).map(item=>({
         warehouse_id:CLOUD_WAREHOUSE_ID,
         item_id:String(item.id||item.code||''),
         code:String(item.code||''),
@@ -4912,8 +5114,10 @@
         description:String(item.description||''),
         updated_at:nowIso
       }));
-      const {error:publishError}=await cloudClient.rpc('publish_inventory',{p_warehouse_id:CLOUD_WAREHOUSE_ID,p_rows:inventoryRows});
-      if(publishError){cloudStatus('نسخه کامل مدیر ذخیره شد، اما ارسال موجودی برای دوستان ناموفق بود (دوباره «ارسال» بزن): '+publishError.message,true);return;}
+      let publishError;
+      try { ({error:publishError}=await cloudClient.rpc('publish_inventory',{p_warehouse_id:CLOUD_WAREHOUSE_ID,p_rows:inventoryRows})); }
+      catch(e) { cloudStatus('نسخه کامل مدیر ذخیره شد، اما ارسال موجودی برای دوستان ناموفق بود (دوباره «ارسال» بزن): '+(e && e.message || 'خطای اتصال'),true); return false; }
+      if(publishError){cloudStatus('نسخه کامل مدیر ذخیره شد، اما ارسال موجودی برای دوستان ناموفق بود (دوباره «ارسال» بزن): '+publishError.message,true);return false;}
       try{
         localStorage.setItem('lastServerSendAt', String(Date.now()));
         localStorage.setItem(CLOUD_UPDATED_KEY, nowIso);
@@ -4921,15 +5125,15 @@
       cloudStatus('موجودی کالاها برای دوستان منتشر شد؛ نسخه کامل و خصوصی مدیر نیز ذخیره شد. دوستان فقط موجودی را می‌بینند.');
     }
     async function cloudLogout(){
-      if(cloudClient) await cloudClient.auth.signOut();
-      cloudUser=null;
-      cloudRole=null;
-      cloudSetCachedRole_('');
+      let signOutError = null;
+      try { if(cloudClient) { const result = await cloudClient.auth.signOut({ scope: 'local' }); signOutError = result && result.error; } }
+      catch (e) { signOutError = e; }
+      cloudUser=null; cloudRole=null; cloudSetCachedRole_('');
       document.body.classList.remove('inventory-viewer-mode','manager-authenticated');
       document.getElementById('inventoryViewer').style.display='none';
       document.getElementById('cloudLoginFields').style.display='flex';
       document.getElementById('cloudActions').style.display='none';
-      cloudStatus('از حساب آنلاین خارج شدی. اطلاعات محلی گوشی تغییر نکرد.');
+      cloudStatus(signOutError ? 'خروج از نمایش این دستگاه انجام شد؛ قطع نشست روی سرور ناموفق بود. اتصال اینترنت را بررسی کنید.' : 'از حساب آنلاین خارج شدی. اطلاعات محلی گوشی تغییر نکرد.', !!signOutError);
     }
     bootCloud();
 
@@ -5046,6 +5250,23 @@
       const FA_ = '۰۱۲۳۴۵۶۷۸۹', AR_ = '٠١٢٣٤٥٦٧٨٩';
       return String(s == null ? '' : s).replace(/[۰-۹]/g, d => FA_.indexOf(d)).replace(/[٠-٩]/g, d => AR_.indexOf(d));
     }
+    function parseTomanAmount_(raw, allowZero) {
+      let value = faDigitsToEn_(raw).replace(/[٬،]/g, ',').replace(/[  ]/g, ' ').trim();
+      if (!value) return null;
+      // Accept either ungrouped digits or correctly grouped thousands; reject decimals and trailing junk.
+      const groupedComma = /^\d{1,3}(?:,\d{3})+$/;
+      const groupedSpace = /^\d{1,3}(?: \d{3})+$/;
+      if (value.includes(',')) {
+        if (!groupedComma.test(value)) return null;
+        value = value.replace(/,/g, '');
+      } else if (/\s/.test(value)) {
+        if (!groupedSpace.test(value)) return null;
+        value = value.replace(/\s/g, '');
+      } else if (!/^\d+$/.test(value)) return null;
+      const amount = Number(value);
+      return Number.isSafeInteger(amount) && (allowZero ? amount >= 0 : amount > 0) ? amount : null;
+    }
+    window.__parseTomanAmount_ = parseTomanAmount_;
     function normPhone_(p) {
       let d = faDigitsToEn_(p).replace(/\D/g, '');
       if (d.indexOf('0098') === 0) d = d.slice(4);
@@ -5063,40 +5284,104 @@
       const n = normName_(name);
       return n ? 'n:' + n : '';
     }
-    function wTotals_(w) {
-      let val = 0, cartons = 0, m2 = 0;
-      (w.items || []).forEach(l => {
-        const it = (state.items || []).find(i => i.id === l.itemId);
-        const c = Number(l.cartons) || 0;
-        cartons += c;
-        const m2c = it ? (it.m2PerCarton || 0) : 0;
-        m2 += c * m2c;
-        const v = Number(l.value);
-        val += (isFinite(v) && v > 0) ? v : c * m2c * (it ? (it.valuePerM2 || 0) : 0);
+    function historicalPricePerM2_(sale, itemId) {
+      const item = (state.items || []).find(i => i.id === itemId) || {};
+      const lines = (sale && sale.items || []).filter(line => line.itemId === itemId);
+      for (const line of lines) {
+        const area = recordedWaybillM2_(line, item);
+        const value = Number(line.value);
+        if (value > 0 && area > 0) return value / area;
+        if (Number(line.valuePerM2) > 0) return Number(line.valuePerM2);
+      }
+      return Number(item.valuePerM2) || 0;
+    }
+    function saleLineValue_(line, sale) {
+      const item = (state.items || []).find(i => i.id === line.itemId) || {};
+      const area = recordedWaybillM2_(line, item);
+      const stored = Number(line.value);
+      if (stored > 0 && sale && sale.kind !== 'return') return stored;
+      const savedRate = Number(line.valuePerM2);
+      return area * (savedRate > 0 ? savedRate : (sale && sale.kind === 'return' ? historicalPricePerM2_(sale, line.itemId) : Number(item.valuePerM2) || 0));
+    }
+    function saleValue_(sale) {
+      return (sale && sale.kind !== 'breakage' ? (sale.items || []).reduce((sum, line) => sum + saleLineValue_(line, sale), 0) : 0);
+    }
+    function returnEntriesForSale_(sale) {
+      if (!sale) return [];
+      const entries = [], ids = new Set();
+      (state.waybills || []).filter(r => r.kind === 'return' && (r.returnOf === sale.id || r.refWaybillId === sale.id || String(r.refNo || '') === String(sale.no || ''))).forEach(r => {
+        const key = r.id ? 'id:' + r.id : 'wb:' + (r.no || '') + ':' + (r.date || '');
+        if (ids.has(key)) return; ids.add(key); entries.push({ doc: r, legacy: false });
       });
-      return { val: val, cartons: cartons, m2: m2 };
+      (state.returns || []).filter(r => String(r.refNo || '') === String(sale.no || '') || r.refWaybillId === sale.id || r.returnOf === sale.id).forEach(r => {
+        const key = r.id ? 'id:' + r.id : 'legacy:' + (r.refNo || '') + ':' + (r.date || '') + ':' + (r.itemId || '');
+        if (ids.has(key)) return; ids.add(key); entries.push({ doc: r, legacy: true });
+      });
+      return entries;
+    }
+    function returnEntryValue_(sale, entry) {
+      const doc = entry.doc;
+      if (entry.legacy) {
+        const item = (state.items || []).find(i => i.id === doc.itemId) || {};
+        const area = Number(doc.m2) > 0 ? Number(doc.m2) : (Number(doc.cartons) || 0) * (Number(doc.m2PerCarton) || Number(item.m2PerCarton) || 0);
+        return area * historicalPricePerM2_(sale, doc.itemId);
+      }
+      return (doc.items || []).reduce((sum, line) => {
+        const item = (state.items || []).find(i => i.id === line.itemId) || {};
+        const area = recordedWaybillM2_(line, item);
+        const price = historicalPricePerM2_(sale, line.itemId);
+        return sum + area * price;
+      }, 0);
+    }
+    function wTotals_(w) {
+      let cartons = 0, m2 = 0;
+      (w.items || []).forEach(l => {
+        const it = (state.items || []).find(i => i.id === l.itemId) || {};
+        cartons += Number(l.cartons) || 0;
+        m2 += recordedWaybillM2_(l, it);
+      });
+      if (w.kind === 'return') {
+        const sale = (state.waybills || []).find(row => row.kind !== 'return' && (row.id === w.returnOf || row.id === w.refWaybillId || String(row.no || '') === String(w.refNo || '')));
+        const returned = sale ? returnEntryValue_(sale, { doc: w, legacy: false }) : 0;
+        return { val: -returned, cartons, m2 };
+      }
+      return { val: saleValue_(w), cartons, m2 };
     }
     function ledgerData_() {
       ensurePayments_();
       const map = new Map();
       const get = key => {
-        if (!map.has(key)) map.set(key, { key: key, name: 'بی‌نام', phone: '', count: 0, cartons: 0, m2: 0, amount: 0, paid: 0, balance: 0, last: '' });
+        if (!map.has(key)) map.set(key, { key, name: 'بی‌نام', phone: '', count: 0, cartons: 0, m2: 0, amount: 0, paid: 0, balance: 0, last: '' });
         return map.get(key);
       };
-      (state.waybills || []).forEach(w => {
-        const key = custKeyOf_(w.customer, w.phone);
-        if (!key) return;
+      const sales = (state.waybills || []).filter(w => w.kind !== 'return' && w.kind !== 'breakage');
+      sales.forEach(w => {
+        const key = custKeyOf_(w.customer, w.phone); if (!key) return;
         const c = get(key);
         if ((w.customer || '').trim()) c.name = w.customer.trim();
         if ((w.phone || '').trim()) c.phone = w.phone.trim();
         const t = wTotals_(w);
-        c.count += 1; c.cartons += t.cartons; c.m2 += t.m2;
-        c.amount += (w.kind === 'return') ? -t.val : t.val;
+        c.count += 1; c.cartons += t.cartons; c.m2 += t.m2; c.amount += saleValue_(w);
         if ((w.date || '') > c.last) c.last = w.date || '';
       });
+      sales.forEach(sale => {
+        const key = custKeyOf_(sale.customer, sale.phone); if (!key) return;
+        const c = get(key);
+        returnEntriesForSale_(sale).forEach(entry => {
+          const doc = entry.doc;
+          const lines = entry.legacy ? [doc] : (doc.items || []);
+          lines.forEach(line => {
+            const item = (state.items || []).find(i => i.id === line.itemId) || {};
+            const cartons = Number(line.cartons) || 0;
+            const area = entry.legacy ? (Number(line.m2) > 0 ? Number(line.m2) : cartons * (Number(line.m2PerCarton) || Number(item.m2PerCarton) || 0)) : recordedWaybillM2_(line, item);
+            c.cartons -= cartons; c.m2 -= area;
+          });
+          c.amount -= returnEntryValue_(sale, entry);
+          if ((doc.date || '') > c.last) c.last = doc.date || '';
+        });
+      });
       state.payments.forEach(p => {
-        const key = custKeyOf_(p.customer, p.phone);
-        if (!key) return;
+        const key = custKeyOf_(p.customer, p.phone); if (!key) return;
         const c = get(key);
         if ((p.customer || '').trim() && c.name === 'بی‌نام') c.name = p.customer.trim();
         c.paid += Number(p.amount) || 0;
@@ -5106,8 +5391,10 @@
       list.sort((a, b) => (b.balance - a.balance) || a.name.localeCompare(b.name, 'fa'));
       return list;
     }
+    window.__saleValueForLedger_ = saleValue_;
+    window.__returnEntriesForSale_ = returnEntriesForSale_;
+    window.__returnValueForSale_ = returnEntryValue_;
 
-    let ledgerOpenKey_ = null, ledgerQuery_ = '';
     function openLedger(key) {
       ensurePayments_();
       ledgerOpenKey_ = key || null; ledgerQuery_ = '';
@@ -5167,6 +5454,13 @@
       const c = list.find(x => x.key === ledgerOpenKey_);
       if (!c) { ledgerOpenKey_ = null; renderLedger_(); return; }
       const wbs = (state.waybills || []).filter(w => custKeyOf_(w.customer, w.phone) === c.key);
+      (state.waybills || []).filter(w => w.kind !== 'return' && w.kind !== 'breakage' && custKeyOf_(w.customer, w.phone) === c.key).forEach(sale => {
+        returnEntriesForSale_(sale).filter(entry => entry.legacy).forEach(entry => {
+          const r = entry.doc;
+          wbs.push({ id: 'legacy-view-' + (r.id || sale.id), no: (r.refNo || sale.no || '') + '-R', date: r.date, customer: sale.customer, phone: sale.phone,
+            kind: 'return', returnOf: sale.id, __legacyReturn: true, items: [{ itemId: r.itemId, cartons: r.cartons, m2: r.m2, m2PerCarton: r.m2PerCarton }] });
+        });
+      });
       const pays = ensurePayments_().filter(p => custKeyOf_(p.customer, p.phone) === c.key).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
       const owed = c.balance > 0.5;
       let html =
@@ -5203,8 +5497,8 @@
 
     function addLedgerPayment_() {
       ensurePayments_();
-      const amt = parseFloat(faDigitsToEn_(document.getElementById('lpAmount').value || '').replace(/[,\s]/g, ''));
-      if (!(amt > 0)) { toast('مبلغ دریافت را وارد کنید'); return; }
+      const amt = parseTomanAmount_(document.getElementById('lpAmount').value || '');
+      if (amt === null) { toast('مبلغ صحیح را با ارقام و جداکننده هزارگان معتبر وارد کنید'); return; }
       const c = ledgerData_().find(x => x.key === ledgerOpenKey_) || { name: '', phone: '' };
       state.payments.push({
         id: 'p' + Date.now() + '' + Math.floor(Math.random() * 1000),
@@ -5213,7 +5507,7 @@
         note: (document.getElementById('lpNote').value || '').trim(),
         createdAt: new Date().toISOString()
       });
-      saveState();
+      if (!saveState()) return false;
       renderLedger_();
       toast('دریافت ثبت شد ✅');
     }
@@ -5221,7 +5515,7 @@
       if (!confirm('این دریافت حذف شود؟')) return;
       ensurePayments_();
       state.payments = state.payments.filter(p => p.id !== id);
-      saveState();
+      if (!saveState()) return false;
       renderLedger_();
       toast('دریافت حذف شد');
     }
@@ -5264,17 +5558,21 @@
 
   function monthSales_(y, m) {
     let sum = 0;
-    (state.waybills || []).forEach(w => {
-      if (w.kind === 'breakage' || !w.date) return;
+    const bills = state.waybills || [];
+    bills.forEach(w => {
+      if (w.kind === 'breakage' || w.kind === 'return' || !w.date) return;
       let k; try { k = jalaliYM(w.date); } catch (e) { return; }
       if (k.y !== y || k.m !== m) return;
-      (w.items || []).forEach(l => {
-        const it = (state.items || []).find(i => i.id === l.itemId);
-        const v = Number(l.value);
-        const c = Number(l.cartons) || 0;
-        const m2c = it ? (it.m2PerCarton || 0) : 0;
-        const rowVal = (isFinite(v) && v > 0) ? v : c * m2c * (it ? (it.valuePerM2 || 0) : 0);
-        sum += (w.kind === 'return') ? -rowVal : rowVal;
+      const value = typeof window.__saleValueForLedger_ === 'function'
+        ? window.__saleValueForLedger_(w)
+        : (w.items || []).reduce((acc, line) => acc + (Number(line.value) || 0), 0);
+      sum += value;
+    });
+    bills.filter(w => w.kind !== 'return' && w.kind !== 'breakage').forEach(sale => {
+      const entries = typeof window.__returnEntriesForSale_ === 'function' ? window.__returnEntriesForSale_(sale) : [];
+      entries.forEach(entry => {
+        let k; try { k = jalaliYM(entry.doc.date); } catch (e) { return; }
+        if (k.y === y && k.m === m && typeof window.__returnValueForSale_ === 'function') sum -= window.__returnValueForSale_(sale, entry);
       });
     });
     return sum;
@@ -5388,12 +5686,11 @@
     body.innerHTML = html;
     const inp = body.querySelector('#goalInput');
     inp.addEventListener('change', function () {
-      const raw = digitsEn_(inp.value).replace(/[,\s٬٫]/g, '');
-      const val = parseInt(raw, 10);
-      if (!isFinite(val) || val < 0) { toast('هدف را با عدد وارد کنید'); return; }
+      const val = parseTomanAmount_(inp.value, true);
+      if (val === null) { toast('هدف را با ارقام و جداکننده هزارگان معتبر وارد کنید'); return; }
       if (!state.settings) state.settings = {};
       state.settings.monthlyGoal = val;
-      saveState();
+      if (!saveState()) { renderGoalModal_(); return; }
       renderGoalModal_();
       toast('هدف ماه ثبت شد 🎯');
     });
@@ -5553,8 +5850,8 @@
     if (n && n !== wb.customer) { wb.customer = n; changed = true; }
     if (p !== (wb.phone || '')) { wb.phone = p; changed = true; }
     if (changed) {
-      saveState();
       try { saveContact_('customer', wb.customer, wb.phone); } catch (e) {}
+      if (!saveState()) return false;
       try { renderAll(); } catch (e) {}
     }
   }
@@ -5657,7 +5954,7 @@
       state.book[key][name] = { phone: phoneRaw, at: Date.now() };
       ok++;
     });
-    saveState();
+    if (!saveState()) { try { renderBook(); } catch (e) {} return false; }
     try { renderBook(); } catch (e) {}
     ta.value = '';
     toast(fa0_(ok) + ' شماره ذخیره شد' + (skip ? ' — ' + fa0_(skip) + ' خط بدون شماره رد شد' : ''));
