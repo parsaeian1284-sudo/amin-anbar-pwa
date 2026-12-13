@@ -3883,3 +3883,47 @@ html body:not(.theme-dark) .header-title .subtitle-fa, html body:not(.theme-dark
 body.theme-dark [style*="color:#2b2b2b" i], body.theme-dark [style*="color: #2b2b2b" i]{ color:var(--ink-2,#CDCDCD) !important; }
 body.theme-dark [style*="color:#9a3412" i], body.theme-dark [style*="color: #9a3412" i],
 body.theme-dark [style*="color:#b45309" i], body.theme-dark [style*="color: #b45309" i]{ color:#FFC93D !important; }
+
+/* ==========================================================================
+   v5.17.6 — صفحهٔ اصلی: چهار کار اصلی دوتادو درشت + آیکن بزرگ‌تر؛ کارت «کار امروز» جمع‌وجور
+   ========================================================================== */
+.nh{ background:transparent !important; border:0 !important; box-shadow:none !important; padding:0 !important; }
+.nh-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:0 0 4px; }
+.nh-tile[data-hue="lime"]{ --hue:var(--n-lime); }
+.nh-tile[data-hue="green"]{ --hue:var(--n-green); }
+.nh-tile[data-hue="cyan"]{ --hue:var(--n-cyan); }
+.nh-tile[data-hue="violet"]{ --hue:var(--n-violet); }
+.nh-tile[data-hue="amber"]{ --hue:var(--n-amber); }
+.nh-tile{
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+  min-height:150px; padding:18px 8px; margin:0; border-radius:24px; cursor:pointer;
+  color:var(--n-ink); font:inherit; font-size:17px; font-weight:800; text-align:center;
+  background:#FFFFFF !important;
+  border:1px solid color-mix(in srgb, var(--hue) 40%, transparent) !important;
+  box-shadow:0 8px 22px color-mix(in srgb, var(--hue) 14%, transparent) !important;
+  -webkit-tap-highlight-color:transparent;
+}
+body.theme-dark .nh-tile{
+  background:#0A0A0A !important;
+  border-color:color-mix(in srgb, var(--hue) 45%, transparent) !important;
+  box-shadow:0 0 26px color-mix(in srgb, var(--hue) 16%, transparent), inset 0 0 0 1px rgba(255,255,255,.03) !important;
+}
+.nh-tile:active{ transform:scale(.97); }
+.nh-tile:focus-visible{ outline:2px solid var(--hue); outline-offset:3px; }
+.nh-tile .nh-ico{ width:74px; height:74px; border-radius:23px; }
+.nh-tile .nh-ico svg{ width:40px; height:40px; }
+.nh-tile .nh-t{ flex:none; }
+.nh-ico svg{ stroke-width:1.6; }
+/* ردیف گزارش روزانه: آیکن بزرگ‌تر از قبل */
+.nh-row .nh-ico{ width:58px; height:58px; border-radius:19px; }
+.nh-row .nh-ico svg{ width:30px; height:30px; }
+
+/* کارت «کار امروز انبار»: سه خانه در یک ردیف، کم‌حاشیه */
+html body .card:has(> .ds-grid){ padding:10px 12px !important; }
+html body .card:has(> .ds-grid) > h3{ margin:0 0 2px; font-size:15px; }
+html body .ds-grid{ grid-template-columns:repeat(3,1fr) !important; gap:6px !important; margin-top:6px !important; }
+html body .ds-grid .ds-cell, html body .ds-grid .ds-cell:first-child{ grid-column:auto !important; grid-row:auto !important; padding:7px 4px !important; }
+html body .ds-grid .ds-cell .v, html body .ds-grid .ds-cell:first-child .v{ font-size:21px !important; }
+html body .ds-grid .ds-cell .l, html body .ds-grid .ds-cell:first-child .l{ font-size:11px; margin-top:2px; }
+html body .ds-msg{ margin-top:8px; padding:8px 12px; font-size:13px; line-height:1.5; }
+html body .ds-tool{ width:32px; height:32px; }

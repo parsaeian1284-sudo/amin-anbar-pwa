@@ -10,7 +10,7 @@
       });
     }
     const STORAGE_KEY = 'amin_v4';
-    const APP_VERSION = '5.17.4';
+    const APP_VERSION = '5.17.6';
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
     const LOGO_HAFEZ = window.LOGO_HAFEZ || "";
@@ -24,6 +24,7 @@
       receiptFooter: 'بار پس از خروج از انبار به عهده خریدار است.',
       smsTemplate: 'جناب {customer}\nحواله بارتون (شماره {no}) *برای تحویل آماده هست، اقدام نمایید*\n\nآدرس انبار: {address}\nلوکیشن: {map}',
       minStock: {}, // size -> number
+      dailyAlpha: true, // گزارش روزانه: ردیف‌ها الفبایی (الف تا ی)
       digits: 'en',
       calendar: 'shamsi',
       digitsPreferenceVersion: 1
@@ -2712,12 +2713,38 @@
       const t = (state.dayNotes || {})[todayISO()] || '';
       return t ? '<div style="margin-top:12px;padding:8px 10px;border:1px solid #E1E5E1;border-radius:8px;font-size:12px;white-space:pre-line"><b>توضیحات این روز:</b><br>' + esc(t) + '</div>' : '';
     }
+    // FA-SORT-BEGIN
+    const FA_COLLATOR_ = (() => { try { return new Intl.Collator('fa', { numeric: true, sensitivity: 'base' }); } catch (e) { return null; } })();
+    function faSortKey_(s) {
+      return String(s == null ? '' : s)
+        .replace(/[\u200c\u200d\u200e\u200f]/g, '')
+        .replace(/\u064A/g, '\u06CC').replace(/\u0643/g, '\u06A9')
+        .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
+        .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+        .replace(/\s+/g, ' ').trim();
+    }
+    function compareFa_(a, b) {
+      const x = faSortKey_(a), y = faSortKey_(b);
+      if (FA_COLLATOR_) return FA_COLLATOR_.compare(x, y);
+      return x < y ? -1 : (x > y ? 1 : 0);
+    }
+    function sortItemsAlpha_(items) {
+      return items.slice().sort((p, q) => compareFa_(p.name, q.name) || compareFa_(p.code, q.code) || compareFa_(p.grade, q.grade));
+    }
+    // FA-SORT-END
+    function setDailyAlpha(on) {
+      state.settings.dailyAlpha = !!on;
+      saveState();
+      renderDaily();
+    }
     function renderDaily() {
       { const dn = document.getElementById('dayNote'); if (dn) dn.value = (state.dayNotes || {})[todayISO()] || ''; }
       const from = parseFloat(document.getElementById('dailyFrom').value);
       const to = parseFloat(document.getElementById('dailyTo').value);
       const brand = document.getElementById('dailyBrand')?.value || '';
       const pageBreak = document.getElementById('dailyPageBreak')?.checked;
+      const alpha = (state.settings || {}).dailyAlpha !== false;
+      { const cbA = document.getElementById('dailyAlpha'); if (cbA) cbA.checked = alpha; }
       const BC = {
         'امین': { bg: '#000000', fg: '#ffffff', head: '#151515', z: '#F6F7F5', tx: '#0C0C0C', title: 'کاشی امین' },
         'حافظ':  { bg: '#A49E93', fg: '#111111', head: '#658374', z: '#E4E3E0', tx: '#111111', title: 'کاشی حافظ' },
@@ -2766,7 +2793,7 @@
           '<th style="padding:6px">ردیف</th>' + cols.map(c => '<th>' + c.t + '</th>').join('') + '</tr></thead><tbody>';
         let n = 0;
         sizes.forEach((size) => {
-          const items = bySize[size];
+          const items = alpha ? sortItemsAlpha_(bySize[size]) : bySize[size];
           const sizeSum = items.reduce((s, i) => s + i.stockM2, 0);
           html += '<tr class="dsize" style="background:' + BC[b].z + ';color:' + BC[b].tx + ';font-weight:700;' + PC + '"><td colspan="' + (cols.length + 1) + '" style="text-align:right;padding:6px 8px">سایز ' + esc(size) + ' — جمع: ' + faNum(sizeSum) + ' متر</td></tr>';
           items.forEach(i => {

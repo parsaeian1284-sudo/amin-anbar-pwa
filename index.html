@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
-  <meta name="apple-mobile-web-app-title" content="انبار امین v5.17.4" />
+  <meta name="apple-mobile-web-app-title" content="انبار امین v5.17.6" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="application-name" content="انبار امین" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>انبار کاشی امین میبد · v5.17.4</title>
+  <title>انبار کاشی امین میبد · v5.17.6</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
@@ -114,11 +114,13 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
     <div class="tab-content active" id="tab-inventory">
       <div id="seasonBanner"></div>
       <nav class="nh" aria-label="کارهای اصلی">
-        <button type="button" class="nh-row" data-hue="lime" onclick="switchTab('newwaybill')"><span class="nh-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 8v8M8 12h8"/></svg></span><span class="nh-t">حواله خروجی</span><span class="nh-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></span></button>
-        <button type="button" class="nh-row" data-hue="green" onclick="switchTab('loading')"><span class="nh-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h13l3-7H7l-1.5 4"/><circle cx="7.5" cy="19.5" r="1.5"/><circle cx="15.5" cy="19.5" r="1.5"/><path d="M16 10V6h3"/></svg></span><span class="nh-t">بارگیری</span><span class="nh-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></span></button>
-        <button type="button" class="nh-row" data-hue="cyan" onclick="switchTab('waybills')"><span class="nh-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></svg></span><span class="nh-t">حواله‌های ثبت‌شده</span><span class="nh-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></span></button>
+        <div class="nh-grid">
+          <button type="button" class="nh-tile" data-hue="lime" onclick="switchTab('newwaybill')"><span class="nh-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 8v8M8 12h8"/></svg></span><span class="nh-t">حواله خروجی</span></button>
+          <button type="button" class="nh-tile" data-hue="green" onclick="switchTab('loading')"><span class="nh-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h13l3-7H7l-1.5 4"/><circle cx="7.5" cy="19.5" r="1.5"/><circle cx="15.5" cy="19.5" r="1.5"/><path d="M16 10V6h3"/></svg></span><span class="nh-t">بارگیری</span></button>
+          <button type="button" class="nh-tile" data-hue="cyan" onclick="switchTab('waybills')"><span class="nh-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></svg></span><span class="nh-t">حواله‌های ثبت‌شده</span></button>
+          <button type="button" class="nh-tile" data-hue="amber" onclick="var e=document.getElementById('invSearch');if(e){e.scrollIntoView({block:'start'});e.focus({preventScroll:true})}"><span class="nh-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 4l9 5.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg></span><span class="nh-t">موجودی</span></button>
+        </div>
         <button type="button" class="nh-row" data-hue="violet" onclick="switchTab('daily')"><span class="nh-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-5"/><path d="M12 16V8"/><path d="M16 16v-3"/></svg></span><span class="nh-t">گزارش روزانه</span><span class="nh-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></span></button>
-        <button type="button" class="nh-row" data-hue="amber" onclick="var e=document.getElementById('invSearch');if(e){e.scrollIntoView({block:'start'});e.focus({preventScroll:true})}"><span class="nh-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 4l9 5.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg></span><span class="nh-t">موجودی</span><span class="nh-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></span></button>
       </nav>
       <details class="nh-more"><summary>ابزارهای بیشتر انبار</summary>
       <div class="card"><h3>🧭 راهنمای جایگاه</h3><div style="display:flex;gap:6px"><input id="locSearch" placeholder="اسم یا کد کالا را بنویسید" style="flex:1"><button class="btn btn-primary" onclick="showLocationGuide()">بیاب!</button></div><div id="locGuideOut" style="margin-top:8px"></div></div>
@@ -307,10 +309,14 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
           <div><label>فیلتر شرکت</label>
             <select id="dailyBrand" onchange="renderDaily()"><option value="">همه</option></select>
           </div>
-          <div style="display:flex;align-items:flex-end;padding-bottom:10px">
+          <div style="display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:8px;padding-bottom:10px">
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
               <input type="checkbox" id="dailyPageBreak" onchange="renderDaily()" />
               هر سایز در صفحه جدا
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700">
+              <input type="checkbox" id="dailyAlpha" checked onchange="setDailyAlpha(this.checked)" />
+              ترتیب الفبایی (الف تا ی)
             </label>
           </div>
         </div>
@@ -628,7 +634,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
     <!-- فوتر داخلی برنامه -->
     <footer class="app-footer" id="appFooter">
       <div class="fbrand">✦ انبار امین ✦</div>
-      <div id="appVersionLabel">مدیریت انبار کاشی — نسخه ۵.۱۶.۶</div>
+      <div id="appVersionLabel">مدیریت انبار کاشی — نسخه ۵.۱۷.۶</div>
     </footer>
 <div class="nav-backdrop" id="navBackdrop"></div>
   <nav class="bottom-nav" id="bottomNav">
