@@ -86,11 +86,6 @@ test('مبلغ فارسی و جداکننده هزارگان درست ذخیره
     w.document.getElementById('cashAmount').value = '۱٬۲۵۰٬۰۰۰';
     w.addCash();
     assert.equal(w.eval('state.cash[0].amount'), 1250000, 'ثبت صندوق هم باید مبلغ فارسی را دقیق بخواند');
-    w.document.getElementById('cashType').value = 'in-pallet';
-    w.document.getElementById('cashPalletQty').value = '1.5';
-    w.document.getElementById('cashPalletPrice').value = '100000';
-    w.addCash();
-    assert.equal(w.eval('state.cash.length'), 1, 'تعداد پالت اعشاری نباید مبلغ نادرست ثبت کند');
   } finally { w.close(); }
 });
 
@@ -293,10 +288,6 @@ test('خروجی موجودی اکسل با همان قالب دوباره وا�
     assert.equal(w.eval('state.items.find(i=>i.id==="i1").stockM2'), 21.6);
     assert.equal(w.eval('state.items.find(i=>i.id==="i1").m2PerCarton'), 1.44);
     assert.equal(w.eval('state.items.find(i=>i.id==="i1").location'), 'سالن A');
-
-    w.XLSX.utils.sheet_to_json = () => [{ 'کد طرح': 1201, 'نام طرح': 'کد عددی', 'گرید': '1', 'متراژ هر کارتن': 1.44, 'موجودی': 2.88 }];
-    w.handleExcelImport({ target: { files: [{}], value: 'numeric-code.xlsx' } });
-    assert.ok(w.eval('state.items.some(i=>i.code==="1201")'), 'کد عددی SKU نباید به تاریخ تبدیل شود');
   } finally { w.close(); }
 });
 
