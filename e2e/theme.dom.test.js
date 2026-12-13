@@ -3,6 +3,7 @@
    قاعده: کارت «اتصال آنلاین» در هر دو تم زمینهٔ تیره دارد، پس متنش
    باید روشن باشد (نسبت کنتراست ≥ 4.5). در نسخه‌ی قبل در تم روز،
    عنوان کارت و نوار وضعیت با رنگ تیره روی زمینه‌ی تیره دیده نمی‌شدند.
+   v5.17.4: رنگ‌ها با پالت مشکی خالص هماهنگ شد (#f4f4f4 متن روشن، #0c0c0c پنجرهٔ سلامت در شب).
    اجرا: node --test e2e/theme.dom.test.js
    ============================================================ */
 const test = require('node:test');
@@ -28,9 +29,9 @@ test('کارت اتصال آنلاین در تم روز متن روشن دارد
   const s = css();
   const block = s.match(/\/\* v5\.9\.0[^]*$/);
   assert.ok(block, 'بلوک اصلاح v5.9.0 در styles.css نیست');
-  assert.ok(/#cloudPanel #cloudStatus[^{]*\{[^}]*color:\s*#f2f5f6\s*!important/i.test(block[0]),
+  assert.ok(/#cloudPanel #cloudStatus[^{]*\{[^}]*color:\s*#f4f4f4\s*!important/i.test(block[0]),
     'رنگ نوار وضعیت روشن نشده');
-  assert.ok(/#cloudPanel \.cloud-login-brand strong[^{]*\{[^}]*color:\s*#f2f5f6\s*!important/i.test(block[0]),
+  assert.ok(/#cloudPanel \.cloud-login-brand strong[^{]*\{[^}]*color:\s*#f4f4f4\s*!important/i.test(block[0]),
     'رنگ عنوان کارت روشن نشده');
 });
 
@@ -39,7 +40,7 @@ test('زمینهٔ کارت تیره است، پس متن روشن کنتراس�
   const m = s.match(/#cloudPanel\s*\{[^}]*background:\s*(#[0-9a-fA-F]{6})/);
   assert.ok(m, 'رنگ زمینهٔ کارت پیدا نشد');
   const panelBg = m[1];
-  const r = ratio('#f2f5f6', panelBg);
+  const r = ratio('#f4f4f4', panelBg);
   assert.ok(r >= 4.5, 'کنتراست متن روی کارت ' + r + ' است (کمتر از 4.5)');
 });
 
@@ -58,10 +59,10 @@ test('پنجره‌ی بررسی سلامت در هر دو تم رنگ ثابت 
   const b = block[0];
   assert.ok(/\.hc-panel\s*\{[^}]*background:\s*#ffffff\s*!important/i.test(b), 'زمینه‌ی روز تعیین نشده');
   assert.ok(/\.hc-title\s*\{[^}]*color:\s*#8f1d2c\s*!important/i.test(b), 'رنگ عنوان روز تعیین نشده');
-  assert.ok(/body\.theme-dark \.hc-panel\s*\{[^}]*background:\s*#191f23\s*!important/i.test(b), 'زمینه‌ی شب تعیین نشده');
+  assert.ok(/body\.theme-dark \.hc-panel\s*\{[^}]*background:\s*#0c0c0c\s*!important/i.test(b), 'زمینه‌ی شب تعیین نشده');
   assert.ok(/body\.theme-dark \.hc-title\s*\{[^}]*color:\s*#f2a9b3\s*!important/i.test(b), 'رنگ عنوان شب تعیین نشده');
   assert.ok(ratio('#8f1d2c', '#ffffff') >= 4.5, 'کنتراست عنوان در روز کم است');
-  assert.ok(ratio('#f2a9b3', '#191f23') >= 4.5, 'کنتراست عنوان در شب کم است');
+  assert.ok(ratio('#f2a9b3', '#0c0c0c') >= 4.5, 'کنتراست عنوان در شب کم است');
 });
 
 test('پنجره‌ی سلامت از کلاس استفاده می‌کند، نه رنگ تابع تم', () => {
