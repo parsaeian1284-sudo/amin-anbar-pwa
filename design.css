@@ -1,0 +1,296 @@
+/* ==========================================================================
+   انبار امین — v5.18.0 · زبان طراحی «نشان قفسه»
+   یک لایهٔ مستقل روی styles.css. @layer باعث می‌شود این فایل
+   بر لایه‌های قدیمی (همهٔها و ۵ برابر کردن specificity) غلبه کند،
+   بدون اینکه دستی با آن‌ها بجنگیم. چاپ دست‌نخورده می‌ماند (فقط @media screen).
+   ========================================================================== */
+@layer ds {
+@media screen {/* ---------- توکن‌ها ---------- */
+
+
+body {
+  --ds-bg:#F3F5F3 !important; --ds-surface:#FFFFFF !important; --ds-surface-2:#F6F8F6 !important; --ds-field:#FFFFFF !important;
+  --ds-line:#E0E5E1 !important; --ds-line-2:#CBD3CD !important; --ds-text:#0F1512 !important; --ds-muted:#4A5550 !important;
+  --ds-acc:#0B7D44 !important; --ds-acc-ink:#FFFFFF !important; --ds-danger:#B4232A !important; --ds-warn:#B45309 !important;
+  --ds-head:#143D2B !important; --ds-head-ink:#F2F8F4 !important;
+  --ds-glass:rgba(255,255,255,.78) !important; --ds-glass-line:rgba(15,21,18,.10) !important;
+  --ds-lime:#5F7D00 !important; --ds-green:#0E8F5A !important; --ds-cyan:#0A86A8 !important; --ds-violet:#5B4FE0 !important; --ds-amber:#B26B00 !important;
+  --ds-glow:.10 !important; --ds-edge:rgba(255,255,255,.0) !important;}
+body.theme-dark {
+  --ds-bg:#000000 !important; --ds-surface:#0A0B0A !important; --ds-surface-2:#101211 !important; --ds-field:#0D0F0E !important;
+  --ds-line:#1F2321 !important; --ds-line-2:#2D3331 !important; --ds-text:#F2F5F3 !important; --ds-muted:#97A19C !important;
+  --ds-acc:#35E68E !important; --ds-acc-ink:#03130A !important; --ds-danger:#FF6B6B !important; --ds-warn:#FFC93D !important;
+  --ds-head:#000000 !important; --ds-head-ink:#F2F5F3 !important;
+  --ds-glass:rgba(16,18,17,.72) !important; --ds-glass-line:rgba(255,255,255,.10) !important;
+  --ds-lime:#D7FF3A !important; --ds-green:#35E68E !important; --ds-cyan:#3DDCFF !important; --ds-violet:#9A8CFF !important; --ds-amber:#FFC93D !important;
+  --ds-glow:.16 !important; --ds-edge:rgba(255,255,255,.06) !important;}/* هم‌ترازی متغیرهای قدیمی با پالت جدید: همهٔ قانون‌های قدیمی که از این‌ها استفاده می‌کنند خودکار هماهنگ می‌شوند */
+
+body {
+  --bg:var(--ds-bg) !important; --paper:var(--ds-bg) !important;
+  --surface:var(--ds-surface) !important; --surface-2:var(--ds-surface-2) !important;
+  --card:var(--ds-surface) !important; --card-bg:var(--ds-surface) !important;
+  --ink:var(--ds-text) !important; --ink-2:var(--ds-muted) !important; --text:var(--ds-text) !important;
+  --muted:var(--ds-muted) !important; --line:var(--ds-line) !important; --line-2:var(--ds-line-2) !important;
+  --border:var(--ds-line) !important; --accent:var(--ds-acc) !important; --navy:var(--ds-text) !important;
+  --ui-radius:14px !important; --ui-radius-sm:10px !important;
+  --ui-shadow:none !important; --ui-shadow-hover:none !important; --shadow:none !important; --shadow-lg:none !important; --sh:none !important;}
+.nh-tile[data-hue="lime"],.nh-row[data-hue="lime"]{--h:var(--ds-lime) !important;}
+.nh-tile[data-hue="green"],.nh-row[data-hue="green"]{--h:var(--ds-green) !important;}
+.nh-tile[data-hue="cyan"],.nh-row[data-hue="cyan"]{--h:var(--ds-cyan) !important;}
+.nh-tile[data-hue="violet"],.nh-row[data-hue="violet"]{--h:var(--ds-violet) !important;}
+.nh-tile[data-hue="amber"],.nh-row[data-hue="amber"]{--h:var(--ds-amber) !important;}/* ---------- پایه ---------- */
+
+
+html body { background:var(--ds-bg) !important; color:var(--ds-text) !important; -webkit-font-smoothing:antialiased !important;}
+html body *:focus-visible { outline:2px solid var(--ds-acc) !important; outline-offset:2px !important;}
+html body ::selection { background:color-mix(in srgb,var(--ds-acc) 35%,transparent) !important;}/* ---------- هدر: سیاه، باریک، بی‌نقش ---------- */
+
+
+html body .header {
+  background:var(--ds-head) !important; background-image:none !important; color:var(--ds-head-ink) !important;
+  border:0 !important; border-bottom:1px solid var(--ds-line) !important; border-radius:0 !important;
+  box-shadow:none !important; padding-top:max(10px, env(safe-area-inset-top)) !important; padding-bottom:10px !important;
+  min-height:0 !important; animation:none !important;}
+html body .header::before, html body .header::after { content:none !important; display:none !important;}
+html body.theme-dark .header { border-bottom-color:var(--ds-line) !important;}
+html body .header-inner { gap:12px !important; align-items:center !important; max-width:960px !important; margin-inline:auto !important; padding-inline:14px !important;}
+html body .logo-area { width:42px !important; height:42px !important; border-radius:13px !important; background:#000 !important;
+  border:1px solid var(--ds-glass-line) !important; box-shadow:inset 0 1px 0 var(--ds-edge) !important; overflow:hidden !important; padding:0 !important;}
+html body .logo-area::after { display:none !important;}
+html body .logo-area img { width:100% !important; height:100% !important; object-fit:contain !important;}
+html body .header-title { text-align:start !important;}
+html body .header-title h1 { color:var(--ds-head-ink) !important; font-size:17px !important; font-weight:800 !important; letter-spacing:0 !important; margin:0 !important; text-shadow:none !important;}
+html body .header-title .subtitle-fa { color:color-mix(in srgb,var(--ds-head-ink) 62%,transparent) !important; font-size:12px !important; margin:2px 0 0 !important;}
+html body .nav-toggle { width:42px !important; height:42px !important; border-radius:13px !important; background:transparent !important;
+  border:1px solid color-mix(in srgb,var(--ds-head-ink) 22%,transparent) !important; box-shadow:none !important;
+  display:inline-flex !important; flex-direction:column !important; gap:4px !important; align-items:center !important; justify-content:center !important; transition:background .2s, transform .15s !important;}
+html body .nav-toggle:active { transform:scale(.94) !important; background:color-mix(in srgb,var(--ds-head-ink) 10%,transparent) !important;}
+html body .nav-toggle span { display:block !important; width:18px !important; height:2px !important; border-radius:2px !important; background:var(--ds-head-ink) !important; transition:transform .25s, opacity .2s !important;}/* ---------- صفحه ---------- */
+
+
+html body .main { max-width:960px !important; margin-inline:auto !important; padding-bottom:150px !important;}
+html body .tab-content { padding-inline:2px !important;}/* ---------- کارت: بدون سایه، فقط مو-خط؛ عمق از نور لبهٔ بالا ---------- */
+
+
+html body .card {
+  background:var(--ds-surface) !important; background-image:none !important; color:var(--ds-text) !important;
+  border:1px solid var(--ds-line) !important; border-radius:16px !important; box-shadow:inset 0 1px 0 var(--ds-edge) !important;
+  backdrop-filter:none !important;}
+html body .card::before, html body .card::after { content:none !important;}
+html body .card > h3, html body .card > .card-title, html body .card h3.section-title {
+  display:flex !important; align-items:center !important; gap:9px !important; color:var(--ds-text) !important; font-size:15px !important; font-weight:800 !important;
+  letter-spacing:0 !important; text-shadow:none !important; margin:0 0 12px !important; background:none !important; border:0 !important; padding:0 !important;}
+html body .card > h3::before { content:"" !important; display:inline-block !important; width:3px !important; height:16px !important; border-radius:3px !important; background:var(--ds-acc) !important; flex:none !important;}
+html body .card > h3::after { content:none !important;}
+html body label, html body .lbl { color:var(--ds-muted) !important; font-weight:600 !important;}
+html body small, html body .muted, html body .hint { color:var(--ds-muted) !important;}/* ---------- دکمه‌ها ---------- */
+
+
+html body .btn, html body button.btn {
+  min-height:44px !important; border-radius:12px !important; font-weight:700 !important; letter-spacing:0 !important; box-shadow:none !important;
+  transition:transform .14s ease, background-color .2s ease, border-color .2s ease, filter .2s ease !important; text-shadow:none !important;}
+html body .btn:active { transform:scale(.97) !important;}
+html body .btn-sm { min-height:36px !important; border-radius:10px !important;}
+html body .btn-primary { background:var(--ds-acc) !important; background-image:none !important; color:var(--ds-acc-ink) !important; border:1px solid transparent !important;}
+html body .btn-primary:hover { filter:brightness(1.06) !important;}
+html body .btn-outline, html body .btn-ghost { background:transparent !important; color:var(--ds-text) !important; border:1px solid var(--ds-line-2) !important;}
+html body .btn-outline:hover { border-color:var(--ds-acc) !important;}
+html body .btn-danger { background:transparent !important; color:var(--ds-danger) !important; border:1px solid color-mix(in srgb,var(--ds-danger) 55%,transparent) !important;}/* ---------- فیلدها ---------- */
+
+
+html body input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]):not([type=range]),
+html body select, html body textarea {
+  background:var(--ds-field) !important; color:var(--ds-text) !important; border:1px solid var(--ds-line-2) !important;
+  border-radius:12px !important; min-height:44px !important; padding:10px 12px !important; box-shadow:none !important; font-family:inherit !important;
+  transition:border-color .2s, box-shadow .2s !important;}
+html body textarea { min-height:84px !important;}
+html body input::placeholder, html body textarea::placeholder { color:color-mix(in srgb,var(--ds-muted) 80%,transparent) !important;}
+html body input:focus, html body select:focus, html body textarea:focus {
+  border-color:var(--ds-acc) !important; box-shadow:0 0 0 3px color-mix(in srgb,var(--ds-acc) 20%,transparent) !important; outline:0 !important;}
+html body input[type=checkbox], html body input[type=radio] { width:20px !important; height:20px !important; min-height:0 !important; padding:0 !important;
+  accent-color:var(--ds-acc) !important; flex:none !important; border-radius:6px !important;}
+html body input[type=file] { color:var(--ds-muted) !important; font-size:13px !important;}/* ---------- نوار هشدار پشتیبان و جستجوی سراسری (کلاس‌های جدید در HTML) ---------- */
+
+
+html body .ds-banner { position:relative !important; overflow:hidden !important; margin:14px 14px 0 !important; padding:12px 16px !important; border-radius:14px !important; font-size:13px !important;
+  background:var(--ds-surface) !important; color:var(--ds-text) !important; border:1px solid var(--ds-line) !important;}
+html body .ds-banner::before { content:"" !important; position:absolute !important; inset-block:0 !important; inset-inline-start:0 !important; width:3px !important; background:var(--ds-warn) !important;}
+html body .ds-search { margin:14px 14px 0 !important; padding:0 !important; background:transparent !important; box-shadow:none !important; border-radius:0 !important;}
+html body .ds-search > div:first-child { gap:8px !important;}
+html body #uniResults { margin-top:10px !important;}/* ---------- صفحهٔ اصلی: کاشی‌ها = «نشان قفسه» ---------- */
+
+
+html body .nh { display:grid !important; gap:12px !important; margin:14px 12px 6px !important;}
+html body .nh-grid { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:12px !important;}
+html body .nh-tile {
+  position:relative !important; isolation:isolate !important; overflow:hidden !important; display:flex !important; flex-direction:column !important; align-items:flex-start !important; justify-content:space-between !important; gap:18px !important;
+  min-height:128px !important; padding:16px 16px 14px !important; text-align:start !important; cursor:pointer !important; color:var(--ds-text) !important;
+  background:
+    radial-gradient(130% 90% at 100% 0%, color-mix(in srgb,var(--h) calc(var(--ds-glow)*100%), transparent), transparent 62%),
+    var(--ds-surface) !important;
+  border:1px solid var(--ds-line) !important; border-radius:22px !important; box-shadow:inset 0 1px 0 var(--ds-edge) !important;
+  transition:transform .16s ease, border-color .25s ease !important;}
+html body .nh-tile::before { /* زبانهٔ برچسب قفسه */
+  content:""; position:absolute !important; inset-block-start:0 !important; inset-inline-start:30px !important; width:30px !important; height:4px !important; border-radius:0 0 4px 4px !important; background:var(--h) !important;}
+html body .nh-tile:active { transform:scale(.97) !important; border-color:color-mix(in srgb,var(--h) 60%,var(--ds-line)) !important;}
+html body .nh-tile .nh-ico, html body .nh-row .nh-ico {
+  display:grid !important; place-items:center !important; width:52px !important; height:52px !important; border-radius:16px !important; color:var(--h) !important;
+  background:color-mix(in srgb,var(--h) 13%,transparent) !important; border:1px solid color-mix(in srgb,var(--h) 30%,transparent) !important; box-shadow:none !important;}
+html body .nh-tile .nh-ico svg, html body .nh-row .nh-ico svg { width:28px !important; height:28px !important; stroke-width:1.7 !important;}
+html body .nh-t { font-size:15px !important; font-weight:800 !important; color:var(--ds-text) !important; line-height:1.4 !important;}
+html body .nh-row {
+  position:relative !important; display:flex !important; align-items:center !important; gap:14px !important; width:100% !important; padding:14px 16px !important; text-align:start !important; cursor:pointer !important; color:var(--ds-text) !important;
+  background:var(--ds-surface) !important; border:1px solid var(--ds-line) !important; border-radius:20px !important; box-shadow:inset 0 1px 0 var(--ds-edge) !important;
+  transition:transform .16s ease, border-color .25s ease !important;}
+html body .nh-row::before { content:"" !important; position:absolute !important; inset-block:14px !important; inset-inline-start:0 !important; width:3px !important; border-radius:3px !important; background:var(--h) !important;}
+html body .nh-row:active { transform:scale(.985) !important;}
+html body .nh-row .nh-ico { width:46px !important; height:46px !important; border-radius:14px !important;}
+html body .nh-row .nh-t { flex:1 !important;}
+html body .nh-go { color:var(--ds-muted) !important; display:grid !important; place-items:center !important;}
+html body .nh-go svg { width:20px !important; height:20px !important;}
+html body .nh-more > summary { color:var(--ds-muted) !important; font-weight:700 !important; padding:12px 4px !important; cursor:pointer !important; list-style:none !important; display:flex !important; align-items:center !important; gap:8px !important;}
+html body .nh-more > summary::-webkit-details-marker { display:none !important;}
+html body .nh-more > summary::before { content:"" !important; width:8px !important; height:8px !important; border-inline-end:2px solid currentColor !important; border-bottom:2px solid currentColor !important; transform:rotate(45deg) !important; transition:transform .2s !important; margin-inline-end:4px !important;}
+html body .nh-more > summary::after { content:none !important;}
+html body .nh-more[open] > summary::before { transform:rotate(-135deg) !important;}/* ---------- کارت «کار امروز»: عددها بدون کادر، جداکنندهٔ مو-خط ---------- */
+
+
+html body .card:has(> .ds-grid) { padding:14px 14px 12px !important; margin:10px 12px 0 !important;}
+html body .ds-grid { display:grid !important; grid-template-columns:repeat(3,1fr) !important; gap:0 !important; margin:0 0 10px !important;}
+html body .ds-cell { background:transparent !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; min-height:0 !important;
+  padding:2px 6px !important; text-align:center !important;}
+html body .ds-cell + .ds-cell { border-inline-start:1px solid var(--ds-line) !important;}
+html body .ds-cell .v { color:var(--ds-text) !important; font-size:22px !important; font-weight:800 !important; line-height:1.2 !important; font-variant-numeric:tabular-nums !important; text-shadow:none !important;}
+html body .ds-cell .l { color:var(--ds-muted) !important; font-size:11px !important; font-weight:600 !important;}
+html body .ds-msg { background:transparent !important; border:0 !important; border-top:1px solid var(--ds-line) !important; border-radius:0 !important;
+  color:var(--ds-muted) !important; font-size:12.5px !important; font-weight:600 !important; padding:10px 2px 0 !important; text-align:start !important;}/* بنر فصل: یک خط ساده، نه جعبهٔ رنگی */
+
+
+html body #seasonBanner:not(:empty) { background:transparent !important; border:0 !important; border-inline-start:3px solid var(--ds-acc) !important; border-radius:0 !important;
+  color:var(--ds-muted) !important; padding:4px 12px !important; margin:14px 12px 0 !important; font-size:13px !important; box-shadow:none !important;}/* آیکون عنوان کارت‌ها (جایگزین ایموجی) */
+
+
+html body .card > h3 .ds-ic { display:grid !important; place-items:center !important; width:30px !important; height:30px !important; flex:none !important; border-radius:10px !important; color:var(--ds-acc) !important;
+  background:color-mix(in srgb,var(--ds-acc) 13%,transparent) !important; border:1px solid color-mix(in srgb,var(--ds-acc) 28%,transparent) !important;}
+html body .card > h3 .ds-ic svg { width:17px !important; height:17px !important;}
+html body .card > h3:has(.ds-ic)::before { display:none !important;}
+html body .ds-cell::before, html body .ds-cell::after { content:none !important; display:none !important;}
+html body .ds-cam { display:block !important; margin:auto !important;}
+html body .ds-search .btn { min-width:48px !important; padding:0 !important; display:grid !important; place-items:center !important;}/* ردیف‌های کار امروز (شمارنده‌ها) */
+
+
+html body .tq-grid { gap:8px !important;}
+html body .tq-card { background:var(--ds-surface-2) !important; border:1px solid var(--ds-line) !important; border-radius:14px !important; box-shadow:none !important; padding:12px 8px !important; text-align:center !important; transition:transform .15s, border-color .2s !important;}
+html body .tq-card:active { transform:scale(.97) !important;}
+html body .tq-card .n { color:var(--ds-text) !important; font-size:22px !important; font-weight:800 !important; font-variant-numeric:tabular-nums !important;}
+html body .tq-card .l { color:var(--ds-muted) !important; font-size:11px !important; font-weight:600 !important;}
+html body .tq-card.warn { border-color:color-mix(in srgb,var(--ds-warn) 55%,var(--ds-line)) !important;}
+html body .tq-card.warn .n { color:var(--ds-warn) !important;}
+html body .tq-card.danger { border-color:color-mix(in srgb,var(--ds-danger) 55%,var(--ds-line)) !important;}
+html body .tq-card.danger .n { color:var(--ds-danger) !important;}
+html body .tq-card.ok .n { color:var(--ds-acc) !important;}/* تنظیمات: آکاردئون‌های مرتب به‌جای جعبه‌های سبز */
+
+
+html body .settings-group-title { background:transparent !important; border:0 !important; box-shadow:none !important; border-radius:0 !important; color:var(--ds-muted) !important; font-size:12.5px !important; font-weight:700 !important;
+  letter-spacing:0 !important; padding:20px 6px 6px !important; margin:0 !important; text-transform:none !important;}
+html body .settings-hint, html body .settings-group-note { color:var(--ds-muted) !important; font-size:12px !important; background:transparent !important; border:0 !important;}
+html body .card.fold { padding:0 !important; overflow:hidden !important;}
+html body .card.fold > h3.foldHead { display:flex !important; align-items:center !important; justify-content:space-between !important; gap:10px !important; margin:0 !important; padding:15px 16px !important; cursor:pointer !important;
+  font-size:14.5px !important; font-weight:700 !important; color:var(--ds-text) !important; background:transparent !important; border:0 !important;}
+html body .card.fold > h3.foldHead::before { display:none !important;}
+html body .card.fold > h3.foldHead .ds-ic { display:none !important;}
+html body .card.fold > h3.foldHead::after { content:"" !important; display:block !important; width:8px !important; height:8px !important; flex:none !important; border-inline-end:2px solid var(--ds-muted) !important; border-bottom:2px solid var(--ds-muted) !important;
+  transform:rotate(45deg) !important; transition:transform .22s ease !important; position:static !important; background:none !important;}
+html body .card.fold:not([data-folded="1"]) > h3.foldHead::after { transform:rotate(-135deg) !important;}
+html body .card.fold:not([data-folded="1"]) > h3.foldHead { border-bottom:1px solid var(--ds-line) !important;}
+html body .card.fold > :not(h3) { margin-inline:16px !important; max-width:calc(100% - 32px) !important;}
+html body .card.fold > :not(h3):last-child { margin-bottom:16px !important;}
+html body .card.fold > h3.foldHead + * { margin-top:14px !important;}
+html body .settings-search input { margin-top:6px !important;}
+html body .ds-mic { display:block !important; margin:auto !important;}
+
+html body .settings-search { background:transparent !important; border:0 !important; box-shadow:none !important; padding-inline:2px !important;}
+html body input[type=file]::file-selector-button { font:inherit !important; font-weight:700 !important; margin-inline-end:10px !important; padding:8px 14px !important; border-radius:10px !important; cursor:pointer !important;
+  background:transparent !important; color:var(--ds-text) !important; border:1px solid var(--ds-line-2) !important;}
+html body #pwaInstallBtn { left:auto !important;}/* وقتی پنجره باز است، دکمه‌های شناور روی آن نمی‌افتند */
+
+html body:has(.modal-overlay.show) #aiFab, html body:has(.modal-overlay.show) #pwaInstallBtn { opacity:0 !important; pointer-events:none !important;}/* ---------- جدول‌ها ---------- */
+
+html body .table-wrap { border:1px solid var(--ds-line) !important; border-radius:14px !important; background:var(--ds-surface) !important; box-shadow:none !important;}
+html body table { border-collapse:separate !important; border-spacing:0 !important;}
+html body th { background:var(--ds-surface-2) !important; color:var(--ds-muted) !important; font-size:12px !important; font-weight:700 !important;
+  letter-spacing:0 !important; text-transform:none !important; border-bottom:1px solid var(--ds-line) !important;}
+html body td { color:var(--ds-text) !important; border-bottom:1px solid var(--ds-line) !important; background:transparent !important;}
+html body tbody tr:last-child td { border-bottom:0 !important;}/* ---------- چیپ‌ها و نشان‌ها ---------- */
+
+
+html body .chip { background:transparent !important; color:var(--ds-text) !important; border:1px solid var(--ds-line-2) !important; border-radius:999px !important;
+  box-shadow:none !important; font-weight:600 !important; transition:background-color .2s, border-color .2s !important;}
+html body .chip.active, html body .chip.on, html body .chip[aria-pressed="true"] {
+  background:color-mix(in srgb,var(--ds-acc) 16%,transparent) !important; border-color:var(--ds-acc) !important; color:var(--ds-acc) !important;}/* ---------- شناورها: دستیار و نصب برنامه = شیشه ---------- */
+
+
+html body #aiFab, html body #pwaInstallBtn, html body #installBtn, html body .install-btn, html body button[data-install] {
+  background:var(--ds-glass) !important; background-image:none !important; color:var(--ds-text) !important;
+  -webkit-backdrop-filter:blur(16px) saturate(1.5) !important; backdrop-filter:blur(16px) saturate(1.5) !important;
+  border:1px solid var(--ds-glass-line) !important; border-radius:999px !important; box-shadow:0 8px 24px rgba(0,0,0,.28) !important;
+  min-height:44px !important; padding:0 16px !important; font-weight:700 !important; font-size:13px !important;}
+html body #aiFab svg { color:var(--ds-acc) !important;}/* ---------- منوی برنامه (همبرگر) ---------- */
+
+
+html body .bottom-nav {
+  background:var(--ds-glass) !important; background-image:none !important; border:1px solid var(--ds-glass-line) !important; border-radius:22px !important;
+  -webkit-backdrop-filter:blur(22px) saturate(1.6) !important; backdrop-filter:blur(22px) saturate(1.6) !important; box-shadow:0 18px 48px rgba(0,0,0,.4) !important;}
+html body .bottom-nav .nav-btn { background:transparent !important; color:var(--ds-text) !important; border:0 !important; border-radius:14px !important; box-shadow:none !important; font-weight:700 !important; transition:background-color .2s !important;}
+html body .bottom-nav .nav-btn:active { background:color-mix(in srgb,var(--ds-text) 8%,transparent) !important;}
+html body .bottom-nav .nav-btn .nav-ico { background:transparent !important; border:0 !important; color:var(--ds-muted) !important; box-shadow:none !important;}
+html body .bottom-nav .nav-btn.active { background:color-mix(in srgb,var(--ds-acc) 14%,transparent) !important; color:var(--ds-acc) !important;}
+html body .bottom-nav .nav-btn.active .nav-ico, html body .bottom-nav .nav-btn.active .nav-lbl { color:var(--ds-acc) !important; background:transparent !important;}
+html body .bottom-nav .nav-btn.active::before, html body .bottom-nav .nav-btn.active::after { background:var(--ds-acc) !important;}/* ---------- پنجره‌ها و پیام‌ها ---------- */
+
+
+html body .modal-overlay { background:rgba(0,0,0,.62) !important; -webkit-backdrop-filter:blur(6px) !important; backdrop-filter:blur(6px) !important;}
+html body .modal { background:var(--ds-surface) !important; color:var(--ds-text) !important; border:1px solid var(--ds-line-2) !important; border-radius:22px !important; box-shadow:0 24px 64px rgba(0,0,0,.5) !important;}
+html body .toast { background:var(--ds-glass) !important; color:var(--ds-text) !important; border:1px solid var(--ds-glass-line) !important; border-radius:999px !important;
+  -webkit-backdrop-filter:blur(16px) !important; backdrop-filter:blur(16px) !important; box-shadow:0 10px 30px rgba(0,0,0,.35) !important; font-weight:700 !important;}/* ---------- ورود مدیر ---------- */
+
+
+html body #cloudPanel { max-width:440px !important; margin:max(32px,env(safe-area-inset-top)) auto 0 !important; padding:22px 18px !important; border-radius:24px !important;
+  background:var(--ds-surface) !important; background-image:none !important; border:1px solid var(--ds-line) !important; box-shadow:inset 0 1px 0 var(--ds-edge) !important;}
+html body .cloud-login-brand { display:flex !important; flex-direction:column !important; align-items:center !important; gap:12px !important; margin-bottom:18px !important; text-align:center !important;}
+html body .cloud-login-brand img { width:72px !important; height:72px !important; border-radius:20px !important; background:#000 !important; border:1px solid var(--ds-glass-line) !important; object-fit:contain !important;}
+html body .cloud-login-brand strong { color:var(--ds-text) !important; font-size:17px !important; font-weight:800 !important;}
+html body .cloud-row:not([style*="display:none"]):not([style*="display: none"]) { display:flex !important; flex-direction:column !important; gap:10px !important;}
+html body #cloudLoginBtn { min-height:48px !important; font-size:14px !important; border-radius:14px !important; background:var(--ds-acc) !important; background-image:none !important; color:var(--ds-acc-ink) !important; font-weight:800 !important; border:0 !important;}
+html body #cloudStatus { margin-top:12px !important; color:var(--ds-muted) !important; font-size:12.5px !important; background:transparent !important; border:0 !important; border-top:1px solid var(--ds-line) !important; border-radius:0 !important; padding:12px 2px 0 !important;}/* ---------- پایین صفحه ---------- */
+
+
+html body .app-footer .fbrand { color:var(--ds-muted) !important;}
+html body .app-footer, html body .footer { background:transparent !important; color:var(--ds-muted) !important; font-size:12px !important;}/* ---------- حرکت: یک ورود هماهنگ برای صفحهٔ اصلی ---------- */
+
+
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes ds-rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  html body .tab-content.active .nh-tile, html body .tab-content.active .nh-row, html body .tab-content.active .card:has(> .ds-grid) {
+    animation:ds-rise .5s cubic-bezier(.2,.7,.2,1) both !important;}
+  html body .tab-content.active .card:has(> .ds-grid) { animation-delay:.02s !important;}
+  html body .tab-content.active .nh-tile:nth-child(1) { animation-delay:.08s !important;}
+  html body .tab-content.active .nh-tile:nth-child(2) { animation-delay:.14s !important;}
+  html body .tab-content.active .nh-tile:nth-child(3) { animation-delay:.20s !important;}
+  html body .tab-content.active .nh-tile:nth-child(4) { animation-delay:.26s !important;}
+  html body .tab-content.active .nh-row { animation-delay:.32s !important;}
+}
+@media (prefers-reduced-motion:reduce) { html body * { animation:none !important; transition:none !important;} }/* ---------- تبلت و صفحه‌های بزرگ‌تر ---------- */
+
+
+@media (min-width:720px) {
+  html body .nh { margin-inline:16px !important;}
+  html body .nh-grid { grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:14px !important;}
+  html body .nh-tile { min-height:156px !important;}
+  html body .card:has(> .ds-grid) { margin-inline:16px !important;}
+  html body .ds-search, html body .ds-banner { margin-inline:18px !important;}
+}
+@media (max-width:359px) { html body .nh-tile { min-height:116px !important; padding:14px 12px 12px !important;} html body .nh-t { font-size:14px !important;} }
+
+}/* @media screen */ 
+}/* @layer ds */ 

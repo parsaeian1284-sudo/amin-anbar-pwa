@@ -1048,7 +1048,7 @@
     b.className = 'voice-fab';
     b.type = 'button';
     b.title = 'فرمان صوتی';
-    b.textContent = '🎤';
+    b.innerHTML = '<svg class="ds-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>';
     b.onclick = () => voiceCommand();
     document.body.appendChild(b);
   }
@@ -1792,44 +1792,63 @@
   });
 })();
 
-/* --- addon: UI polish icons on cards --- */
+/* --- addon: UI polish icons on cards (v5.18: یک خانوادهٔ آیکون SVG یکدست به‌جای ایموجی) --- */
 (function () {
-  const TITLE_ICON = {
-    'کار امروز': '📋',
-    'راهنمای جایگاه': '🧭',
-    'نقشه جایگاه': '🗺️',
-    'ورود فایل': '📥',
-    'حواله ورودی': '📦',
-    'افزودن کالای دستی': '➕',
-    'موجودی': '📊',
-    'حواله خروجی': '📝',
-    'حواله جدید': '📝',
-    'بارگیری': '🚚',
-    'نمایش': '🎨',
-    'لینک عمومی': '🔗',
-    'قفل عملیات': '🔐',
-    'اتصال آنلاین': '☁️',
-    'تنظیمات': '⚙️',
-    'پشتیبان': '💾',
-    'حداقل موجودی': '⚠️',
-    'دفترچه': '📒',
-    'راننده': '🚛'
+  const P = {
+    clipboard: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9.5 4h5v2.5h-5zM9 13.5l2 2 4-4"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+    map: '<path d="M9 4L3 6.5v13L9 17l6 3 6-2.5v-13L15 7zM9 4v13M15 7v13"/>',
+    download: '<path d="M12 4v10M8 10.5l4 4 4-4"/><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/>',
+    box: '<path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    home: '<path d="M3 9.5L12 4l9 5.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M9 21V12h6v9"/>',
+    doc: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 8v8M8 12h8"/>',
+    truck: '<path d="M3 17h13l3-7H7l-1.5 4"/><circle cx="7.5" cy="19.5" r="1.5"/><circle cx="15.5" cy="19.5" r="1.5"/><path d="M16 10V6h3"/>',
+    sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+    cloud: '<path d="M7 18a4 4 0 01-.5-7.97A5.5 5.5 0 0117 8.5 4.5 4.5 0 0117.5 18z"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+    save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+    alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.4v.1"/>',
+    book: '<path d="M6 4h12v16H6z"/><path d="M10 8h5M10 12h5"/>',
+    user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0114 0"/>'
   };
+  /* ترتیب مهم است: عنوان‌های خاص‌تر قبل از عمومی‌ترها */
+  const TITLE_ICON = [
+    ['حداقل موجودی', 'alert'], ['کار امروز', 'clipboard'], ['راهنمای جایگاه', 'compass'], ['نقشه', 'map'],
+    ['ورود فایل', 'download'], ['حواله ورودی', 'box'], ['افزودن کالای دستی', 'plus'], ['موجودی', 'home'],
+    ['حواله خروجی', 'doc'], ['حواله جدید', 'doc'], ['بارگیری', 'truck'], ['نمایش', 'sliders'], ['ظاهر', 'sliders'], ['فونت', 'sliders'],
+    ['لینک عمومی', 'link'], ['قفل عملیات', 'lock'], ['اتصال آنلاین', 'cloud'], ['تنظیمات', 'gear'], ['پشتیبان', 'save'],
+    ['دفترچه', 'book'], ['راننده', 'user']
+  ];
+  const svg = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[k] + '</svg>';
+
+  const LEAD = /^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\uFE0F\s]+/u;
+  function stripLeadEmoji(root) {
+    (root || document).querySelectorAll('.settings-group-title, .card > h3, .nh-more > summary, .chip').forEach(el => {
+      const n = [...el.childNodes].find(x => x.nodeType === 3 && x.nodeValue.trim());
+      if (n && LEAD.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(LEAD, '');
+    });
+  }
 
   function decorateCardTitles(root) {
     (root || document).querySelectorAll('.card > h3').forEach(h => {
       if (h.dataset.iconized) return;
       const text = (h.textContent || '').trim();
-      for (const [key, icon] of Object.entries(TITLE_ICON)) {
+      const clean = text.replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\uFE0F\s]+/u, '');
+      for (const [key, icon] of TITLE_ICON) {
         if (text.includes(key)) {
-          // remove leading emoji if already present
-          const clean = text.replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\s]+/u, '');
-          h.textContent = icon + ' ' + clean;
+          h.textContent = clean;
+          h.insertAdjacentHTML('afterbegin', '<span class="ds-ic">' + svg(icon) + '</span>');
           h.dataset.iconized = '1';
-          break;
+          return;
         }
       }
+      if (clean !== text) { h.textContent = clean; }   /* ایموجی بدون آیکون هم‌ردیف حذف شود */
+      h.dataset.iconized = '1';
     });
+    stripLeadEmoji(root);
   }
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -2150,7 +2169,7 @@
 
     const fa = (n) => (typeof faNum === 'function' ? faNum(n, 0) : String(n));
     box.innerHTML =
-      '<h3>⭐ کار امروز انبار</h3>' +
+      '<h3>کار امروز انبار</h3>' +
       '<div class="ds-grid">' +
       '<div class="ds-cell"><div class="v">' + fa(c.loadedCartons) + '</div><div class="l">کارتن بارگیری</div></div>' +
       '<div class="ds-cell"><div class="v">' + fa(c.todayOut) + '</div><div class="l">حواله امروز</div></div>' +

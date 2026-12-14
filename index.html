@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
-  <meta name="apple-mobile-web-app-title" content="انبار امین v5.17.6" />
+  <meta name="apple-mobile-web-app-title" content="انبار امین v5.18.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="application-name" content="انبار امین" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>انبار کاشی امین میبد · v5.17.6</title>
+  <title>انبار کاشی امین میبد · v5.18.0</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
@@ -18,6 +18,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" referrerpolicy="no-referrer" />
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./design.css" />
 <style id="themeUiCss">
 /* v5.8.0 — تنظیمات رنگ و فونت بخش‌ها: همه با var() خوانده می‌شوند */
 :root { --sec-head-bg: #FFFFFF; --sec-head-tx: #0F5F37; --card-bg: #FFFFFF; --card-tx: #0C0C0C; --nav-tx: #373737; --nav-bg: #FFFFFF; --nav-on: #0E8F4F; --bar-bg: #FFFFFF; --bar-tx: #373737; --bar-on: #0E8F4F; --load-bg: #0E8F4F; --load-tx: #FFFFFF; --footer-tx: #7E7E7E; --footer-bg: transparent; --footer-size: 12px; }
@@ -103,12 +104,12 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
 
   <div class="main" id="main">
     <!-- ========== TAB: موجودی ========== -->
-    <div id="backupBanner" style="display:none;background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 12px;font-size:13px">
+    <div id="backupBanner" class="ds-banner" style="display:none">
       <div>وقت پشتیبان هفتگی است. اطلاعات فقط روی همین گوشی ذخیره می‌شود.</div>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="backupJSON()">پشتیبان بگیر</button><button class="btn btn-outline btn-sm" onclick="hideBackupBanner()">بعداً</button></div>
     </div>
-    <div style="margin:10px 12px;background:#fff;border-radius:10px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)">
-      <div style="display:flex;gap:6px"><input id="uniSearch" placeholder="جستجو: کالا، کد، سایز، مشتری، شماره حواله، همکار" oninput="runUniSearch()" style="flex:1" /><button type="button" class="btn btn-outline btn-sm" onclick="openScanner()" title="اسکن بارکد کالا">📷</button><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('uniSearch', runUniSearch)">🎤</button></div>
+    <div class="ds-search">
+      <div style="display:flex;gap:6px"><input id="uniSearch" placeholder="جستجو: کالا، کد، سایز، مشتری، شماره حواله، همکار" oninput="runUniSearch()" style="flex:1" /><button type="button" class="btn btn-outline btn-sm" onclick="openScanner()" title="اسکن بارکد کالا"><svg class="ds-cam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="22" height="22"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('uniSearch', runUniSearch)"><svg class="ds-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></button></div>
       <div id="uniResults" style="margin-top:8px"></div>
     </div>
     <div class="tab-content active" id="tab-inventory">
@@ -123,7 +124,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
         <button type="button" class="nh-row" data-hue="violet" onclick="switchTab('daily')"><span class="nh-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-5"/><path d="M12 16V8"/><path d="M16 16v-3"/></svg></span><span class="nh-t">گزارش روزانه</span><span class="nh-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></span></button>
       </nav>
       <details class="nh-more"><summary>ابزارهای بیشتر انبار</summary>
-      <div class="card"><h3>🧭 راهنمای جایگاه</h3><div style="display:flex;gap:6px"><input id="locSearch" placeholder="اسم یا کد کالا را بنویسید" style="flex:1"><button class="btn btn-primary" onclick="showLocationGuide()">بیاب!</button></div><div id="locGuideOut" style="margin-top:8px"></div></div>
+      <div class="card"><h3>راهنمای جایگاه</h3><div style="display:flex;gap:6px"><input id="locSearch" placeholder="اسم یا کد کالا را بنویسید" style="flex:1"><button class="btn btn-primary" onclick="showLocationGuide()">بیاب!</button></div><div id="locGuideOut" style="margin-top:8px"></div></div>
       <div class="card"><h3>نقشه جایگاه</h3><div style="font-size:12px;color:var(--muted);margin-bottom:6px">هر کادر یک جایگاه است؛ پررنگ‌تر یعنی متراژ بیشتر.</div><button class="btn btn-outline btn-block" onclick="document.getElementById('locMap').innerHTML=locationMapHtml()">نمایش نقشه جایگاه</button><div id="locMap" style="margin-top:8px"></div></div>
 
       <div class="card">
@@ -140,7 +141,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
           <div><label>تاریخ ورود</label><input id="inDate" type="date" onchange="updateInDateLabel()" /><div id="inDateLabel" style="font-size:12px;color:var(--navy);font-weight:600"></div></div>
         </div>
         <div class="row">
-          <div><label>شرکت / تأمین‌کننده</label><div style="display:flex;gap:6px"><input id="inSupplier" placeholder="مثلاً کاشی امین" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('inSupplier')">🎤</button></div></div>
+          <div><label>شرکت / تأمین‌کننده</label><div style="display:flex;gap:6px"><input id="inSupplier" placeholder="مثلاً کاشی امین" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('inSupplier')"><svg class="ds-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></button></div></div>
           <div><label>راننده و ماشین (رسید ورودی)</label><input id="inDriver" placeholder="نام راننده، ماشین، پلاک" /></div>
           <div><label>توضیح</label><input id="inNotes" placeholder="اختیاری" /></div>
         </div>
@@ -186,7 +187,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
       </details>
       <div class="card">
         <div class="search-bar">
-          <div style="display:flex;gap:6px"><input id="invSearch" placeholder="جستجو: کد، نام، سایز، جایگاه..." oninput="renderInventory()" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('invSearch', renderInventory)">🎤</button></div>
+          <div style="display:flex;gap:6px"><input id="invSearch" placeholder="جستجو: کد، نام، سایز، جایگاه..." oninput="renderInventory()" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('invSearch', renderInventory)"><svg class="ds-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></button></div>
           <div class="filter-chips" id="brandFilters"></div>
           <div class="filter-chips" id="invArchiveFilters" aria-label="فیلتر بایگانی کالا"></div>
         </div>
@@ -217,7 +218,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
       <div class="card">
         <h3>حواله خروجی جدید</h3>
         <div class="row">
-          <div><label>شماره حواله *</label><div style="display:flex;gap:6px"><input id="wbNo" placeholder="شماره یکتا" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('wbNo')">🎤</button></div></div>
+          <div><label>شماره حواله *</label><div style="display:flex;gap:6px"><input id="wbNo" placeholder="شماره یکتا" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('wbNo')"><svg class="ds-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></button></div></div>
           <div>
             <label for="wbDateShamsi">تاریخ حواله (شمسی؛ نمونه: 1405/09/15)</label>
             <input id="wbDateShamsi" type="text" lang="en-US" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="1405/09/15" oninput="updateWbDateFromShamsi_()" onblur="updateWbDateLabel()" />
@@ -228,11 +229,11 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
           </div>
         </div>
         <div class="row">
-          <div><label>نام مشتری *</label><div style="display:flex;gap:6px"><input id="wbCustomer" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('wbCustomer')">🎤</button></div></div>
+          <div><label>نام مشتری *</label><div style="display:flex;gap:6px"><input id="wbCustomer" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('wbCustomer')"><svg class="ds-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></button></div></div>
           <div><label>تماس مشتری</label><input id="wbPhone" type="tel" /></div>
         </div>
         <div class="row">
-          <div><label>شهر مقصد</label><div style="display:flex;gap:6px"><input id="wbCity" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('wbCity')">🎤</button></div></div>
+          <div><label>شهر مقصد</label><div style="display:flex;gap:6px"><input id="wbCity" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('wbCity')"><svg class="ds-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></button></div></div>
           <div><label>همکار / پخش‌کننده</label><input id="wbColleague" list="colleagueList" /></div>
         </div>
         <datalist id="colleagueList"></datalist>
@@ -380,7 +381,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
 
       <div id="more-whmap" class="more-part" style="display:none">
         <div class="card">
-          <h3>🗺️ نقشه انبار (۷۰ × ۳۰ متر)</h3>
+          <h3>نقشه انبار (۷۰ × ۳۰ متر)</h3>
           <div style="font-size:11px;color:var(--muted);margin-bottom:6px">شش ردیف A، BR، BL، CR، CL و D؛ هر ردیف ۱۰ قسمت. جایگاه کالا را در «ویرایش کالا» یا همین‌جا به شکل A1 یا BR10 بنویسید؛ نقشه خودکار به‌روز می‌شود.</div>
           <div style="display:flex;gap:6px"><input id="whSearch" placeholder="جستجوی کالا روی نقشه" oninput="whOnSearch()" style="flex:1"><button class="btn btn-outline" onclick="whClearHl()">پاک</button></div>
           <div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-outline" style="flex:1" onclick="whToggleOrient()">چرخش نقشه ⟳</button><button class="btn btn-outline" style="flex:1" onclick="whToggleMirror()">برعکس چپ و راست ⇄</button></div>
@@ -509,7 +510,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
        <div class="card"><h3>لحن برنامه</h3><button id="toneBtn" class="btn btn-outline btn-block" onclick="toggleTone()">لحن دوستانه / رسمی</button><div style="font-size:11px;color:var(--muted);margin-top:4px">حالت دوستانه پیام‌ها را گرم‌تر و شاد می‌کند.</div></div>
        <div class="card"><h3>نمایش</h3><button id="themeBtn" class="btn btn-outline btn-block" onclick="toggleTheme()">حالت شب / روز</button><div style="font-size:11px;color:var(--muted);margin-top:4px">تم فیروزه‌ای در حالت شب فعال است.</div></div>
       <div class="card settings-card" id="fontColorCard">
-        <h3>🔤 فونت برنامه و فونت چاپ</h3>
+        <h3>فونت برنامه و فونت چاپ</h3>
         <p class="settings-group-note">تنظیمات خوانایی در یک جدول جمع شده‌اند. رنگ‌های متعدد بخش‌ها حذف شده و ظاهر برنامه از تم اصلی پیروی می‌کند.</p>
         <div class="settings-table-wrap"><table class="settings-table"><tbody>
           <tr><th colspan="2">نمایش داخل برنامه</th></tr>
@@ -531,7 +532,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
       </div>
 
       <div class="card settings-card compact-theme-card" id="themePartsCard">
-        <h3>🎨 ظاهر بخش‌ها</h3>
+        <h3>ظاهر بخش‌ها</h3>
         <p class="settings-group-note">رنگ کارت‌ها، منو، نوارها و فوتر از پالت اصلی برنامه می‌آید تا ظاهر یکدست بماند. تنظیمات رنگی قدیمی برای سازگاری نگه داشته شده‌اند اما در این صفحه نمایش داده نمی‌شوند.</p>
         <button class="btn btn-outline btn-block" onclick="resetThemeParts()">بازگردانی ظاهر استاندارد</button>
         <div class="legacy-settings" style="display:none !important" aria-hidden="true">

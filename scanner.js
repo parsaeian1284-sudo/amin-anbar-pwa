@@ -48,7 +48,7 @@
     overlay_.id = 'scanOverlay';
     overlay_.innerHTML =
       '<div class="scan-head">' +
-        '<b>📷 اسکن کد کالا</b>' +
+        '<b>اسکن کد کالا</b>' +
         '<div style="display:flex;gap:8px">' +
           '<button type="button" class="scan-torch" id="scanTorch" title="چراغ">⚡</button>' +
           '<button type="button" class="scan-close" id="scanClose" title="بستن">✕</button>' +
