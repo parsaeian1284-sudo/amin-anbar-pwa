@@ -280,7 +280,7 @@
           '</div>' +
           '<div class="ai-msgs" id="aiMsgs"></div>' +
           '<form class="ai-bar" id="aiForm">' +
-            '<button type="button" class="ai-mic-btn" id="aiMicBtn" title="دستور صوتی فارسی" aria-label="ورود صوتی">🎤</button>' +
+            '<button type="button" class="ai-mic-btn" id="aiMicBtn" title="دستور صوتی فارسی" aria-label="ورود صوتی"><svg class="ds-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></button>' +
             '<button type="button" class="ai-mic-btn" id="aiImgBtn" title="خواندن عکس حواله با Gemini" aria-label="خواندن عکس حواله">📷</button>' +
             '<input type="file" id="aiImgInput" accept="image/jpeg,image/png,image/webp,image/*" style="display:none" />' +
             '<input id="aiInput" type="text" autocomplete="off" placeholder="مثلاً: آبادیس درجه 1 چقدره؟ یا حواله جدید..." />' +

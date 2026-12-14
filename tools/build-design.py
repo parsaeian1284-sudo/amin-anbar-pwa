@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""tools/design.src.css  ->  design.css
+در لایهٔ @layer ds هر تعریف باید !important باشد تا بر قانون‌های !important قدیمی غلبه کند
+(در لایه‌ها اولویت !important برعکس می‌شود). این اسکریپت آن را خودکار اضافه می‌کند.
+اجرا:  python3 tools/build-design.py"""
+import re, pathlib
+root = pathlib.Path(__file__).resolve().parent.parent
+src = (root / 'tools' / 'design.src.css').read_text(encoding='utf8')
+
+def split_decls(body):
+    out, cur, depth = [], '', 0
+    for ch in body:
+        if ch == '(':
+            depth += 1
+        elif ch == ')':
+            depth -= 1
+        if ch == ';' and depth == 0:
+            out.append(cur); cur = ''
+        else:
+            cur += ch
+    if cur.strip():
+        out.append(cur)
+    return out
+
+def fix_block(body):
+    parts = []
+    for d in split_decls(body):
+        s = d.strip()
+        if not s:
+            continue
+        if '!important' in s or s.startswith('/*') or ':' not in s:
+            parts.append(d.rstrip())
+        else:
+            parts.append(d.rstrip() + ' !important')
+    return ';'.join(parts) + (';' if parts else '')
+
+res, i, n = [], 0, len(src)
+stack = []           # '{' kinds: 'at' (container) or 'rule' or 'kf'
+buf = ''
+while i < n:
+    ch = src[i]
+    if src.startswith('/*', i):
+        j = src.index('*/', i) + 2
+        res.append(src[i:j]); i = j; continue
+    if ch == '{':
+        head = buf; buf = ''
+        h = head.strip()
+        if h.startswith('@keyframes'):
+            kind = 'kf'
+        elif h.startswith('@'):
+            kind = 'at'
+        else:
+            kind = 'rule'
+        res.append(head + '{')
+        stack.append(kind)
+        if kind in ('rule',):
+            # read declarations until matching '}'
+            depth, j = 1, i + 1
+            while depth:
+                if src[j] == '{': depth += 1
+                elif src[j] == '}': depth -= 1
+                j += 1
+            body = src[i+1:j-1]
+            res.append(fix_block(body) + '}')
+            stack.pop(); i = j; continue
+        if kind == 'kf':
+            depth, j = 1, i + 1
+            while depth:
+                if src[j] == '{': depth += 1
+                elif src[j] == '}': depth -= 1
+                j += 1
+            res.append(src[i+1:j]); stack.pop(); i = j; continue
+        i += 1; continue
+    if ch == '}':
+        res.append(buf + '}'); buf = ''; stack.pop(); i += 1; continue
+    buf += ch; i += 1
+res.append(buf)
+out = ''.join(res)
+(root / 'design.css').write_text(out, encoding='utf8')
+print('design.css written:', len(out), 'bytes;', out.count('!important'), 'important declarations')
