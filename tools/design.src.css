@@ -71,6 +71,15 @@ html body .nav-toggle { width:42px; height:42px; border-radius:13px; background:
 html body .nav-toggle:active { transform:scale(.94); background:color-mix(in srgb,var(--ds-head-ink) 10%,transparent); }
 html body .nav-toggle span { display:block; width:18px; height:2px; border-radius:2px; background:var(--ds-head-ink); transition:transform .25s, opacity .2s; }
 
+/* دکمهٔ برگشت */
+html body .nav-back[hidden] { display:none; }
+html body .nav-back { width:42px; height:42px; border-radius:13px; background:transparent; color:var(--ds-head-ink); padding:0; cursor:pointer;
+  border:1px solid color-mix(in srgb,var(--ds-head-ink) 22%,transparent); box-shadow:none; flex:none;
+  display:inline-flex; align-items:center; justify-content:center; transition:background .2s, transform .15s; }
+html body .nav-back:not([hidden]) { display:inline-flex; }
+html body .nav-back:active { transform:scale(.94); background:color-mix(in srgb,var(--ds-head-ink) 10%,transparent); }
+html body .nav-back svg { width:20px; height:20px; }
+
 /* ---------- صفحه ---------- */
 html body .main { max-width:960px; margin-inline:auto; padding-bottom:150px; }
 html body .tab-content { padding-inline:2px; }
@@ -228,6 +237,17 @@ html body input[type=file]::file-selector-button { font:inherit; font-weight:700
 html body #pwaInstallBtn { left:auto; }
 /* وقتی پنجره باز است، دکمه‌های شناور روی آن نمی‌افتند */
 html body:has(.modal-overlay.show) #aiFab, html body:has(.modal-overlay.show) #pwaInstallBtn { opacity:0; pointer-events:none; }
+/* فرم حواله: جمع هر ردیف، شمارهٔ ردیف، و عنوان جمع کل */
+html body #wbItems { counter-reset:wbr; }
+html body #wbItems .item-row { counter-increment:wbr; }
+html body #wbItems .item-row::before { content:"ردیف " counter(wbr); flex:1 1 100%; font-size:12px; font-weight:800; color:var(--ds-acc); margin-bottom:6px; }
+html body .wb-line-sum { flex:1 1 100%; margin:4px 0 2px; padding:8px 12px; border-radius:10px; font-size:13px; font-weight:600; color:var(--ds-text);
+  background:color-mix(in srgb,var(--ds-acc) 10%,transparent); border:1px solid color-mix(in srgb,var(--ds-acc) 26%,transparent); }
+html body .wb-line-sum:empty { display:none; }
+html body .wb-line-sum .k { color:var(--ds-muted); font-weight:700; margin-inline-end:4px; }
+html body .wb-line-sum b { color:var(--ds-acc); font-variant-numeric:tabular-nums; font-weight:800; }
+html body .wb-totals-cap { margin:14px 2px 6px; font-size:12.5px; font-weight:800; color:var(--ds-muted); }
+
 /* ---------- جدول‌ها ---------- */
 html body .table-wrap { border:1px solid var(--ds-line); border-radius:14px; background:var(--ds-surface); box-shadow:none; }
 html body table { border-collapse:separate; border-spacing:0; }

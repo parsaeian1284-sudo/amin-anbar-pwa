@@ -65,7 +65,16 @@ html body .nav-toggle { width:42px !important; height:42px !important; border-ra
   border:1px solid color-mix(in srgb,var(--ds-head-ink) 22%,transparent) !important; box-shadow:none !important;
   display:inline-flex !important; flex-direction:column !important; gap:4px !important; align-items:center !important; justify-content:center !important; transition:background .2s, transform .15s !important;}
 html body .nav-toggle:active { transform:scale(.94) !important; background:color-mix(in srgb,var(--ds-head-ink) 10%,transparent) !important;}
-html body .nav-toggle span { display:block !important; width:18px !important; height:2px !important; border-radius:2px !important; background:var(--ds-head-ink) !important; transition:transform .25s, opacity .2s !important;}/* ---------- صفحه ---------- */
+html body .nav-toggle span { display:block !important; width:18px !important; height:2px !important; border-radius:2px !important; background:var(--ds-head-ink) !important; transition:transform .25s, opacity .2s !important;}/* دکمهٔ برگشت */
+
+
+html body .nav-back[hidden] { display:none !important;}
+html body .nav-back { width:42px !important; height:42px !important; border-radius:13px !important; background:transparent !important; color:var(--ds-head-ink) !important; padding:0 !important; cursor:pointer !important;
+  border:1px solid color-mix(in srgb,var(--ds-head-ink) 22%,transparent) !important; box-shadow:none !important; flex:none !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; transition:background .2s, transform .15s !important;}
+html body .nav-back:not([hidden]) { display:inline-flex !important;}
+html body .nav-back:active { transform:scale(.94) !important; background:color-mix(in srgb,var(--ds-head-ink) 10%,transparent) !important;}
+html body .nav-back svg { width:20px !important; height:20px !important;}/* ---------- صفحه ---------- */
 
 
 html body .main { max-width:960px !important; margin-inline:auto !important; padding-bottom:150px !important;}
@@ -214,7 +223,18 @@ html body input[type=file]::file-selector-button { font:inherit !important; font
   background:transparent !important; color:var(--ds-text) !important; border:1px solid var(--ds-line-2) !important;}
 html body #pwaInstallBtn { left:auto !important;}/* وقتی پنجره باز است، دکمه‌های شناور روی آن نمی‌افتند */
 
-html body:has(.modal-overlay.show) #aiFab, html body:has(.modal-overlay.show) #pwaInstallBtn { opacity:0 !important; pointer-events:none !important;}/* ---------- جدول‌ها ---------- */
+html body:has(.modal-overlay.show) #aiFab, html body:has(.modal-overlay.show) #pwaInstallBtn { opacity:0 !important; pointer-events:none !important;}/* فرم حواله: جمع هر ردیف، شمارهٔ ردیف، و عنوان جمع کل */
+
+html body #wbItems { counter-reset:wbr !important;}
+html body #wbItems .item-row { counter-increment:wbr !important;}
+html body #wbItems .item-row::before { content:"ردیف " counter(wbr) !important; flex:1 1 100% !important; font-size:12px !important; font-weight:800 !important; color:var(--ds-acc) !important; margin-bottom:6px !important;}
+html body .wb-line-sum { flex:1 1 100% !important; margin:4px 0 2px !important; padding:8px 12px !important; border-radius:10px !important; font-size:13px !important; font-weight:600 !important; color:var(--ds-text) !important;
+  background:color-mix(in srgb,var(--ds-acc) 10%,transparent) !important; border:1px solid color-mix(in srgb,var(--ds-acc) 26%,transparent) !important;}
+html body .wb-line-sum:empty { display:none !important;}
+html body .wb-line-sum .k { color:var(--ds-muted) !important; font-weight:700 !important; margin-inline-end:4px !important;}
+html body .wb-line-sum b { color:var(--ds-acc) !important; font-variant-numeric:tabular-nums !important; font-weight:800 !important;}
+html body .wb-totals-cap { margin:14px 2px 6px !important; font-size:12.5px !important; font-weight:800 !important; color:var(--ds-muted) !important;}/* ---------- جدول‌ها ---------- */
+
 
 html body .table-wrap { border:1px solid var(--ds-line) !important; border-radius:14px !important; background:var(--ds-surface) !important; box-shadow:none !important;}
 html body table { border-collapse:separate !important; border-spacing:0 !important;}

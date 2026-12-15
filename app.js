@@ -10,7 +10,7 @@
       });
     }
     const STORAGE_KEY = 'amin_v4';
-    const APP_VERSION = '5.18.0';
+    const APP_VERSION = '5.18.2';
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
     const LOGO_HAFEZ = window.LOGO_HAFEZ || "";
@@ -1468,6 +1468,7 @@
           '</div>' +
           '<select class="wb-unit" onchange="updateWbTotals()" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true"><option value="carton">کارتن</option><option value="m2">متراژ</option><option value="sheet">برگ</option></select>' +
         '</div>';
+      const lineSum = document.createElement('div'); lineSum.className = 'wb-line-sum'; row.appendChild(lineSum);
       const palHint = document.createElement('div'); palHint.className = 'wb-pal-hint'; palHint.style.cssText = 'font-size:11px;color:var(--muted);margin:2px 0 6px;flex:1 1 100%;'; row.appendChild(palHint);
       div.appendChild(row);
       updateWbTotals();
@@ -1507,6 +1508,16 @@
         const c = lineCartons(row);
         const item = state.items.find(i => i.id === id);
         const hint = row.querySelector('.wb-pal-hint');
+        const lineSum = row.querySelector('.wb-line-sum');
+        if (lineSum) {
+          const m2pc = item ? (Number(item.m2PerCarton) || 0) : 0;
+          if (item && c > 0) {
+            lineSum.innerHTML = '<span class="k">جمع این ردیف</span> <b>' + fmtC(c) + '</b> کارتن' +
+              (m2pc > 0 ? ' × ' + faNum(m2pc) + ' = <b>' + faNum(c * m2pc) + '</b> متر مربع' : '');
+          } else if (item && m2pc > 0) {
+            lineSum.innerHTML = '<span class="k">متراژ هر کارتن</span> <b>' + faNum(m2pc) + '</b> متر مربع';
+          } else { lineSum.textContent = ''; }
+        }
         if (hint) { const cpp = item ? Number(item.cartonsPerPallet || 0) : 0; const fullPallets = cpp > 0 ? Math.floor(c / cpp) : 0; hint.textContent = (item && c > 0 && cpp > 0) ? ('= ' + faNum(fullPallets, 0) + ' پالت و ' + fmtC(c - fullPallets * cpp) + ' کارتن (هر پالت ' + faNum(cpp, 0) + ' کارتن)') : ''; }
         if (item && c > 0) {
           totalCartons += c;
@@ -2892,6 +2903,27 @@
     function editWaybillInfo(id) {
       const wb = state.waybills.find(w => w.id === id);
       if (!wb) return;
+      const noIn = prompt('شماره حواله:', wb.no || '');
+      if (noIn === null) return;
+      const newNo = noIn.trim();
+      if (!newNo) { toast('شماره حواله نمی‌تواند خالی باشد'); return; }
+      const oldNo = String(wb.no || '');
+      const renamed = newNo !== oldNo;
+      const same = s => String(toEnNum(String(s == null ? '' : s))).trim();
+      const renames = [];   // برگشتی‌های وابسته که شمارهٔ آن‌ها از شمارهٔ این حواله ساخته شده (مثلاً 123-R1)
+      if (renamed) {
+        if (state.waybills.some(w => w !== wb && same(w.no) === same(newNo))) { toast('شماره حواله تکراری است'); return; }
+        const oldPrefix = oldNo + '-R', newPrefix = newNo + '-R';
+        (state.waybills || []).forEach(r => {
+          if (r !== wb && r.kind === 'return' && (r.returnOf === wb.id || r.refWaybillId === wb.id) && String(r.no || '').startsWith(oldPrefix)) {
+            renames.push([r, newPrefix + String(r.no).slice(oldPrefix.length)]);
+          }
+        });
+        const moving = new Set(renames.map(x => x[0]));
+        if (renames.some(([r, n]) => state.waybills.some(w => w !== wb && !moving.has(w) && same(w.no) === same(n)))) {
+          toast('شماره برگشتی‌های این حواله با حوالهٔ دیگری تکراری می‌شود؛ شماره را عوض کنید'); return;
+        }
+      }
       const customer = prompt('نام مشتری:', wb.customer || '');
       if (customer === null) return;
       const phone = prompt('شماره تماس مشتری:', wb.phone || '');
@@ -2902,10 +2934,23 @@
       if (colleague === null) return;
       const driver = prompt('مشخصات راننده و ماشین:', wb.driverInfo || '');
       if (driver === null) return;
+      const backup = { no: wb.no, customer: wb.customer, phone: wb.phone, city: wb.city, colleague: wb.colleague, driverInfo: wb.driverInfo };
+      const undo = [];
+      if (renamed) {
+        renames.forEach(([r, n]) => { undo.push(() => { r.no = r.__oldNo; delete r.__oldNo; }); r.__oldNo = r.no; r.no = n; });
+        (state.returns || []).forEach(r => { if (String(r.refNo) === oldNo) { undo.push(() => { r.refNo = oldNo; }); r.refNo = newNo; } });
+        (state.waybills || []).forEach(r => { if (r !== wb && r.kind === 'return' && String(r.refNo || '') === oldNo) { undo.push(() => { r.refNo = oldNo; }); r.refNo = newNo; } });
+        wb.no = newNo;
+      }
       wb.customer = customer.trim(); wb.phone = phone.trim(); wb.city = city.trim();
       wb.colleague = colleague.trim(); wb.driverInfo = driver.trim();
-      if (!saveState()) { renderWaybills(); return false; }
-      renderWaybills(); toast('مشخصات حواله به‌روز شد');
+      if (!saveState()) {
+        undo.forEach(fn => { try { fn(); } catch (e) {} });
+        Object.assign(wb, backup);
+        renderWaybills(); return false;
+      }
+      renames.forEach(([r]) => { delete r.__oldNo; });
+      renderWaybills(); toast(renamed ? ('شمارهٔ حواله از ' + oldNo + ' به ' + newNo + ' اصلاح شد') : 'مشخصات حواله به‌روز شد');
     }
 
     function openFullSig(which) {

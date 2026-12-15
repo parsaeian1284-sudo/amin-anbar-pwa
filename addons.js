@@ -3235,3 +3235,57 @@ window.unitToCartons_ = unitToCartons_;
     });
   });
 })();
+
+
+/* --- addon v5.18.1: دکمهٔ برگشت بین صفحه‌ها + دکمهٔ برگشت گوشی (Android/iOS) --- */
+(function () {
+  const stack = [];            /* صفحه‌هایی که از آن‌ها رد شده‌ایم */
+  let cur = 'inventory', busy = false, histOK = true;
+
+  function sync() {
+    const b = document.getElementById('navBack');
+    if (b) b.hidden = !(stack.length > 0 || cur !== 'inventory');
+  }
+  function go(tab) {          /* رفتن به صفحه بدون ثبت در پشته */
+    const fn = window.switchTab;
+    if (typeof fn !== 'function') return;
+    busy = true;
+    try { fn(tab); cur = tab; } finally { busy = false; }
+    try { window.scrollTo(0, 0); } catch (e) {}
+    sync();
+  }
+  function wrap() {
+    const orig = window.switchTab;
+    if (typeof orig !== 'function' || orig.__navBack) return;
+    const w = function (tab) {
+      const r = orig.apply(this, arguments);
+      if (!busy && tab && tab !== cur) {
+        stack.push(cur); if (stack.length > 30) stack.shift();
+        cur = tab;
+        if (histOK) { try { history.pushState({ amTab: tab }, ''); } catch (e) { histOK = false; } }
+      }
+      sync();
+      return r;
+    };
+    w.__navBack = true;
+    window.switchTab = w;
+  }
+  function back() {           /* یک قدم عقب؛ در پایان همیشه به «موجودی» */
+    if (stack.length) go(stack.pop());
+    else if (cur !== 'inventory') go('inventory');
+  }
+  window.goBackTab = function () {
+    if (histOK && stack.length) { try { history.back(); return; } catch (e) { histOK = false; } }
+    back();
+  };
+  window.addEventListener('popstate', function () { back(); });
+
+  function init() {
+    wrap();
+    try { history.replaceState({ amTab: 'inventory' }, ''); } catch (e) { histOK = false; }
+    const act = document.querySelector('.tab-content.active');
+    if (act && act.id) cur = act.id.replace(/^tab-/, '') || 'inventory';
+    sync();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
