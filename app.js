@@ -10,7 +10,7 @@
       });
     }
     const STORAGE_KEY = 'amin_v4';
-    const APP_VERSION = '5.18.17';
+    const APP_VERSION = '5.18.20';
     try { window.APP_VERSION = APP_VERSION; } catch (e) {}
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";

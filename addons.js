@@ -3563,11 +3563,6 @@ window.unitToCartons_ = unitToCartons_;
     { key: 'حواله ورودی', pos: 'st' },
     { key: 'منو', pos: 'sb' },
   ];
-  function findAction(key) {
-    const tiles = [...document.querySelectorAll('#tab-inventory nav.nh .nh-tile, #tab-inventory nav.nh .nh-row, #tab-inventory .nh-tile, #tab-inventory .nh-row')];
-    const t = tiles.find(function (x) { return ((x.querySelector('.nh-t') || x).textContent || '').trim() === key; });
-    return t ? t.getAttribute('onclick') || '' : null;
-  }
   function pop(label, after) {
     const ov = document.createElement('div'); ov.className = 'mfs-pop';
     ov.innerHTML = '<img src="./brand-mfs.png" alt="">';
@@ -3592,8 +3587,14 @@ window.unitToCartons_ = unitToCartons_;
       b.addEventListener('click', function () {
         if (it.key === 'منو') { const t = document.getElementById('navToggle'); pop('', function () { t && t.click(); }); return; }
         if (it.key === 'حواله ورودی') { pop('', function () { const el = [...document.querySelectorAll('#tab-inventory *')].find(function (x) { return x.children.length === 0 && /حواله ورودی/.test(x.textContent); }); if (el) { el.closest('button,.card,div')?.click(); } }); return; }
-        const act = findAction(it.key);
-        pop('', function () { if (act) { try { new Function(act)(); } catch (e) {} } });
+        const src = [...document.querySelectorAll('nav.nh .nh-tile, nav.nh .nh-row')].find(function (x) { return ((x.querySelector('.nh-t') || x).textContent || '').trim() === it.key; });
+        const act = src ? (src.getAttribute('onclick') || '') : '';
+        pop('', function () {
+          const m = /switchTab\('([a-z]+)'\)/.exec(act);
+          if (m && typeof window.switchTab === 'function') { window.switchTab(m[1]); return; }
+          if (act) { try { new Function(act)(); } catch (e) {} }
+          const inv = document.getElementById('invSearch'); if (inv) inv.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        });
       });
       orbit.appendChild(b);
     });
@@ -3718,4 +3719,24 @@ window.unitToCartons_ = unitToCartons_;
       }
     }, true);
   });
+})();
+
+/* --- v5.18.18: در تم شب، بلوک‌های سفید (پیش‌نمایش چاپ/گزارش) تیره و خوانا شوند --- */
+(function () {
+  function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
+  function lum(s) { const m = s && s.match(/[\d.]+/g); if (!m || m.length < 3) return -1; const a = m.length > 3 ? +m[3] : 1; if (a < 0.5) return -1; return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255; }
+  function flip() {
+    const dark = document.body.classList.contains('theme-dark');
+    document.querySelectorAll('.dark-flip').forEach(function (el) { if (!dark || el.parentElement.closest('.dark-flip')) el.classList.remove('dark-flip'); });
+    if (!dark) return;
+    const act = document.querySelector('.tab-content.active'); if (!act) return;
+    act.querySelectorAll('div, section, iframe, pre, table').forEach(function (el) {
+      // فرزندِ بلوک وارون‌شده دوباره وارون نمی‌شود (وگرنه باز سفید می‌شد)
+      if (el.closest('.orbit2') || el.closest('.dark-flip')) return;
+      const r = el.getBoundingClientRect(); if (r.width < 120 || r.height < 60) return;
+      const L = lum(getComputedStyle(el).backgroundColor);
+      if (L > 0.82) el.classList.add('dark-flip');
+    });
+  }
+  ready(function () { flip(); setInterval(flip, 1200); document.addEventListener('click', function () { setTimeout(flip, 150); }, true); });
 })();

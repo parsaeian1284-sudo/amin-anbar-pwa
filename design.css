@@ -1176,5 +1176,47 @@ html body:not(.theme-dark) .wb-chip, html body:not(.theme-dark) .chip { color:#0
   html body.theme-dark .card { background:#0A0B0A !important;}
   html body.theme-dark .orbit2-item { background:#0E150F !important;}
 }
+}}/* ===== بستهٔ درایو v5.18.17: الگوی جایگزین نقطه‌ها — شبکه‌ی شش‌ضلعی ظریف ===== */
+
+@layer ds { @media screen {
+html body:not(.theme-dark), html body:not(.theme-dark).not-home, html body:not(.theme-dark):not(.not-home) {
+  background-color:#EEF4FA !important;
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% 42%, rgba(34,211,238,.14), transparent 70%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='56' height='97'><path d='M28 2 L54 17 L54 47 L28 62 L2 47 L2 17 Z M28 50 L54 65 L54 95 L28 110 L2 95 L2 65 Z' fill='none' stroke='%230B1B5C' stroke-opacity='0.06' stroke-width='1'/></svg>") !important;
+  background-size:100% 100%, 56px 97px !important;
+  background-attachment:fixed !important;}
+html body.theme-dark, html body.theme-dark.not-home, html body.theme-dark:not(.not-home) {
+  background-color:#03070A !important;
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% 42%, rgba(57,255,136,.16), transparent 70%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='56' height='97'><path d='M28 2 L54 17 L54 47 L28 62 L2 47 L2 17 Z M28 50 L54 65 L54 95 L28 110 L2 95 L2 65 Z' fill='none' stroke='%2339FF88' stroke-opacity='0.12' stroke-width='1'/></svg>") !important;
+  background-size:100% 100%, 56px 97px !important;
+  background-attachment:fixed !important;}
+html body.theme-dark::before, html body:not(.theme-dark)::before { display:none !important; background-image:none !important;}
+}}/* ===== v5.18.18: شب بدون الگوی سبز؛ بلوک‌های سفید تیره ===== */
+
+@layer ds { @media screen {
+html body.theme-dark, html body.theme-dark.not-home, html body.theme-dark:not(.not-home) {
+  background-image:radial-gradient(ellipse 75% 45% at 50% 42%, rgba(57,255,136,.08), transparent 70%) !important; background-size:100% 100% !important;}
+html body.theme-dark .home-mps2 { opacity:.05 !important;}
+html body.theme-dark #tab-daily .card img, html body.theme-dark .card img.home-mps2 { opacity:.06 !important;}
+.dark-flip { filter:invert(1) hue-rotate(180deg) !important;}/* عکس‌ها و QR داخل بلوک وارون، رنگ اصلی خود را نگه می‌دارند */
+
+.dark-flip img, .dark-flip canvas, .dark-flip video { filter:invert(1) hue-rotate(180deg) !important;}
+}}/* ===== v5.18.20: نقطه‌های شب به نقره‌ای ملایم (نه سبز) ===== */
+
+@layer ds { @media screen {
+html body.theme-dark, html body.theme-dark.not-home, html body.theme-dark:not(.not-home) {
+  background-color:#05070B !important;
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% 42%, rgba(200,214,232,.06), transparent 70%),
+    radial-gradient(circle, rgba(200,214,232,.30) 0.9px, transparent 1.2px) !important;
+  background-size:100% 100%, 9px 9px !important;
+  background-attachment:fixed !important;}
+}}/* ردیف جمع هر سایز در گزارش روزانهٔ شب: متن سفید روی سفید بود */
+
+@layer ds { @media screen {
+html body.theme-dark #tab-daily tr.dsize, html body.theme-dark #tab-daily tr.dsize td { background-color:#16241C !important; color:#F2F5F3 !important;}
 }}
 }
