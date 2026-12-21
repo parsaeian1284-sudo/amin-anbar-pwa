@@ -1050,5 +1050,116 @@ html body .orbit2-lbl, html body .nh-t { font-family:Georgia,"Times New Roman",s
 html body .orbit2-ico svg { stroke:url(#none) #FFC21A !important; filter:drop-shadow(0 0 6px rgba(255,194,26,.8)) drop-shadow(0 0 2px #fff) !important;}
 html body .orbit2-item { box-shadow:0 0 18px rgba(255,194,26,.35), 0 18px 36px rgba(5,12,50,.35), inset 0 1px 0 rgba(255,255,255,.4) !important;}
 html body .amin-hero-hold { font-family:Georgia,"Times New Roman",serif !important;}
+}}/* ===== v5.18.14: دو حالت روز/شب، الگو پس‌زمینه، نئون سبز شب، خوانایی ===== */
+
+
+#dnToggle { position:fixed !important; top:calc(14px + env(safe-area-inset-top,0px)) !important; right:66px !important; width:44px !important; height:44px !important; z-index:531 !important; display:flex !important; align-items:center !important; justify-content:center !important; background:transparent !important; border:0 !important; padding:0 !important; cursor:pointer !important;}
+#dnToggle::before { content:"" !important; position:absolute !important; inset:0 !important; transform:rotate(45deg) scale(.78) !important; border-radius:10px !important; border:2px solid #0B1B5C !important; background:#FFFFFF !important; box-shadow:0 6px 16px rgba(11,27,92,.25) !important;}
+#dnToggle.is-night::before { border-color:#39FF88 !important; background:#050807 !important; box-shadow:0 0 14px rgba(57,255,136,.7) !important;}
+#dnToggle svg { position:relative !important; width:20px !important; height:20px !important; stroke:#0B1B5C !important;}
+#dnToggle.is-night svg { stroke:#39FF88 !important;}
+#dnToggle .dn-moon { display:none !important;} #dnToggle.is-night .dn-moon { display:block !important;} #dnToggle.is-night .dn-sun { display:none !important;}
+@layer ds { @media screen {/* روز: یخی با الگوی لوزی ظریف */
+
+html body:not(.theme-dark), html body:not(.theme-dark).not-home, html body:not(.theme-dark):not(.not-home) {
+  background-color:#EEF3FA !important; background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><path d='M24 4 L44 24 L24 44 L4 24 Z' fill='none' stroke='%230B1B5C' stroke-opacity='0.07' stroke-width='1'/></svg>") !important; color:#0B1B5C !important;}
+html body:not(.theme-dark) .card { background:#FFFFFF !important; border:1px solid #C7D2E6 !important; color:#0B1B5C !important; box-shadow:0 10px 26px rgba(11,27,92,.08) !important;}
+html body:not(.theme-dark) .card h3, html body:not(.theme-dark) .card label, html body:not(.theme-dark) .card p, html body:not(.theme-dark) .card span, html body:not(.theme-dark) .card li, html body:not(.theme-dark) .card small { color:#0B1B5C !important; -webkit-text-fill-color:#0B1B5C !important; opacity:1 !important;}
+html body:not(.theme-dark) input:not([type="checkbox"]), html body:not(.theme-dark) select, html body:not(.theme-dark) textarea { background:#FFFFFF !important; color:#0B1B5C !important; border:1px solid #AEBBD3 !important;}
+html body:not(.theme-dark) input::placeholder { color:#6B7A99 !important;}
+html body:not(.theme-dark) .btn-primary, html body:not(.theme-dark) .pk-ok { background:#0B1B5C !important; color:#FFFFFF !important; border:0 !important;}
+html body:not(.theme-dark) .btn-outline { background:#FFFFFF !important; color:#0B1B5C !important; border:1px solid #AEBBD3 !important;}
+html body:not(.theme-dark) .amin-hero-hold, html body:not(.theme-dark) .amin-hero-name { color:#0B1B5C !important;}
+html body:not(.theme-dark) .amin-hero-name { color:#1E4BD8 !important;}
+html body:not(.theme-dark) .orbit2-item { background:#FFFFFF !important; border:1.5px solid #0B1B5C !important; box-shadow:0 12px 24px rgba(11,27,92,.14) !important;}
+html body:not(.theme-dark) .orbit2-ico svg, html body:not(.theme-dark) .orbit2-ico svg * { stroke:#0B1B5C !important; filter:none !important;}
+html body:not(.theme-dark) .orbit2-lbl { color:#0B1B5C !important;}
+html body:not(.theme-dark) .orbit2-item.p-c { background:#0B1B5C !important;}
+html body:not(.theme-dark) .orbit2-item.p-c .orbit2-ico svg, html body:not(.theme-dark) .orbit2-item.p-c .orbit2-ico svg * { stroke:#FFFFFF !important;}
+html body:not(.theme-dark) .orbit2-item.p-c .orbit2-lbl { color:#FFFFFF !important;}
+html body:not(.theme-dark) .nav-toggle { background:#0B1B5C !important; border:1px solid #0B1B5C !important;}
+html body:not(.theme-dark) .nav-toggle span { background:#FFFFFF !important;}
+html body:not(.theme-dark) .app-footer, html body:not(.theme-dark) .app-footer * { color:#0B1B5C !important;}/* شب: مشکی با الگوی نئون سبز */
+
+html body.theme-dark, html body.theme-dark.not-home, html body.theme-dark:not(.not-home) {
+  background-color:#050807 !important; background-image:linear-gradient(rgba(57,255,136,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(57,255,136,.07) 1px, transparent 1px) !important; background-size:34px 34px !important; color:#E8FFF2 !important;}
+html body.theme-dark .card { background:rgba(8,16,12,.86) !important; border:1px solid rgba(57,255,136,.45) !important; color:#E8FFF2 !important; box-shadow:0 0 18px rgba(57,255,136,.12) !important;}
+html body.theme-dark .card h3, html body.theme-dark .card label, html body.theme-dark .card p, html body.theme-dark .card span, html body.theme-dark .card li, html body.theme-dark .card small { color:#E8FFF2 !important; -webkit-text-fill-color:#E8FFF2 !important; opacity:1 !important;}
+html body.theme-dark .card h3 { color:#39FF88 !important; -webkit-text-fill-color:#39FF88 !important;}
+html body.theme-dark input:not([type="checkbox"]), html body.theme-dark select, html body.theme-dark textarea { background:#07110C !important; color:#E8FFF2 !important; border:1px solid rgba(57,255,136,.5) !important;}
+html body.theme-dark input::placeholder { color:rgba(232,255,242,.55) !important;}
+html body.theme-dark .btn-primary, html body.theme-dark .pk-ok { background:#39FF88 !important; color:#03150A !important; border:0 !important; box-shadow:0 0 16px rgba(57,255,136,.55) !important;}
+html body.theme-dark .btn-outline { background:transparent !important; color:#39FF88 !important; border:1px solid rgba(57,255,136,.6) !important;}
+html body.theme-dark .amin-hero-hold { color:#E8FFF2 !important;}
+html body.theme-dark .amin-hero-name { color:#39FF88 !important;}
+html body.theme-dark .orbit2-item { background:rgba(4,12,8,.92) !important; border:1.5px solid #39FF88 !important; box-shadow:0 0 18px rgba(57,255,136,.5), inset 0 0 14px rgba(57,255,136,.12) !important;}
+html body.theme-dark .orbit2-ico svg, html body.theme-dark .orbit2-ico svg * { stroke:#39FF88 !important; filter:drop-shadow(0 0 6px rgba(57,255,136,.9)) !important;}
+html body.theme-dark .orbit2-lbl { color:#39FF88 !important; text-shadow:0 0 6px rgba(57,255,136,.6) !important;}
+html body.theme-dark .orbit2-item.p-c { background:rgba(4,12,8,.96) !important;}
+html body.theme-dark .nav-toggle { background:#050807 !important; border:1px solid #39FF88 !important;}
+html body.theme-dark .nav-toggle span { background:#39FF88 !important;}
+html body.theme-dark .app-footer, html body.theme-dark .app-footer * { color:#CFFFE3 !important;}
+html body.theme-dark .ds-banner { background:rgba(8,16,12,.9) !important; border:1px solid rgba(57,255,136,.5) !important; color:#E8FFF2 !important;}
+}}/* ===== v5.18.15: تم روز نقره‌ای-یخی، کارت شیشه‌ای، کروم، حلقه‌ی نورانی شب (الهام از UI مرجع) ===== */
+
+
+@layer ds { @media screen {
+html body:not(.theme-dark), html body:not(.theme-dark).not-home, html body:not(.theme-dark):not(.not-home) {
+  background:radial-gradient(60% 30% at 12% 14%, rgba(34,211,238,.18), transparent 70%), radial-gradient(55% 30% at 92% 86%, rgba(167,139,250,.16), transparent 70%), linear-gradient(180deg,#FBFDFF 0%,#EEF4FA 55%,#E6EEF8 100%) !important; background-color:#F4F7FB !important;}
+html body:not(.theme-dark) .card { background:linear-gradient(160deg,rgba(255,255,255,.78),rgba(255,255,255,.55)) !important; -webkit-backdrop-filter:blur(14px) saturate(1.2) !important; backdrop-filter:blur(14px) saturate(1.2) !important; border:1px solid transparent !important; background-clip:padding-box !important; box-shadow:0 0 0 1px rgba(148,163,184,.45), 0 14px 30px rgba(11,27,92,.08) !important;}
+html body:not(.theme-dark) .orbit2-item { background:linear-gradient(145deg,#FFFFFF 0%,#DDE5EF 55%,#FFFFFF 100%) !important; border:1px solid rgba(148,163,184,.7) !important; box-shadow:0 14px 26px rgba(11,27,92,.12), inset 0 1px 0 #fff !important;}
+html body:not(.theme-dark) .orbit2-item.p-c { background:linear-gradient(145deg,#15306F,#0B1B5C 60%,#15306F) !important; border-color:#22D3EE !important; box-shadow:0 0 22px rgba(34,211,238,.35), inset 0 1px 0 rgba(255,255,255,.2) !important;}
+html body:not(.theme-dark) .orbit2-item.p-c .orbit2-lbl, html body:not(.theme-dark) .orbit2-item.p-c .orbit2-ico svg, html body:not(.theme-dark) .orbit2-item.p-c .orbit2-ico svg * { color:#FFFFFF !important; stroke:#FFFFFF !important;}
+html body:not(.theme-dark) .btn-primary, html body:not(.theme-dark) .pk-ok { background:linear-gradient(135deg,#0B1B5C,#1B3A8F) !important; color:#FFFFFF !important; box-shadow:0 0 0 1px rgba(34,211,238,.6), 0 8px 20px rgba(11,27,92,.25) !important;}
+html body:not(.theme-dark) .amin-hero-name { color:#0B6E8A !important;}
+html body:not(.theme-dark) .nav-toggle, html body:not(.theme-dark) #dnToggle::before { box-shadow:0 0 12px rgba(34,211,238,.45) !important;}/* حلقه‌ی نورانی دور لوزی وسط (شب) */
+
+html body.theme-dark .orbit2-item.p-c::before { border-color:rgba(57,255,136,.5) !important; inset:-16px !important; border-radius:28px !important; border-width:2px !important; box-shadow:0 0 22px rgba(57,255,136,.45) !important;}
+html body .orbit2-item.p-c::before { content:"" !important; position:absolute !important; inset:-14px !important; border-radius:26px !important; border:2px solid rgba(34,211,238,.35) !important; pointer-events:none !important; transform:none !important;}
+html body.theme-dark .orbit2-item.p-c::before { border-color:rgba(57,255,136,.55) !important;}/* درخشش ملایم آیکن‌ها */
+
+@keyframes icoGlow { 0%,100% { filter:drop-shadow(0 0 3px rgba(57,255,136,.5)); } 50% { filter:drop-shadow(0 0 9px rgba(57,255,136,.95)); } }
+html body.theme-dark .orbit2-ico svg { animation:icoGlow 3.6s ease-in-out infinite !important;}
+html body:not(.theme-dark) .orbit2-ico svg { filter:drop-shadow(0 0 3px rgba(34,211,238,.35)) !important;}
+@media (prefers-reduced-motion: reduce) { html body.theme-dark .orbit2-ico svg { animation:none !important;} }
+}}/* ===== v5.18.15: الهام از صفحه‌ی VPN — حلقه‌ی نقطه‌ای، درخشش نئونی، شیشه‌ی تیره ===== */
+
+
+@layer ds { @media screen {/* شب: زمینه‌ی تیره با درخشش سبز و نقطه‌های ریز مثل کره */
+
+html body.theme-dark, html body.theme-dark.not-home, html body.theme-dark:not(.not-home) {
+  background-color:#020403 !important;
+  background-image:
+    radial-gradient(ellipse 70% 42% at 50% 46%, rgba(57,255,136,.20), transparent 70%),
+    radial-gradient(circle, rgba(57,255,136,.55) 0.9px, transparent 1.2px),
+    linear-gradient(rgba(57,255,136,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(57,255,136,.05) 1px, transparent 1px) !important;
+  background-size:100% 100%, 9px 9px, 34px 34px, 34px 34px !important;
+  background-position:center, 0 0, 0 0, 0 0 !important;
+  background-attachment:fixed !important;}/* حلقه‌ی نئونی زیر لوزی وسط */
+
+html body.theme-dark .orbit2::before { content:"" !important; position:absolute !important; left:50% !important; top:50% !important; width:300px !important; height:300px !important; transform:translate(-50%,-50%) !important; border-radius:50% !important; border:3px solid #39FF88 !important; box-shadow:0 0 22px rgba(57,255,136,.75), inset 0 0 26px rgba(57,255,136,.35) !important; opacity:.85 !important; pointer-events:none !important; z-index:0 !important;}
+html body.theme-dark .orbit2::after { content:"" !important; position:absolute !important; left:50% !important; top:50% !important; width:360px !important; height:360px !important; transform:translate(-50%,-50%) !important; border-radius:50% !important; background:radial-gradient(circle, transparent 58%, rgba(57,255,136,.22) 70%, transparent 74%) !important; pointer-events:none !important; z-index:0 !important;}
+html body .orbit2 > * { z-index:1 !important;}/* شیشه‌ی تیره برای کاشی‌ها و کارت‌ها */
+
+html body.theme-dark .orbit2-item { background:linear-gradient(160deg,rgba(57,255,136,.16),rgba(0,0,0,.72)) !important; -webkit-backdrop-filter:blur(12px) saturate(1.4) !important; backdrop-filter:blur(12px) saturate(1.4) !important; border:1.5px solid rgba(57,255,136,.9) !important;}
+html body.theme-dark .card { background:linear-gradient(160deg,rgba(57,255,136,.10),rgba(0,0,0,.78)) !important; -webkit-backdrop-filter:blur(14px) !important; backdrop-filter:blur(14px) !important; border:1px solid rgba(57,255,136,.5) !important;}/* روز: هوای روشن با نقطه‌های آبی ظریف و حلقه‌ی یخی */
+
+html body:not(.theme-dark), html body:not(.theme-dark).not-home, html body:not(.theme-dark):not(.not-home) {
+  background-color:#EEF6FA !important;
+  background-image:
+    radial-gradient(ellipse 70% 42% at 50% 46%, rgba(34,211,238,.18), transparent 70%),
+    radial-gradient(circle, rgba(11,27,92,.22) 0.8px, transparent 1.1px),
+    linear-gradient(180deg,#F4FAFD 0%,#E3F0F7 100%) !important;
+  background-size:100% 100%, 9px 9px, 100% 100% !important;
+  background-attachment:fixed !important;}
+html body:not(.theme-dark) .orbit2::before { content:"" !important; position:absolute !important; left:50% !important; top:50% !important; width:300px !important; height:300px !important; transform:translate(-50%,-50%) !important; border-radius:50% !important; border:3px solid #22D3EE !important; box-shadow:0 0 18px rgba(34,211,238,.55) !important; pointer-events:none !important; z-index:0 !important;}
+html body:not(.theme-dark) .orbit2::after { content:"" !important; position:absolute !important; left:50% !important; top:50% !important; width:360px !important; height:360px !important; transform:translate(-50%,-50%) !important; border-radius:50% !important; background:radial-gradient(circle, transparent 58%, rgba(34,211,238,.18) 70%, transparent 74%) !important; pointer-events:none !important; z-index:0 !important;}
+html body:not(.theme-dark) .card { background:rgba(255,255,255,.72) !important; -webkit-backdrop-filter:blur(14px) !important; backdrop-filter:blur(14px) !important; border:1px solid rgba(11,27,92,.12) !important;}
+html body:not(.theme-dark) .orbit2-item { background:rgba(255,255,255,.72) !important; -webkit-backdrop-filter:blur(12px) !important; backdrop-filter:blur(12px) !important;}
+}}
+@layer ds { @media screen {
+html body:not(.theme-dark) .wb-chip.on, html body:not(.theme-dark) .wb-chip.active, html body:not(.theme-dark) .chip.on, html body:not(.theme-dark) .chip.active, html body:not(.theme-dark) [class*="chip"][class*="on"] { background:#0B1B5C !important; color:#FFFFFF !important; border-color:#0B1B5C !important;}
+html body:not(.theme-dark) .wb-chip, html body:not(.theme-dark) .chip { color:#0B1B5C !important;}
 }}
 }

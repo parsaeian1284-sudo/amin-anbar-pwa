@@ -3621,8 +3621,6 @@ window.unitToCartons_ = unitToCartons_;
       if (c.closest('.orbit2') || c.closest('.amin-hero') || c.closest('#tab-settings') || c.closest('.app-footer')) return;
       if (/کار امروز|پشتیبان|وضعیت پشتیبان|شب یلدا/.test(c.textContent) && c.children.length < 40) c.style.setProperty('display', 'none', 'important');
     });
-    const tiles = document.querySelectorAll('#tab-inventory > .card');
-    tiles.forEach(function (c) { if (!c.closest('.orbit2')) c.style.setProperty('display', 'none', 'important'); });
   }
   ready(function () { clean(); setInterval(clean, 900); document.addEventListener('click', function () { setTimeout(clean, 80); }, true); });
 })();
@@ -3640,4 +3638,40 @@ window.unitToCartons_ = unitToCartons_;
     });
   }
   ready(function () { swapAssistant(); setInterval(swapAssistant, 1500); });
+})();
+
+/* --- v5.18.14: رفع باگ ورود از لوزی‌ها + دکمه‌ی روز/شب (ماه و خورشید) --- */
+(function () {
+  function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
+  function setDark(on) {
+    localStorage.setItem('themeDark', on ? '1' : '0');
+    document.body.classList.toggle('theme-dark', on);
+    document.body.classList.toggle('day-mode', !on);
+    document.body.classList.toggle('night-mode', on);
+    try { if (typeof applyStoredTheme === 'function') applyStoredTheme(); } catch (e) {}
+    const btn = document.getElementById('dnToggle'); if (btn) btn.classList.toggle('is-night', on);
+  }
+  function isDark() { return document.body.classList.contains('theme-dark'); }
+  ready(function () {
+    if (!document.getElementById('dnToggle')) {
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'dnToggle'; b.setAttribute('aria-label', 'روز / شب');
+      b.innerHTML = '<span class="dn-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></span><span class="dn-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span>';
+      b.addEventListener('click', function () { setDark(!isDark()); });
+      document.body.appendChild(b);
+    }
+    setDark(isDark());
+    // بازکردن بخش‌های لوزی: اسکرول به هدف و بدون پنهان‌کردن محتوا
+    document.addEventListener('click', function (e) {
+      const it = e.target.closest && e.target.closest('.orbit2-item');
+      if (!it) return;
+      const lbl = (it.querySelector('.orbit2-lbl') || {}).textContent || '';
+      if (lbl.trim() === 'حواله ورودی' || lbl.trim() === 'موجودی') {
+        setTimeout(function () {
+          const t = [...document.querySelectorAll('#tab-inventory *')].find(function (x) { return x.children.length === 0 && new RegExp(lbl.trim()).test(x.textContent); });
+          const first = document.querySelector('#invSearch') || t;
+          if (first) first.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 700);
+      }
+    }, true);
+  });
 })();
