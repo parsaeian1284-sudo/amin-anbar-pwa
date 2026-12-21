@@ -3377,57 +3377,133 @@ window.unitToCartons_ = unitToCartons_;
   ready(function () { paintDay(); setInterval(paintDay, 1200); document.addEventListener('click', function () { setTimeout(paintDay, 60); }, true); });
 })();
 
-/* --- v5.18.9: صفحهٔ اصلی بدون ورق‌زدن — فقط لوزی‌ها؛ باز شدن موجودی و ابزارهای بیشتر --- */
+/* --- addon: صفحه‌ی اصلی ورق‌زدنی (v6.3.2: نئون رنگی + صدا) --- */
 (function () {
   function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
+  const EN = { 'حواله خروجی': 'OUTBOUND', 'حواله ورودی': 'INBOUND', 'بارگیری': 'LOADING', 'حواله‌های ثبت‌شده': 'ARCHIVE', 'موجودی': 'STOCK', 'گزارش روزانه': 'DAILY' };
+  const NEON = { 'حواله خروجی': '#E3C88F', 'حواله ورودی': '#8CF3BF', 'بارگیری': '#E3C88F', 'حواله‌های ثبت‌شده': '#E3C88F', 'موجودی': '#E3C88F', 'گزارش روزانه': '#E3C88F' };
+  const SUBS = { 'حواله خروجی': 'ثبت خروج کالا', 'حواله ورودی': 'خرید از شرکت / دستی', 'بارگیری': 'ماندهٔ بار امروز', 'حواله‌های ثبت‌شده': 'جستجو و چاپ', 'موجودی': 'متراژ، کارتن، پالت', 'گزارش روزانه': 'خلاصهٔ امروز' };
+  const KEY = 'setareh_pager_sound';
+  let ctx = null;
+  function soundOn() { return localStorage.getItem(KEY) !== '0'; }
+  function beep(freq, dur, type) {
+    if (!soundOn()) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+      o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur + 0.02);
+    } catch (e) {}
+  }
   ready(function () {
-    const home = document.getElementById('tab-inventory');
-    if (!home) return;
-    /* محتوای موجودی زیر لوزی‌ها: فقط با body.inv-open نمایش داده شود */
-    const skip = ['nav.nh', 'details.nh-more', '.ds-banner', '#seasonBanner', '.amin-hero', '.home-theme'];
-    [...home.children].forEach(function (c) {
-      if (skip.some(function (s) { return c.matches(s); })) return;
-      c.classList.add('inv-part');
+    document.querySelectorAll('.card').forEach(function (c) {
+      if (/کار امروز انبار/.test(c.textContent) && !c.closest('nav.nh')) c.classList.add('home-today');
     });
-    window.openInventoryHome = function () {
-      document.body.classList.add('inv-open');
-      const back = document.getElementById('navBack'); if (back) back.hidden = false;
-      const first = home.querySelector('.inv-part');
-      if (first) first.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
+    const grid = document.querySelector('nav.nh .nh-grid');
+    if (!grid) return;
+    const rowEl = document.querySelector('nav.nh .nh-row');
+    if (rowEl && rowEl.parentElement !== grid) grid.appendChild(rowEl);
+    const tiles = [...grid.children];
+    tiles.forEach(function (t) {
+      const lbl = (t.querySelector('.nh-t') || t).textContent.trim();
+      t.style.setProperty('--n', '#E3C88F');
+      if (!t.querySelector('.nh-sub')) {
+        const sp = document.createElement('span'); sp.className = 'nh-sub'; sp.textContent = SUBS[lbl] || '';
+        (t.querySelector('.nh-t') || t).insertAdjacentElement('afterend', sp);
+      }
+      if (!t.querySelector('.nh-en')) {
+        const en = document.createElement('span'); en.className = 'nh-en'; en.textContent = EN[lbl] || 'SETAREH';
+        t.insertBefore(en, t.firstChild);
+      }
+    });
+    const bar = document.createElement('div'); bar.className = 'pager-bar';
+    const dots = document.createElement('div'); dots.className = 'pager-dots';
+    tiles.forEach(function () { dots.appendChild(document.createElement('i')); });
+    const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'pager-sound';
+    function paintSound() { sbtn.textContent = soundOn() ? 'صدا' : 'ساکت'; sbtn.setAttribute('aria-label', soundOn() ? 'خاموش کردن صدا' : 'روشن کردن صدا'); }
+    sbtn.addEventListener('click', function () { localStorage.setItem(KEY, soundOn() ? '0' : '1'); paintSound(); beep(880, 0.08); });
+    paintSound();
+    bar.appendChild(dots); bar.appendChild(sbtn);
+    const hint = document.createElement('p'); hint.className = 'deck-hint'; hint.textContent = 'کارت را بچرخانید، سپس کارت روبرو را لمس کنید';
+    grid.insertAdjacentElement('afterend', bar);
+    bar.insertAdjacentElement('afterend', hint);
+    let last = -1;
+    function update() {
+      const r = grid.getBoundingClientRect(); const cx = r.left + r.width / 2; let bi = 0, bd = 1e9;
+      tiles.forEach(function (t, i) {
+        const b = t.getBoundingClientRect(); const d = Math.abs(b.left + b.width / 2 - cx);
+        if (d < bd) { bd = d; bi = i; }
+        const k = Math.max(0, 1 - d / (r.width * 0.55));
+        const ang = Math.max(-1, Math.min(1, (b.left + b.width / 2 - cx) / (b.width * 0.85)));
+        t.style.setProperty('--k', k.toFixed(3));
+        t.style.setProperty('--ang', ang.toFixed(3));
+      });
+      tiles.forEach(function (t, i) { t.classList.toggle('is-front', i === bi); });
+      [...dots.children].forEach(function (x, i) { x.classList.toggle('on', i === bi); x.style.background = ''; });
+      if (bi !== last) { if (last !== -1) beep(520 + bi * 90, 0.07, 'triangle'); last = bi; }
+    }
+    grid.addEventListener('scroll', function () { requestAnimationFrame(update); }, { passive: true });
+    window.addEventListener('resize', update);
+    tiles.forEach(function (t) {
+      t.addEventListener('click', function (e) {
+        if (!t.classList.contains('is-front')) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          t.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          return;
+        }
+        beep(880, 0.12, 'sine');
+      }, true);
+    });
+
+    /* موجودی: بخش پایین صفحه به‌جای ماندن روی صفحه‌ی اصلی، با کاشی «موجودی» باز می‌شود */
+    const invTab = document.getElementById('tab-inventory');
+    const backBtn = document.getElementById('navBack');
+    if (invTab) {
+      [...invTab.children].forEach(function (c) {
+        if (c.matches('nav.nh, details.nh-more, .home-today, .ds-banner, #seasonBanner')) return;
+        c.classList.add('inv-part');
+      });
+    }
+    tiles.forEach(function (t) {
+      const lbl = (t.querySelector('.nh-t') || t).textContent.trim();
+      if (lbl !== 'موجودی') return;
+      t.removeAttribute('onclick');
+      t.addEventListener('click', function (e) {
+        if (!t.classList.contains('is-front')) {
+          e.preventDefault();
+          e.stopPropagation();
+          t.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          return;
+        }
+        document.body.classList.add('inv-open');
+        if (backBtn) backBtn.hidden = false;
+        const first = invTab && invTab.querySelector('.inv-part');
+        if (first) first.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
     document.addEventListener('click', function (e) {
       if (!document.body.classList.contains('inv-open')) return;
       if (!e.target.closest || !e.target.closest('#navBack')) return;
       e.stopImmediatePropagation(); e.preventDefault();
       document.body.classList.remove('inv-open');
-      const back = document.getElementById('navBack'); if (back) back.hidden = true;
+      if (backBtn) backBtn.hidden = true;
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }, true);
-    /* ابزارهای بیشتر خانه (حوالهٔ ورودی و …) فقط وقتی از لوزی باز شوند دیده شوند */
-    window.openHomeMore = function (focusId) {
-      document.body.classList.add('more-open');
-      document.body.classList.remove('inv-open');
-      const d = home.querySelector('details.nh-more'); if (d) d.open = true;
-      const el = focusId && document.getElementById(focusId);
-      const target = (el && el.closest('.card')) || d;
-      if (target) setTimeout(function () { try { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) {} }, 60);
-    };
-    window.closeHomeMore = function () {
-      document.body.classList.remove('more-open');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
-    /* با رفتن به صفحهٔ دیگر، حالت‌های بازِ صفحهٔ اول بسته شود */
-    const orig = window.switchTab;
-    if (typeof orig === 'function' && !orig.__homeSetup) {
-      const w = function (tab) {
-        if (tab && tab !== 'inventory') document.body.classList.remove('inv-open', 'more-open');
-        return orig.apply(this, arguments);
-      };
-      w.__homeSetup = true;
-      window.switchTab = w;
-    }
+    requestAnimationFrame(function () { grid.style.scrollBehavior = 'auto'; grid.scrollLeft = 0; update(); });
+    update();
+    dots.addEventListener('click', function (e) {
+      const i = [...dots.children].indexOf(e.target); if (i < 0) return;
+      tiles[i].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    });
   });
 })();
+
 
 /* --- v5.18.6: سربرگ صفحه‌ی اصلی مثل ستاره (لوگوی الماس امین + HOLDING SAMAN + نام لاتین) --- */
 (function () {
@@ -3444,51 +3520,124 @@ window.unitToCartons_ = unitToCartons_;
   });
 })();
 
-/* --- v5.18.9: چیدمان لوزی دور دایره — چهار لوزی بزرگ در محورها + چهار لوزی کوچک در گوشه‌ها --- */
+/* --- v5.18.8: چیدمان لوزی دور دایره؛ با لمس، کاشی به مرکز بزرگ می‌شود و بعد وارد بخش می‌شود --- */
 (function () {
   function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
-  const SVG = {
-    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
-    more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
-    inbound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v10"/><path d="M8 9l4 4 4-4"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></svg>',
-    daily: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-5"/><path d="M12 16V8"/><path d="M16 16v-3"/></svg>'
-  };
-  const SMALLS = [
-    { pos: 'nw', lbl: 'تنظیمات', ico: SVG.settings, act: function () { window.switchTab('settings'); } },
-    { pos: 'ne', lbl: 'بیشتر', ico: SVG.more, act: function () { window.switchTab('more'); } },
-    { pos: 'se', lbl: 'حواله ورودی', ico: SVG.inbound, act: function () { window.openHomeMore('inNo'); } },
-    { pos: 'sw', lbl: 'گزارش روزانه', ico: SVG.daily, act: function () { window.switchTab('daily'); } }
-  ];
   ready(function () {
     const home = document.getElementById('tab-inventory'); if (!home) return;
     const grid = home.querySelector('nav.nh .nh-grid') || document.querySelector('nav.nh .nh-grid');
     if (!grid || home.querySelector('.orbit')) return;
-    const src = [...home.querySelectorAll('nav.nh .nh-tile, nav.nh .nh-row')].slice(0, 4);
+    const src = [...document.querySelectorAll('nav.nh .nh-tile, nav.nh .nh-row')];
     if (!src.length) return;
     const orbit = document.createElement('div'); orbit.className = 'orbit';
     orbit.innerHTML = '<div class="orbit-ring"></div><div class="orbit-core"></div>';
-    function add(cls, lbl, ico, run) {
-      const b = document.createElement('button'); b.type = 'button';
-      b.className = 'orbit-item ' + cls;
-      b.innerHTML = '<span class="orbit-ico">' + ico + '</span><span class="orbit-lbl">' + lbl + '</span>';
-      b.addEventListener('click', function () {
-        orbit.classList.add('picked'); b.classList.add('chosen');
-        setTimeout(function () { try { run(); } catch (e) {} setTimeout(function () { orbit.classList.remove('picked'); b.classList.remove('chosen'); }, 400); }, 420);
-      });
-      orbit.appendChild(b);
-    }
-    const pos = ['n', 'e', 's', 'w'];
-    src.forEach(function (t, idx) {
+    const pos = ['n', 'e', 's', 'w', 'x'];
+    src.slice(0, 5).forEach(function (t, idx) {
       const lbl = (t.querySelector('.nh-t') || t).textContent.trim();
       const ico = t.querySelector('.nh-ico') ? t.querySelector('.nh-ico').innerHTML : '';
       const act = t.getAttribute('onclick') || '';
-      const run = lbl === 'موجودی'
-        ? function () { if (typeof window.openInventoryHome === 'function') window.openInventoryHome(); }
-        : function () { new Function(act)(); };
-      add('orbit-' + pos[idx], lbl, ico, run);
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'orbit-item orbit-' + (pos[idx] || 'x');
+      b.innerHTML = '<span class="orbit-ico">' + ico + '</span><span class="orbit-lbl">' + lbl + '</span>';
+      b.addEventListener('click', function () {
+        orbit.classList.add('picked'); b.classList.add('chosen');
+        setTimeout(function () { try { new Function(act)(); } catch (e) {} setTimeout(function () { orbit.classList.remove('picked'); b.classList.remove('chosen'); }, 400); }, 420);
+      });
+      orbit.appendChild(b);
     });
-    SMALLS.forEach(function (s) { add('orbit-sm orbit-' + s.pos, s.lbl, s.ico, s.act); });
     grid.style.display = 'none';
+    const dots = document.querySelector('.pager-bar'); if (dots) dots.style.display = 'none';
     grid.insertAdjacentElement('afterend', orbit);
   });
+})();
+
+/* --- v5.18.10: چیدمان لوزی‌ها + MFS محو + تپ = MFS بزرگ و ورود + فوتر نسخه/گروه --- */
+(function () {
+  function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
+  const LAYOUT = [
+    { key: 'حواله خروجی', pos: 'c' },
+    { key: 'بارگیری', pos: 'tr' },
+    { key: 'حواله‌های ثبت‌شده', pos: 'tl' },
+    { key: 'موجودی', pos: 'br' },
+    { key: 'گزارش روزانه', pos: 'bl' },
+    { key: 'حواله ورودی', pos: 'st' },
+    { key: 'منو', pos: 'sb' },
+  ];
+  function findAction(key) {
+    const tiles = [...document.querySelectorAll('#tab-inventory nav.nh .nh-tile, #tab-inventory nav.nh .nh-row, #tab-inventory .nh-tile, #tab-inventory .nh-row')];
+    const t = tiles.find(function (x) { return ((x.querySelector('.nh-t') || x).textContent || '').trim() === key; });
+    return t ? t.getAttribute('onclick') || '' : null;
+  }
+  function pop(label, after) {
+    const ov = document.createElement('div'); ov.className = 'mfs-pop';
+    ov.innerHTML = '<img src="./brand-mfs.png" alt="">';
+    document.body.appendChild(ov);
+    requestAnimationFrame(function () { ov.classList.add('show'); });
+    setTimeout(function () { ov.classList.add('out'); setTimeout(function () { ov.remove(); if (after) after(); }, 260); }, 620);
+  }
+  ready(function () {
+    const home = document.getElementById('tab-inventory'); if (!home) return;
+    // کاشی‌های اصلی را از کد اصلی بگیر
+    const old = home.querySelector('.orbit'); if (old) old.remove();
+    const orbit = document.createElement('div'); orbit.className = 'orbit2';
+    LAYOUT.forEach(function (it) {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'orbit2-item p-' + it.pos;
+      const lbl = it.key === 'منو' ? 'منو' : it.key;
+      let ico = '';
+      const src = [...document.querySelectorAll('#tab-inventory .nh-tile, #tab-inventory .nh-row')].find(function (x) { return ((x.querySelector('.nh-t') || x).textContent || '').trim() === it.key; });
+      if (src && src.querySelector('.nh-ico')) ico = src.querySelector('.nh-ico').innerHTML;
+      if (it.key === 'منو') ico = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+      b.innerHTML = '<span class="orbit2-ico">' + ico + '</span><span class="orbit2-lbl">' + lbl + '</span>';
+      b.addEventListener('click', function () {
+        if (it.key === 'منو') { const t = document.getElementById('navToggle'); pop('', function () { t && t.click(); }); return; }
+        if (it.key === 'حواله ورودی') { pop('', function () { const el = [...document.querySelectorAll('#tab-inventory *')].find(function (x) { return x.children.length === 0 && /حواله ورودی/.test(x.textContent); }); if (el) { el.closest('button,.card,div')?.click(); } }); return; }
+        const act = findAction(it.key);
+        pop('', function () { if (act) { try { new Function(act)(); } catch (e) {} } });
+      });
+      orbit.appendChild(b);
+    });
+    const mps = document.createElement('img'); mps.className = 'home-mps2'; mps.src = './brand-mfs.png'; mps.alt = '';
+    home.insertBefore(orbit, home.firstChild);
+    document.body.appendChild(mps);
+    // فوتر: گروه طراحی و نسخه
+    const f = document.getElementById('appFooter');
+    if (f) f.innerHTML = '<div class="fbrand">گروه امپارس | طراحی و توسعه وب و اپلیکیشن</div><div id="appVersionLabel">نسخه 5.18.10</div>';
+    setTimeout(function () { const f2 = document.getElementById('appFooter'); if (f2 && !/امپارس/.test(f2.textContent)) f2.innerHTML = '<div class="fbrand">گروه امپارس | طراحی و توسعه وب و اپلیکیشن</div><div id="appVersionLabel">نسخه 5.18.10</div>'; }, 1500);
+  });
+})();
+
+/* --- v5.18.11: صفحه‌ی اصلی خلوت: بدون پشتیبان/کار امروز/جستجو/بخش‌های اضافه --- */
+(function () {
+  function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
+  function clean() {
+    const home = document.getElementById('tab-inventory');
+    if (!home || !home.classList.contains('active')) return;
+    const main = document.getElementById('main') || document.querySelector('.main');
+    const kill = ['.ds-banner', '#backupBanner', '#seasonBanner', '.season-banner', '#uniSearchCard', '.ds-search', '.nh-more', '.home-today', '.daily-score', '.today-queue', '.home-hint'];
+    kill.forEach(function (s) { document.querySelectorAll(s).forEach(function (el) { if (!el.closest('.orbit2')) el.style.setProperty('display', 'none', 'important'); }); });
+    // هر کارتی که متنش «کار امروز» یا «پشتیبان» دارد و بیرون از لوزی‌هاست، پنهان شود
+    if (main) [...main.querySelectorAll('.card, .banner, [class*="banner"]')].forEach(function (c) {
+      if (c.closest('.orbit2') || c.closest('.amin-hero') || c.closest('#tab-settings') || c.closest('.app-footer')) return;
+      if (/کار امروز|پشتیبان|وضعیت پشتیبان|شب یلدا/.test(c.textContent) && c.children.length < 40) c.style.setProperty('display', 'none', 'important');
+    });
+    const tiles = document.querySelectorAll('#tab-inventory > .card');
+    tiles.forEach(function (c) { if (!c.closest('.orbit2')) c.style.setProperty('display', 'none', 'important'); });
+  }
+  ready(function () { clean(); setInterval(clean, 900); document.addEventListener('click', function () { setTimeout(clean, 80); }, true); });
+})();
+
+/* --- v5.18.13: آیکن دستیار = ربات MFS؛ تأیید نمایش --- */
+(function () {
+  function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
+  function swapAssistant() {
+    document.querySelectorAll('button, .fab, [class*="assistant"], [class*="dastyar"]').forEach(function (b) {
+      if (!/دستیار/.test(b.textContent || '') || b.dataset.botSwap) return;
+      b.dataset.botSwap = '1';
+      const ico = b.querySelector('svg, .ico, .icon, span:first-child') || null;
+      const img = document.createElement('img'); img.src = './amin-assistant.png'; img.alt = ''; img.className = 'bot-ico';
+      if (ico) ico.replaceWith(img); else b.insertBefore(img, b.firstChild);
+    });
+  }
+  ready(function () { swapAssistant(); setInterval(swapAssistant, 1500); });
 })();
