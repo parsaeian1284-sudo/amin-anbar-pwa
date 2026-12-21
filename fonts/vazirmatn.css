@@ -1,0 +1,9 @@
+/* Vazirmatn variable font (v33.0.3) — میزبانی محلی برای کارکرد آفلاین PWA */
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./Vazirmatn-Variable.woff2') format('woff2 supports variations'),
+       url('./Vazirmatn-Variable.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}

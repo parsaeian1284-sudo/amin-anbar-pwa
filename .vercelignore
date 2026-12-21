@@ -1,0 +1,10 @@
+# چیزهایی که نباید به پروداکشن Vercel بروند
+# نکته: در Vercel اگر package.json را ignore کنید نصب/تشخیص فریم‌ورک عوض می‌شود؛ فقط موارد بی‌مصرف حذف می‌شوند.
+.github
+test
+e2e
+tools
+docs
+google_drive
+*.zip
+*.md
