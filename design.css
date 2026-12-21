@@ -1,8 +1,10 @@
 /* ==========================================================================
    انبار امین — v5.18.0 · زبان طراحی «نشان قفسه»
-   یک لایهٔ مستقل روی styles.css. @layer باعث می‌شود این فایل
-   بر لایه‌های قدیمی (همهٔها و ۵ برابر کردن specificity) غلبه کند،
-   بدون اینکه دستی با آن‌ها بجنگیم. چاپ دست‌نخورده می‌ماند (فقط @media screen).
+   یک لایهٔ مستقل روی styles.css. قواعد بدون لایه (styles.css) در حالت عادی
+   بر قواعد لایه‌دار مقدم‌اند؛ ولی در اعلان‌های !important اولویت برعکس می‌شود و
+   لایهٔds برنده است — و tools/build-design.py همهٔ اعلان‌های این فایل را
+   !important می‌کند. پس این فایل بدون جنگ specificity بر styles.css غلبه می‌کند.
+   چاپ دست‌نخورده می‌ماند (فقط @media screen).
    ========================================================================== */
 @layer ds {
 @media screen {/* ---------- توکن‌ها ---------- */
@@ -370,7 +372,7 @@ html body:not(.theme-dark) .card h3 { color:#0B1B5C !important;}
 html body:not(.theme-dark) .card h3::before, html body:not(.theme-dark) .card::before { background:var(--dy-marigold) !important;}
 html body:not(.theme-dark) label, html body:not(.theme-dark) .card label, html body:not(.theme-dark) .card p, html body:not(.theme-dark) .card span { color:#33416F !important;}
 html body:not(.theme-dark) input:not([type="checkbox"]), html body:not(.theme-dark) select, html body:not(.theme-dark) textarea { background:#F7F9FF !important; color:#0B1B5C !important; border:1px solid rgba(47,91,255,.28) !important; border-radius:14px !important;}
-html body:not(.theme-dark) input::placeholder, html body:not(.theme-dark) textarea::placeholder { color:#7A86A8 !important; opacity:1 !important;}
+html body:not(.theme-dark) input::placeholder, html body:not(.theme-dark) textarea::placeholder { color:#5E6B88 !important; opacity:1 !important;}
 html body:not(.theme-dark) .btn-primary, html body:not(.theme-dark) .pk-ok { background:linear-gradient(135deg,#2F5BFF,#1E3FD6) !important; color:#FFFFFF !important; border:0 !important; box-shadow:0 10px 24px rgba(47,91,255,.35) !important;}
 html body:not(.theme-dark) .btn-outline { background:#FFFFFF !important; color:#0B1B5C !important; border:1px solid rgba(47,91,255,.4) !important;}
 html body:not(.theme-dark) .btn-danger { background:#FFF1F1 !important; color:#B42318 !important; border:1px solid rgba(180,35,24,.3) !important;}
@@ -955,7 +957,7 @@ html body:not(.theme-dark) .card { background:#0B1B5C !important; border:2px sol
 html body:not(.theme-dark) .card h3, html body:not(.theme-dark) .card label, html body:not(.theme-dark) .card p, html body:not(.theme-dark) .card span { color:#FFC21A !important; -webkit-text-fill-color:#FFC21A !important;}
 html body:not(.theme-dark) .card h3::before, html body:not(.theme-dark) .card::before { background:#FFC21A !important;}
 html body:not(.theme-dark) input:not([type="checkbox"]), html body:not(.theme-dark) select, html body:not(.theme-dark) textarea { background:#0B1B5C !important; color:#FFC21A !important; border:2px solid #FFC21A !important;}
-html body:not(.theme-dark) input::placeholder { color:rgba(255,194,26,.6) !important;}
+html body:not(.theme-dark) input::placeholder { color:rgba(255,194,26,.88) !important;}
 html body:not(.theme-dark) .btn-primary, html body:not(.theme-dark) .pk-ok { background:#FFC21A !important; color:#0B1B5C !important; border:0 !important;}
 html body:not(.theme-dark) .btn-outline { background:#0B1B5C !important; color:#FFC21A !important; border:2px solid #FFC21A !important;}
 html body:not(.theme-dark) .amin-hero-hold { color:#FFFFFF !important;}
@@ -1066,7 +1068,7 @@ html body:not(.theme-dark), html body:not(.theme-dark).not-home, html body:not(.
 html body:not(.theme-dark) .card { background:#FFFFFF !important; border:1px solid #C7D2E6 !important; color:#0B1B5C !important; box-shadow:0 10px 26px rgba(11,27,92,.08) !important;}
 html body:not(.theme-dark) .card h3, html body:not(.theme-dark) .card label, html body:not(.theme-dark) .card p, html body:not(.theme-dark) .card span, html body:not(.theme-dark) .card li, html body:not(.theme-dark) .card small { color:#0B1B5C !important; -webkit-text-fill-color:#0B1B5C !important; opacity:1 !important;}
 html body:not(.theme-dark) input:not([type="checkbox"]), html body:not(.theme-dark) select, html body:not(.theme-dark) textarea { background:#FFFFFF !important; color:#0B1B5C !important; border:1px solid #AEBBD3 !important;}
-html body:not(.theme-dark) input::placeholder { color:#6B7A99 !important;}
+html body:not(.theme-dark) input::placeholder { color:#5E6B88 !important;}
 html body:not(.theme-dark) .btn-primary, html body:not(.theme-dark) .pk-ok { background:#0B1B5C !important; color:#FFFFFF !important; border:0 !important;}
 html body:not(.theme-dark) .btn-outline { background:#FFFFFF !important; color:#0B1B5C !important; border:1px solid #AEBBD3 !important;}
 html body:not(.theme-dark) .amin-hero-hold, html body:not(.theme-dark) .amin-hero-name { color:#0B1B5C !important;}
@@ -1161,5 +1163,18 @@ html body:not(.theme-dark) .orbit2-item { background:rgba(255,255,255,.72) !impo
 @layer ds { @media screen {
 html body:not(.theme-dark) .wb-chip.on, html body:not(.theme-dark) .wb-chip.active, html body:not(.theme-dark) .chip.on, html body:not(.theme-dark) .chip.active, html body:not(.theme-dark) [class*="chip"][class*="on"] { background:#0B1B5C !important; color:#FFFFFF !important; border-color:#0B1B5C !important;}
 html body:not(.theme-dark) .wb-chip, html body:not(.theme-dark) .chip { color:#0B1B5C !important;}
+}}/* ===== v5.18.17: شفافیت کمتر و نبود backdrop-filter — شیشه‌ها خوانا می‌مانند ===== */
+
+@layer ds { @media screen {
+@media (prefers-reduced-transparency: reduce) {
+  html body:not(.theme-dark) .card, html body:not(.theme-dark) .orbit2-item { background:#FFFFFF !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;}
+  html body.theme-dark .card { background:#0A0B0A !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;}
+  html body.theme-dark .orbit2-item { background:#0E150F !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;}
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html body:not(.theme-dark) .card, html body:not(.theme-dark) .orbit2-item { background:#FFFFFF !important;}
+  html body.theme-dark .card { background:#0A0B0A !important;}
+  html body.theme-dark .orbit2-item { background:#0E150F !important;}
+}
 }}
 }

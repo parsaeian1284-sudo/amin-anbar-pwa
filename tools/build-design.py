@@ -2,8 +2,9 @@
 """tools/design.src.css  ->  design.css
 در لایهٔ @layer ds هر تعریف باید !important باشد تا بر قانون‌های !important قدیمی غلبه کند
 (در لایه‌ها اولویت !important برعکس می‌شود). این اسکریپت آن را خودکار اضافه می‌کند.
-اجرا:  python3 tools/build-design.py"""
-import re, pathlib
+اجرا:  python3 tools/build-design.py            (ساخت design.css)
+      python3 tools/build-design.py --check    (بررسی هم‌خوانی بدون نوشتن)"""
+import re, pathlib, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 src = (root / 'tools' / 'design.src.css').read_text(encoding='utf8')
 
@@ -76,5 +77,12 @@ while i < n:
     buf += ch; i += 1
 res.append(buf)
 out = ''.join(res)
+if '--check' in sys.argv:
+    current = (root / 'design.css').read_text(encoding='utf8') if (root / 'design.css').exists() else ''
+    if current == out:
+        print('design.css matches tools/design.src.css')
+        sys.exit(0)
+    print('design.css is OUT OF DATE — run: python3 tools/build-design.py')
+    sys.exit(1)
 (root / 'design.css').write_text(out, encoding='utf8')
 print('design.css written:', len(out), 'bytes;', out.count('!important'), 'important declarations')
