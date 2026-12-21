@@ -1,4 +1,4 @@
-const CACHE = 'amin-anbar-v5.18.8';
+const CACHE = 'amin-anbar-v5.18.9';
 const FILES = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const FILES = [
   './html5-qrcode.min.js',
   './logo.js',
   './amin-emblem.png',
+  './mfs-brand.png',
   './splash-logo.webp',
   './cloud-config.js',
   './lib/health.js',
