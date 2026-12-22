@@ -1,10 +1,11 @@
-const CACHE = 'amin-anbar-v5.18.27';
+const CACHE = 'amin-anbar-v5.18.28';
 const FILES = [
   './',
   './index.html',
   './styles.css',
   './design.css',
   './luxury-orbit.css',
+  './lazy-images.js',
   './app.js',
   './addons.js',
   './scanner.js',

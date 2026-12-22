@@ -10,6 +10,7 @@
 <link rel="icon" href="./icon-192.png"/>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin/>
 <link rel="dns-prefetch" href="https://cdn.jsdelivr.net"/>
+<link rel="preload" as="image" href="./amin-emblem.png"/>
 <title>انبار کاشی امین میبد</title>
 <style>
 html,body{margin:0;background:#000;min-height:100%;}
@@ -94,23 +95,18 @@ html,body{margin:0;background:#000;min-height:100%;}
   }
 
   try {
-    // 1) کش محلی: بار دوم و بعد تقریباً آنی
     var cached = await readCache();
     if (cached) {
-      // پس‌زمینه به‌روز شود؛ اول صفحه را نشان بده
       fetchShell(10000).then(function (fresh) {
         if (fresh) writeCache(fresh);
       }).catch(function () {});
       apply(cached);
       return;
     }
-
-    // 2) اولین بار: شبکه
     var html = await fetchShell(8000);
     await writeCache(html);
     apply(html);
   } catch (e) {
-    // 3) آخرین تلاش بدون abort سخت
     try {
       var r2 = await fetch(SHELL_URL, { cache: 'force-cache', mode: 'cors', credentials: 'omit' });
       if (r2.ok) {
