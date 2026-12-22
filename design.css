@@ -1239,4 +1239,75 @@ html body.theme-dark #dnToggle.is-night svg { stroke:#D9EFE3 !important;}
 html body.inv-open #tab-inventory > .inv-part, html body.stock-open #tab-inventory > .card { display:block !important;}
 }}
 @layer ds { @media screen { html body.stock-open .orbit2 { display:none !important;} html body.stock-open .amin-hero { display:none !important;} }}
+}/* ===== v5.18.23: صفحه‌ی اول بدون الگوی نقطه/شش‌ضلعی؛ تصویر دلخواه از تنظیمات ===== */
+
+
+@layer ds { @media screen {
+html body:not(.not-home), html body.not-home, html body.theme-dark, html body:not(.theme-dark) { background-image:none !important;}
+html body.theme-dark:not(.not-home) { background-color:#000 !important; background-image:none !important;}
+html body:not(.theme-dark):not(.not-home) { background-color:#F3EEE4 !important; background-image:none !important;}
+html body.custom-bg:not(.not-home) { background:var(--home-bg) center/cover fixed no-repeat !important;}
+html body.custom-bg:not(.not-home)::after { content:"" !important; position:fixed !important; inset:0 !important; background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.55)) !important; pointer-events:none !important; z-index:0 !important;}
+html body.custom-bg:not(.not-home) .orbit2-item, html body.custom-bg:not(.not-home) .card { background-color:rgba(14,13,11,.72) !important;}
+html body.custom-bg:not(.not-home) .orbit2-item { -webkit-backdrop-filter:blur(8px) !important; backdrop-filter:blur(8px) !important;}
+html body .bg-card .btn { min-height:44px !important;}
+}}/* ===== v5.18.24: تم شب — مشکی براق (پوشش هالهٔ سبز) ===== */
+
+
+@layer ds {/* تم شب — مشکی براق */
+
+
+html body.theme-dark {
+  background-color: #000 !important;
+  background-image:
+    radial-gradient(120% 48% at 50% -8%, rgba(255,255,255,.13), transparent 46%),
+    linear-gradient(180deg, #111 0%, #000 30%, #000 100%) !important;
+  background-attachment: fixed !important;}
+
+html body.theme-dark .card {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.07), transparent 22%),
+    #0c0c0c !important;
+  border: 1px solid #262626 !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16) !important;}/* لوزی: گوشهٔ بالاچپ بعد از چرخش ۴۵ درجه، نوک بالاست */
+
+
+html body.theme-dark .orbit2-item {
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.18), transparent 40%),
+    #070707 !important;
+  border: 1px solid #c4a46a !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.22),
+    0 16px 28px rgba(0,0,0,.6) !important;}
+html body.theme-dark .orbit2-ico svg,
+html body.theme-dark .orbit2-ico svg * { stroke: #f4f0e8 !important;}
+html body.theme-dark .orbit2-lbl {
+  color: #f4f0e8 !important;
+  text-shadow: none !important;}
+
+html body.theme-dark .orbit2-item.p-c {
+  background:
+    linear-gradient(135deg, #edd7a4 0%, #c4a46a 46%, #8c6a2f 100%) !important;
+  border-color: #edd7a4 !important;}
+html body.theme-dark .orbit2-item.p-c .orbit2-lbl { color: #14110c !important;}
+html body.theme-dark .orbit2-item.p-c .orbit2-ico svg,
+html body.theme-dark .orbit2-item.p-c .orbit2-ico svg * { stroke: #14110c !important;}
+
+html body.theme-dark .orbit2::before,
+html body.theme-dark .orbit2::after {
+  border-color: transparent !important;
+  box-shadow: none !important;
+  background: none !important;}
+
+html body.theme-dark .btn-primary {
+  background: linear-gradient(180deg, #e4c98a, #c4a46a 55%, #a68545) !important;
+  color: #14110c !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45) !important;}
 }
+@layer ds { @media screen {/* بدون لوگوی بزرگ: لوزی لمس‌شده فقط یک چرخش کوتاه می‌زند و بعد باز می‌شود */
+
+html body .orbit2-item.spinning { animation: lzSpin .5s cubic-bezier(.3,.7,.3,1) !important;}
+@keyframes lzSpin { from { rotate: 0deg; } to { rotate: 360deg; } }
+html body .mfs-pop { display:none !important;}
+}}
