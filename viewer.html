@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>موجودی آنلاین انبار امین</title>
-<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" referrerpolicy="no-referrer" />
+<link rel="preload" href="./fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin />
+<link href="./fonts/vazirmatn.css" rel="stylesheet" type="text/css" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" referrerpolicy="no-referrer"></script>
 <script src="./cloud-config.js"></script>
 <style>
@@ -72,7 +73,7 @@ let WH = 'amin';
 const configured = typeof CFG.anonKey === 'string' && CFG.anonKey.trim() !== '' && !/PASTE_/.test(CFG.anonKey);
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
-const escHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const escHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c]));
 const FA_D = '۰۱۲۳۴۵۶۷۸۹', AR_D = '٠١٢٣٤٥٦٧٨٩';
 const normQ = s => String(s == null ? '' : s)
   .replace(/[۰-۹]/g, d => String(FA_D.indexOf(d)))
