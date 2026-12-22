@@ -3568,6 +3568,11 @@ window.unitToCartons_ = unitToCartons_;
     const t = tiles.find(function (x) { return ((x.querySelector('.nh-t') || x).textContent || '').trim() === key; });
     return t ? t.getAttribute('onclick') || '' : null;
   }
+  function spinThen(el, done) {
+    if (el.classList.contains('spinning')) return;
+    el.classList.add('spinning');
+    setTimeout(function () { el.classList.remove('spinning'); done(); }, 520);
+  }
   function pop(label, after) {
     const ov = document.createElement('div'); ov.className = 'mfs-pop';
     ov.innerHTML = '<img src="./brand-mfs.png" alt="">';
@@ -3591,10 +3596,10 @@ window.unitToCartons_ = unitToCartons_;
       b.innerHTML = '<span class="orbit2-ico">' + ico + '</span><span class="orbit2-lbl">' + lbl + '</span>';
       b.addEventListener('click', function () {
         if (it.key === 'منو') { const t = document.getElementById('navToggle'); pop('', function () { t && t.click(); }); return; }
-        if (it.key === 'حواله ورودی') { pop('', function () { const el = [...document.querySelectorAll('#tab-inventory *')].find(function (x) { return x.children.length === 0 && /حواله ورودی/.test(x.textContent); }); if (el) { el.closest('button,.card,div')?.click(); } }); return; }
+        if (it.key === 'حواله ورودی') { spinThen(b, function () { const el = [...document.querySelectorAll('#tab-inventory h3')].find(function (x) { return /حواله ورودی/.test(x.textContent); }); const card = el && el.closest('.card'); const main = document.getElementById('main') || document.querySelector('.main'); if (card) { const more = card.closest('details.nh-more'); if (more) { more.setAttribute('open', ''); more.style.setProperty('display', 'block', 'important'); } document.body.classList.add('inv-open'); const bk = document.getElementById('navBack'); if (bk) bk.hidden = false; card.style.setProperty('display', 'block', 'important'); if (main) { const tr = card.getBoundingClientRect(), mr = main.getBoundingClientRect(); main.scrollTo({ top: main.scrollTop + (tr.top - mr.top) - 110, behavior: 'smooth' }); } const field = document.querySelector('#inNo'); if (field) { try { field.focus({ preventScroll: true }); } catch (e) {} } } }); return; }
         const src = [...document.querySelectorAll('nav.nh .nh-tile, nav.nh .nh-row')].find(function (x) { return ((x.querySelector('.nh-t') || x).textContent || '').trim() === it.key; });
         const act = src ? (src.getAttribute('onclick') || '') : '';
-        pop('', function () {
+        spinThen(b, function () {
           const m = /switchTab\('([a-z]+)'\)/.exec(act);
           if (m && typeof window.switchTab === 'function') { document.body.classList.remove('stock-open'); window.switchTab(m[1]); return; }
           if (act) { try { new Function(act)(); } catch (e) {} }
@@ -3633,7 +3638,7 @@ window.unitToCartons_ = unitToCartons_;
     const home = document.getElementById('tab-inventory');
     if (!home || !home.classList.contains('active')) return;
     const main = document.getElementById('main') || document.querySelector('.main');
-    if (document.body.classList.contains('stock-open')) { ['#backupBanner', '.ds-banner'].forEach(function (q) { document.querySelectorAll(q).forEach(function (el) { el.style.setProperty('display', 'none', 'important'); }); }); return; }
+    if (document.body.classList.contains('stock-open') || document.body.classList.contains('inv-open')) { ['#backupBanner', '.ds-banner'].forEach(function (q) { document.querySelectorAll(q).forEach(function (el) { el.style.setProperty('display', 'none', 'important'); }); }); return; }
     const kill = ['.ds-banner', '#backupBanner', '#seasonBanner', '.season-banner', '#uniSearchCard', '.ds-search', '.nh-more', '.home-today', '.daily-score', '.today-queue', '.home-hint'];
     kill.forEach(function (s) { document.querySelectorAll(s).forEach(function (el) { if (!el.closest('.orbit2')) el.style.setProperty('display', 'none', 'important'); }); });
     // هر کارتی که متنش «کار امروز» یا «پشتیبان» دارد و بیرون از لوزی‌هاست، پنهان شود
@@ -3747,4 +3752,42 @@ window.unitToCartons_ = unitToCartons_;
     });
   }
   ready(function () { flip(); setInterval(flip, 1200); document.addEventListener('click', function () { setTimeout(flip, 150); }, true); });
+})();
+
+/* --- v5.18.23: تنظیم پس‌زمینه‌ی صفحه‌ی اول (تصویر دلخواه یا ساده) --- */
+(function () {
+  function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
+  const KEY = 'homeBgImg';
+  function apply() {
+    const img = localStorage.getItem(KEY);
+    if (img) { document.body.style.setProperty('--home-bg', 'url("' + img + '")'); document.body.classList.add('custom-bg'); }
+    else { document.body.style.removeProperty('--home-bg'); document.body.classList.remove('custom-bg'); }
+  }
+  function ensureCard() {
+    const tab = document.getElementById('tab-settings'); if (!tab || tab.querySelector('.bg-card')) return;
+    const card = document.createElement('div'); card.className = 'card bg-card';
+    card.innerHTML = '<h3>پس‌زمینه‌ی صفحه‌ی اول</h3>' +
+      '<p style="font-size:12px;opacity:.85;margin:4px 0 10px">یک عکس از گوشی انتخاب کن، یا برگرد به حالت ساده.</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn btn-primary" style="flex:1;text-align:center;cursor:pointer">انتخاب عکس<input type="file" accept="image/*" class="bg-file" style="display:none"></label>' +
+      '<button type="button" class="btn btn-outline bg-reset" style="flex:1">حالت ساده</button></div>';
+    tab.insertBefore(card, tab.firstChild);
+    card.querySelector('.bg-file').addEventListener('change', function (e) {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = function () {
+        const im = new Image();
+        im.onload = function () {
+          const c = document.createElement('canvas'); const max = 900; const k = Math.min(1, max / Math.max(im.width, im.height));
+          c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          try { localStorage.setItem(KEY, c.toDataURL('image/jpeg', 0.82)); } catch (err) { alert('حجم عکس زیاد است، عکس کوچک‌تری انتخاب کن'); return; }
+          apply();
+        };
+        im.src = r.result;
+      };
+      r.readAsDataURL(f);
+    });
+    card.querySelector('.bg-reset').addEventListener('click', function () { localStorage.removeItem(KEY); apply(); });
+  }
+  ready(function () { apply(); ensureCard(); setInterval(ensureCard, 2000); });
 })();
