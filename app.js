@@ -11,7 +11,6 @@
     }
     const STORAGE_KEY = 'amin_v4';
     const APP_VERSION = '5.18.25';
-    try { window.APP_VERSION = APP_VERSION; } catch (e) {}
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
     const LOGO_HAFEZ = window.LOGO_HAFEZ || "";
@@ -1988,7 +1987,7 @@
     function syncThemeChrome_() {
       const dark = document.body.classList.contains('theme-dark');
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', dark ? '#000000' : '#EEF6FA');
+      if (meta) meta.setAttribute('content', dark ? '#000000' : '#173D2A');
       const b = document.getElementById('themeBtn');
       if (b) b.textContent = dark ? 'حالت روز' : 'حالت شب';
       if (typeof applyThemeParts === 'function') applyThemeParts();
