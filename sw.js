@@ -1,4 +1,4 @@
-const CACHE = 'amin-anbar-v5.18.25';
+const CACHE = 'amin-anbar-v5.18.26';
 const FILES = [
   './',
   './index.html',
@@ -8,7 +8,6 @@ const FILES = [
   './addons.js',
   './scanner.js',
   './assistant.js',
-  './html5-qrcode.min.js',
   './logo.js',
   './amin-emblem.png',
   './splash-logo.webp',
@@ -20,13 +19,16 @@ const FILES = [
   './viewer.html',
   './share.html',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './fonts/vazirmatn.css',
+  './fonts/Vazirmatn-Variable.woff2'
 ];
 
 const REQUIRED_FILES = [
   './', './index.html', './styles.css', './app.js', './addons.js',
   './scanner.js', './assistant.js', './logo.js', './cloud-config.js',
-  './lib/health.js', './lib/stock.js', './lib/assistant.js', './manifest.json'
+  './lib/health.js', './lib/stock.js', './lib/assistant.js', './manifest.json',
+  './fonts/vazirmatn.css', './fonts/Vazirmatn-Variable.woff2'
 ];
 const OPTIONAL_FILES = FILES.filter(url => !REQUIRED_FILES.includes(url));
 
@@ -57,15 +59,6 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) {
-    // فونت وزیرمتن (نسخهٔ ثابت از jsDelivr): بعد از اولین بار آفلاین هم کار کند
-    if (url.hostname === 'cdn.jsdelivr.net' && /vazirmatn/i.test(url.pathname)) {
-      e.respondWith(caches.open('amin-fonts-v1').then((c) => c.match(e.request).then((hit) =>
-        hit || fetch(e.request).then((res) => {
-          if (res && (res.ok || res.type === 'opaque')) c.put(e.request, res.clone()).catch(() => {});
-          return res;
-        })
-      )));
-    }
     return;
   }
   if (url.pathname.startsWith('/api/')) return;
