@@ -1443,7 +1443,7 @@ body:not(.theme-dark) textarea {
 }
 body:not(.theme-dark) textarea { min-height: 88px; }
 body:not(.theme-dark) input::placeholder,
-body:not(.theme-dark) textarea::placeholder { color: #6B7280; }
+body:not(.theme-dark) textarea::placeholder { color: #CDCDCD; }
 body:not(.theme-dark) input:focus,
 body:not(.theme-dark) select:focus,
 body:not(.theme-dark) textarea:focus {

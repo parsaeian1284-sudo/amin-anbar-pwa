@@ -39,8 +39,8 @@ npm run serve
 - `app.js`, `addons.js`: رفتارهای برنامه و افزونه‌های رابط.
 - `lib/stock.js`, `lib/health.js`, `lib/assistant.js`: محاسبات و بررسی‌های مستقل.
 - `test/`, `e2e/`: تست‌های واحد و DOM.
-- سند نقشهٔ بازآرایی: `docs/نقشه-بازآرایی-app-js-fa.md`.
+- سند نقشهٔ بازآرایی: `نقشه-بازآرایی-app-js-fa.md`.
 
 
 ## v5.18.0
-بازطراحی کامل ظاهر؛ جزئیات در `docs/releases/RELEASE-v5.18.0-fa.md`. ظاهر در `design.css` (ساخته‌شده از `tools/design.src.css`).
+بازطراحی کامل ظاهر؛ جزئیات در `RELEASE-v5.18.0-fa.md`. ظاهر در `design.css` (ساخته‌شده از `tools/design.src.css`).

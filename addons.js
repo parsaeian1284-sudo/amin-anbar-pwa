@@ -3596,7 +3596,7 @@ window.unitToCartons_ = unitToCartons_;
       b.innerHTML = '<span class="orbit2-ico">' + ico + '</span><span class="orbit2-lbl">' + lbl + '</span>';
       b.addEventListener('click', function () {
         if (it.key === 'منو') { const t = document.getElementById('navToggle'); pop('', function () { t && t.click(); }); return; }
-        if (it.key === 'حواله ورودی') { spinThen(b, function () { const el = [...document.querySelectorAll('#tab-inventory h3')].find(function (x) { return /حواله ورودی/.test(x.textContent); }); const card = el && el.closest('.card'); const main = document.getElementById('main') || document.querySelector('.main'); if (card) { const more = card.closest('details.nh-more'); if (more) { more.setAttribute('open', ''); more.style.setProperty('display', 'block', 'important'); } document.body.classList.add('inv-open'); const bk = document.getElementById('navBack'); if (bk) bk.hidden = false; card.style.setProperty('display', 'block', 'important'); if (main) { const tr = card.getBoundingClientRect(), mr = main.getBoundingClientRect(); main.scrollTo({ top: main.scrollTop + (tr.top - mr.top) - 110, behavior: 'smooth' }); } const field = document.querySelector('#inNo'); if (field) { try { field.focus({ preventScroll: true }); } catch (e) {} } } }); return; }
+        if (it.key === 'حواله ورودی') { spinThen(b, function () { const el = [...document.querySelectorAll('#tab-inventory h3')].find(function (x) { return /حواله ورودی/.test(x.textContent); }); const card = el && el.closest('.card'); const main = document.getElementById('main') || document.querySelector('.main'); if (card) { const more = card.closest('details.nh-more'); if (more) { more.setAttribute('open', ''); more.style.setProperty('display', 'block', 'important'); } document.body.classList.add('inv-open'); const bk = document.getElementById('navBack'); if (bk) bk.hidden = false; card.style.setProperty('display', 'block', 'important'); if (main) { const tr = card.getBoundingClientRect(), mr = main.getBoundingClientRect(); main.scrollTo({ top: main.scrollTop + (tr.top - mr.top) - 110, behavior: 'smooth' }); } } }); return; }
         const src = [...document.querySelectorAll('nav.nh .nh-tile, nav.nh .nh-row')].find(function (x) { return ((x.querySelector('.nh-t') || x).textContent || '').trim() === it.key; });
         const act = src ? (src.getAttribute('onclick') || '') : '';
         spinThen(b, function () {
@@ -3613,21 +3613,10 @@ window.unitToCartons_ = unitToCartons_;
     const mps = document.createElement('img'); mps.className = 'home-mps2'; mps.src = './brand-mfs.png'; mps.alt = '';
     home.insertBefore(orbit, home.firstChild);
     document.body.appendChild(mps);
-    // فوتر: گروه طراحی (نسخه را app.js از APP_VERSION می‌نویسد — این‌جا عدد ثابت نگذارید)
-    const brandRow = '<div class="fbrand">گروه امپارس | طراحی و توسعه وب و اپلیکیشن</div>';
-    function paintFooterBrand() {
-      const f = document.getElementById('appFooter');
-      if (!f) return;
-      const old = f.querySelector('.fbrand');
-      if (old) old.outerHTML = brandRow;
-      else f.insertAdjacentHTML('afterbegin', brandRow);
-      if (typeof window.applyNumLabels_ === 'function') { try { window.applyNumLabels_(); } catch (e) {} }
-    }
-    paintFooterBrand();
-    setTimeout(function () {
-      const f2 = document.getElementById('appFooter');
-      if (f2 && !f2.querySelector('.fbrand')) paintFooterBrand();
-    }, 1500);
+    // فوتر: گروه طراحی و نسخه
+    const f = document.getElementById('appFooter');
+    if (f) f.innerHTML = '<div class="fbrand">گروه امپارس | طراحی و توسعه وب و اپلیکیشن</div><div id="appVersionLabel">نسخه 5.18.25</div>';
+    setTimeout(function () { const f2 = document.getElementById('appFooter'); if (f2 && !/امپارس/.test(f2.textContent)) f2.innerHTML = '<div class="fbrand">گروه امپارس | طراحی و توسعه وب و اپلیکیشن</div><div id="appVersionLabel">نسخه 5.18.25</div>'; }, 1500);
   });
 })();
 
@@ -3668,50 +3657,23 @@ window.unitToCartons_ = unitToCartons_;
 /* --- v5.18.14: رفع باگ ورود از لوزی‌ها + دکمه‌ی روز/شب (ماه و خورشید) --- */
 (function () {
   function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
-  // فقط یک نقطهٔ ورود برای تغییر تم وجود دارد: window.toggleTheme() (همان که themeBtn و themeAuto هم استفاده می‌کنند).
-  // این‌جا خودمان localStorage/themeAuto را دست‌کاری نمی‌کنیم تا حالت «تم خودکار» خاموش و theme-color هم هم‌گام شود.
-  function syncToggleUi() {
-    const dark = isDark();
-    const btn = document.getElementById('dnToggle');
-    if (!btn) return;
-    btn.classList.toggle('is-night', dark);
-    btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
-    btn.setAttribute('aria-label', dark ? 'حالت شب فعال است — برای روز بزنید' : 'حالت روز فعال است — برای شب بزنید');
-    btn.title = dark ? 'رفتن به حالت روز' : 'رفتن به حالت شب';
-  }
   function setDark(on) {
-    if (isDark() === on) { syncToggleUi(); return; }
-    try {
-      if (typeof window.toggleTheme === 'function') { window.toggleTheme(); }
-      else {
-        localStorage.setItem('themeDark', on ? '1' : '0');
-        document.body.classList.toggle('theme-dark', on);
-        if (typeof window.syncThemeChrome_ === 'function') window.syncThemeChrome_();
-      }
-    } catch (e) { if (typeof console !== 'undefined') console.warn('[theme] revert failed', e); }
-    // اگر toggleTheme به هر دلیلی تم را عوض نکرد (مثلاً تابع رسمی در دسترس نبود)، فقط کلاس/متا را هم‌گام کن
-    // (localStorage.themeDark را خود toggleTheme می‌نویسد)
-    if (isDark() !== on) {
-      document.body.classList.toggle('theme-dark', on);
-      if (typeof window.syncThemeChrome_ === 'function') { try { window.syncThemeChrome_(); } catch (e) {} }
-    }
-    syncToggleUi();
+    localStorage.setItem('themeDark', on ? '1' : '0');
+    document.body.classList.toggle('theme-dark', on);
+    document.body.classList.toggle('day-mode', !on);
+    document.body.classList.toggle('night-mode', on);
+    try { if (typeof applyStoredTheme === 'function') applyStoredTheme(); } catch (e) {}
+    const btn = document.getElementById('dnToggle'); if (btn) btn.classList.toggle('is-night', on);
   }
   function isDark() { return document.body.classList.contains('theme-dark'); }
   ready(function () {
     if (!document.getElementById('dnToggle')) {
-      const b = document.createElement('button'); b.type = 'button'; b.id = 'dnToggle';
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'dnToggle'; b.setAttribute('aria-label', 'روز / شب');
       b.innerHTML = '<span class="dn-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></span><span class="dn-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span>';
       b.addEventListener('click', function () { setDark(!isDark()); });
       document.body.appendChild(b);
     }
-    syncToggleUi();
-    // اگر تم از جای دیگری عوض شد (themeBtn / تم خودکار) دکمهٔ ماه/خورشید هم هم‌گام شود
-    if (typeof MutationObserver === 'function') {
-      try {
-        new MutationObserver(syncToggleUi).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-      } catch (e) {}
-    }
+    setDark(isDark());
     // بازکردن بخش‌های لوزی: اسکرول به هدف و بدون پنهان‌کردن محتوا
     document.addEventListener('click', function (e) {
       const it = e.target.closest && e.target.closest('.orbit2-item');
@@ -3719,15 +3681,9 @@ window.unitToCartons_ = unitToCartons_;
       const lbl = (it.querySelector('.orbit2-lbl') || {}).textContent || '';
       if (lbl.trim() === 'حواله ورودی' || lbl.trim() === 'موجودی') {
         setTimeout(function () {
-          if (lbl.trim() === 'حواله ورودی') {
-            const card = document.querySelector('#inNo') && document.querySelector('#inNo').closest('.card');
-            const first = card || document.querySelector('#inNo') || document.querySelector('#invSearch');
-            if (first) { try { first.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }
-            const field = document.querySelector('#inNo'); if (field) { try { field.focus({ preventScroll: true }); } catch (e) {} }
-            return;
-          }
-          const first = document.querySelector('#invSearch');
-          if (first) { try { first.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} ; try { first.focus({ preventScroll: true }); } catch (e) {} }
+          const t = [...document.querySelectorAll('#tab-inventory *')].find(function (x) { return x.children.length === 0 && new RegExp(lbl.trim()).test(x.textContent); });
+          const first = document.querySelector('#invSearch') || t;
+          if (first) first.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }, 700);
       }
     }, true);
@@ -3740,18 +3696,17 @@ window.unitToCartons_ = unitToCartons_;
   function lum(s) { const m = s && s.match(/[\d.]+/g); if (!m || m.length < 3) return -1; const a = m.length > 3 ? +m[3] : 1; if (a < 0.5) return -1; return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255; }
   function flip() {
     const dark = document.body.classList.contains('theme-dark');
-    document.querySelectorAll('.dark-flip').forEach(function (el) { if (!dark || el.parentElement.closest('.dark-flip')) el.classList.remove('dark-flip'); });
+    document.querySelectorAll('.dark-flip').forEach(function (el) { if (!dark || !el.isConnected) el.classList.remove('dark-flip'); });
     if (!dark) return;
     const act = document.querySelector('.tab-content.active'); if (!act) return;
     act.querySelectorAll('div, section, iframe, pre, table').forEach(function (el) {
-      // فرزندِ بلوک وارون‌شده دوباره وارون نمی‌شود (وگرنه باز سفید می‌شد)
-      if (el.closest('.orbit2') || el.closest('.dark-flip')) return;
+      if (el.closest('.orbit2') || el.classList.contains('dark-flip')) return;
       const r = el.getBoundingClientRect(); if (r.width < 120 || r.height < 60) return;
       const L = lum(getComputedStyle(el).backgroundColor);
       if (L > 0.82) el.classList.add('dark-flip');
     });
   }
-  ready(function () { flip(); setInterval(flip, 1200); document.addEventListener('click', function () { setTimeout(flip, 150); }, true); });
+  ready(function () { });
 })();
 
 /* --- v5.18.23: تنظیم پس‌زمینه‌ی صفحه‌ی اول (تصویر دلخواه یا ساده) --- */
