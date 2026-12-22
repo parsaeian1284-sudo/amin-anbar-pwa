@@ -57,26 +57,29 @@
       '<div class="scan-stage" id="scanStage">' +
         '<video id="scanVideo" playsinline muted autoplay></video>' +
         '<div class="scan-libbox" id="scanLibBox"></div>' +
-        '<div class="scan-frame" id="scanFrame"></div>' +
+        '<div class="scan-frame" id="scanFrame"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><div class="scan-line"></div></div>' +
+        '<div class="scan-status" id="scanStatus"></div>' +
       '</div>' +
-      '<div class="scan-status" id="scanStatus">دوربین را به کد بگیرید</div>';
+      '<div class="scan-hint">کد کالا یا QR روی جعبه را داخل کادر طلایی بگیرید</div>';
     document.body.appendChild(overlay_);
     stage_ = overlay_.querySelector('#scanStage');
     video_ = overlay_.querySelector('#scanVideo');
     statusEl_ = overlay_.querySelector('#scanStatus');
     torchBtn_ = overlay_.querySelector('#scanTorch');
     frame_ = overlay_.querySelector('#scanFrame');
-    overlay_.querySelector('#scanClose').onclick = closeScanner;
-    torchBtn_.onclick = toggleTorch_;
+    overlay_.querySelector('#scanClose').addEventListener('click', closeScanner);
+    torchBtn_.addEventListener('click', toggleTorch_);
+    overlay_.addEventListener('click', function (e) { if (e.target === overlay_) closeScanner(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && running_) closeScanner(); });
   }
 
-  function toggleTorch_() {
-    if (!torchTrack_) return;
-    torchOn_ = !torchOn_;
-    try {
-      torchTrack_.applyConstraints({ advanced: [{ torch: torchOn_ }] });
-      if (torchBtn_) torchBtn_.classList.toggle('on', torchOn_);
-    } catch (e) {}
+  function loadScript_(src) {
+    return new Promise(function (resolve, reject) {
+      const s = document.createElement('script');
+      s.src = src; s.onload = resolve;
+      s.onerror = function () { reject(new Error('load-fail')); };
+      document.head.appendChild(s);
+    });
   }
 
   async function startCamera_() {
@@ -84,68 +87,106 @@
     running_ = true; hitDone_ = false;
     overlay_.classList.add('show');
     document.body.style.overflow = 'hidden';
-    setStatus_('در حال باز کردن دوربین…');
+    setStatus_('در حال روشن شدن دوربین…', false);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus_('این مرورگر از دوربین پشتیبانی نمی‌کند.', true); running_ = false; return;
+    }
     try {
-      stream_ = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-      video_.srcObject = stream_;
-      await video_.play();
-      const tracks = stream_.getVideoTracks();
-      if (tracks[0]) {
-        torchTrack_ = tracks[0];
-        const caps = tracks[0].getCapabilities && tracks[0].getCapabilities();
-        if (caps && caps.torch) torchBtn_.style.display = 'inline-block';
-      }
-      if ('BarcodeDetector' in window) {
-        nativeMode_ = true;
-        detector_ = new BarcodeDetector({ formats: ['qr_code', 'ean_13', 'code_128', 'code_39'] });
-        setStatus_('اسکنر بومی آماده — کد را در قاب قرار دهید');
-        requestAnimationFrame(scanNative_);
-      } else {
-        setStatus_('در حال بارگذاری پشتیبان…');
-        // fallback to html5-qrcode if available
-        if (typeof Html5Qrcode !== 'undefined') {
-          const libBox = stage_.querySelector('#scanLibBox');
-          hxScanner_ = new Html5Qrcode('scanLibBox');
-          await hxScanner_.start({ facingMode: 'environment' }, { fps: 10, qrbox: 250 }, onScanSuccess_, onScanError_);
-          setStatus_('اسکنر پشتیبان آماده');
-        } else {
-          setStatus_('اسکنر پشتیبانی نمی‌شود', true);
-        }
-      }
-    } catch (e) {
-      setStatus_('خطا در باز کردن دوربین: ' + (e.message || e), true);
+      stream_ = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+    } catch (err) {
       running_ = false;
+      if (err && err.name === 'NotAllowedError') setStatus_('اجازه‌ی دوربین داده نشد — از تنظیمات مرورگر، دوربین این سایت را مجاز کنید.', true);
+      else if (err && err.name === 'NotFoundError') setStatus_('دوربینی روی این گوشی پیدا نشد.', true);
+      else setStatus_('دوربین روشن نشد: ' + ((err && err.name) || 'خطا'), true);
+      return;
+    }
+    video_.srcObject = stream_;
+    try { await video_.play(); } catch (e) { /* autoplay guard */ }
+    video_.style.display = 'block';
+
+    // torch capability (native path only)
+    try {
+      const tr = stream_.getVideoTracks()[0];
+      const cap = tr.getCapabilities ? tr.getCapabilities() : {};
+      if (cap.torch) { torchTrack_ = tr; torchBtn_.style.display = 'inline-block'; }
+    } catch (e) { /* noop */ }
+
+    // native BarcodeDetector first
+    if ('BarcodeDetector' in window) {
+      try {
+        let formats = ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'data_matrix'];
+        try {
+          const supported = await window.BarcodeDetector.getSupportedFormats();
+          formats = formats.filter(function (f) { return supported.indexOf(f) >= 0; });
+        } catch (e) { /* keep defaults */ }
+        try { detector_ = formats.length ? new window.BarcodeDetector({ formats: formats }) : new window.BarcodeDetector(); }
+        catch (e) { detector_ = new window.BarcodeDetector(); }
+        nativeMode_ = true;
+        setStatus_('', false);
+        nativeLoop_();
+        return;
+      } catch (e) { detector_ = null; }
+    }
+    // fallback: html5-qrcode (bundled, works offline)
+    // ابتدا استریم دوربین قبلی بسته می‌شود تا روی iOS/Firefox خطای دوربین اشغال رخ ندهد
+    try { if (stream_) stream_.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    stream_ = null;
+    torchTrack_ = null; torchOn_ = false;
+    if (torchBtn_) { torchBtn_.style.display = 'none'; torchBtn_.classList.remove('on'); }
+    if (video_) { try { video_.pause(); video_.srcObject = null; } catch (e) {} video_.style.display = 'none'; }
+    try {
+      setStatus_('در حال آماده‌سازی اسکنر…', false);
+      if (!window.Html5Qrcode) await loadScript_('./html5-qrcode.min.js');
+      const box = Math.round(Math.min(stage_.clientWidth || 320, stage_.clientHeight || 480) * 0.72);
+      hxScanner_ = new window.Html5Qrcode('scanLibBox');
+      await hxScanner_.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: box, height: box } },
+        function (text) { onDetected_(text); },
+        function () { /* frame miss */ }
+      );
+      const lib = stage_.querySelector('#scanLibBox');
+      if (lib) { const v = lib.querySelector('video'); if (v) v.muted = true; }
+      nativeMode_ = false;
+      setStatus_('', false);
+    } catch (err) {
+      running_ = false;
+      setStatus_('اسکنر راه نیفتاد — گوشی یا مرورگر قدیمی است.', true);
     }
   }
 
-  function scanNative_() {
-    if (!running_ || hitDone_ || !detector_ || !video_) return;
-    detector_.detect(video_).then(function (codes) {
-      if (codes && codes.length) {
-        const raw = codes[0].rawValue;
-        if (raw) onScanSuccess_(raw);
-      }
-      if (running_ && !hitDone_) requestAnimationFrame(scanNative_);
-    }).catch(function () {
-      if (running_ && !hitDone_) requestAnimationFrame(scanNative_);
-    });
+  async function nativeLoop_() {
+    if (!running_ || !detector_) return;
+    try {
+      const codes = await detector_.detect(video_);
+      if (codes && codes.length && codes[0].rawValue) { onDetected_(codes[0].rawValue); return; }
+    } catch (e) { /* retry */ }
+    if (running_) setTimeout(nativeLoop_, 180);
   }
 
-  function onScanSuccess_(code) {
-    if (hitDone_) return;
+  function onDetected_(raw) {
+    if (hitDone_ || !running_) return;
     hitDone_ = true;
-    code = toEn_(String(code || '').trim());
-    if (!code) { hitDone_ = false; return; }
     beep_(); vibrate_();
     overlay_.classList.add('scan-hit');
-    setStatus_('کد پیدا شد: ' + code);
     setTimeout(function () {
+      const code = toEn_(raw).trim();
       closeScanner();
       handleResult_(code);
-    }, 600);
+    }, 320);
   }
 
-  function onScanError_() {}
+  async function toggleTorch_() {
+    if (!torchTrack_) return;
+    try {
+      torchOn_ = !torchOn_;
+      await torchTrack_.applyConstraints({ advanced: [{ torch: torchOn_ }] });
+      torchBtn_.classList.toggle('on', torchOn_);
+    } catch (e) { torchOn_ = false; }
+  }
 
   function closeScanner() {
     running_ = false; hitDone_ = false;
@@ -171,6 +212,7 @@
     if (!code) return;
     const S = window;
     const st = (typeof state !== 'undefined' && state) ? state : null;
+    // ۱) کالا: کد دقیق یا شناسه یا نام
     let it = null;
     if (st && Array.isArray(st.items)) {
       it = st.items.find(function (i) { return String(i.code || '').toLowerCase() === code.toLowerCase(); })
@@ -182,6 +224,7 @@
       if (S.goItem) S.goItem(String(it.code || it.id));
       return;
     }
+    // ۲) حواله: شماره حواله (با یکسان‌سازی ارقام فارسی/عربی)
     if (st && Array.isArray(st.waybills)) {
       const wb = st.waybills.find(function (w) { return toEn_(w.no || '').trim().toLowerCase() === code.toLowerCase(); });
       if (wb) {
@@ -195,6 +238,7 @@
     }
     if (S.toast) S.toast('چنین کدی پیدا نشد: ' + code);
   }
+
 
   window.openScanner = function () { buildOverlay_(); startCamera_(); };
   window.closeScanner = closeScanner;

@@ -4,11 +4,12 @@ const FILES = [
   './index.html',
   './styles.css',
   './design.css',
+  './fonts/vazirmatn.css',
+  './fonts/Vazirmatn-Variable.woff2',
   './app.js',
   './addons.js',
   './scanner.js',
   './assistant.js',
-  './html5-qrcode.min.js',
   './logo.js',
   './amin-emblem.png',
   './splash-logo.webp',
@@ -56,18 +57,7 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  if (url.origin !== self.location.origin) {
-    // فونت وزیرمتن (نسخهٔ ثابت از jsDelivr): بعد از اولین بار آفلاین هم کار کند
-    if (url.hostname === 'cdn.jsdelivr.net' && /vazirmatn/i.test(url.pathname)) {
-      e.respondWith(caches.open('amin-fonts-v1').then((c) => c.match(e.request).then((hit) =>
-        hit || fetch(e.request).then((res) => {
-          if (res && (res.ok || res.type === 'opaque')) c.put(e.request, res.clone()).catch(() => {});
-          return res;
-        })
-      )));
-    }
-    return;
-  }
+  if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
   e.respondWith(

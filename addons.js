@@ -3491,7 +3491,7 @@ window.unitToCartons_ = unitToCartons_;
       if (!document.body.classList.contains('inv-open')) return;
       if (!e.target.closest || !e.target.closest('#navBack')) return;
       e.stopImmediatePropagation(); e.preventDefault();
-      document.body.classList.remove('inv-open');
+      document.body.classList.remove('inv-open'); document.body.classList.remove('stock-open');
       if (backBtn) backBtn.hidden = true;
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }, true);
@@ -3563,6 +3563,11 @@ window.unitToCartons_ = unitToCartons_;
     { key: 'حواله ورودی', pos: 'st' },
     { key: 'منو', pos: 'sb' },
   ];
+  function findAction(key) {
+    const tiles = [...document.querySelectorAll('#tab-inventory nav.nh .nh-tile, #tab-inventory nav.nh .nh-row, #tab-inventory .nh-tile, #tab-inventory .nh-row')];
+    const t = tiles.find(function (x) { return ((x.querySelector('.nh-t') || x).textContent || '').trim() === key; });
+    return t ? t.getAttribute('onclick') || '' : null;
+  }
   function pop(label, after) {
     const ov = document.createElement('div'); ov.className = 'mfs-pop';
     ov.innerHTML = '<img src="./brand-mfs.png" alt="">';
@@ -3591,8 +3596,10 @@ window.unitToCartons_ = unitToCartons_;
         const act = src ? (src.getAttribute('onclick') || '') : '';
         pop('', function () {
           const m = /switchTab\('([a-z]+)'\)/.exec(act);
-          if (m && typeof window.switchTab === 'function') { window.switchTab(m[1]); return; }
+          if (m && typeof window.switchTab === 'function') { document.body.classList.remove('stock-open'); window.switchTab(m[1]); return; }
           if (act) { try { new Function(act)(); } catch (e) {} }
+          if (it.key === 'موجودی') { document.body.classList.add('stock-open'); document.body.classList.add('inv-open'); const bk = document.getElementById('navBack'); if (bk) bk.hidden = false; const tbl = document.getElementById('invTable'); const target = (tbl && tbl.closest('.card')) || document.getElementById('invSearch'); if (target && target.closest('.card')) { let c = target.closest('.card'); c.style.setProperty('display', 'block', 'important'); } if (tbl) { let w = tbl.closest('.table-wrap'); if (w) w.style.setProperty('display', 'block', 'important'); } if (target) { const main = document.getElementById('main') || document.querySelector('.main'); const tr = target.getBoundingClientRect(); const mr = main ? main.getBoundingClientRect() : { top: 0 }; if (main) main.scrollTo({ top: main.scrollTop + (tr.top - mr.top) - 110, behavior: 'smooth' }); else target.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
+          document.body.classList.remove('stock-open'); document.body.classList.remove('inv-open'); document.body.classList.remove('stock-open');
           const inv = document.getElementById('invSearch'); if (inv) inv.scrollIntoView({ block: 'start', behavior: 'smooth' });
         });
       });
@@ -3626,6 +3633,7 @@ window.unitToCartons_ = unitToCartons_;
     const home = document.getElementById('tab-inventory');
     if (!home || !home.classList.contains('active')) return;
     const main = document.getElementById('main') || document.querySelector('.main');
+    if (document.body.classList.contains('stock-open')) { ['#backupBanner', '.ds-banner'].forEach(function (q) { document.querySelectorAll(q).forEach(function (el) { el.style.setProperty('display', 'none', 'important'); }); }); return; }
     const kill = ['.ds-banner', '#backupBanner', '#seasonBanner', '.season-banner', '#uniSearchCard', '.ds-search', '.nh-more', '.home-today', '.daily-score', '.today-queue', '.home-hint'];
     kill.forEach(function (s) { document.querySelectorAll(s).forEach(function (el) { if (!el.closest('.orbit2')) el.style.setProperty('display', 'none', 'important'); }); });
     // هر کارتی که متنش «کار امروز» یا «پشتیبان» دارد و بیرون از لوزی‌هاست، پنهان شود
