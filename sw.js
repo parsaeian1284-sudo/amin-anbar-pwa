@@ -1,9 +1,10 @@
-const CACHE = 'amin-anbar-v5.18.26';
+const CACHE = 'amin-anbar-v5.18.27';
 const FILES = [
   './',
   './index.html',
   './styles.css',
   './design.css',
+  './luxury-orbit.css',
   './app.js',
   './addons.js',
   './scanner.js',
@@ -35,7 +36,6 @@ const OPTIONAL_FILES = FILES.filter(url => !REQUIRED_FILES.includes(url));
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    // Do not install a partial app shell: keep the previous active cache intact on failure.
     await cache.addAll(REQUIRED_FILES);
     await Promise.all(OPTIONAL_FILES.map(url => cache.add(url).catch(err => {
       console.warn('[SW] optional precache failed:', url, err && err.message ? err.message : err);
