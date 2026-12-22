@@ -1218,5 +1218,25 @@ html body.theme-dark, html body.theme-dark.not-home, html body.theme-dark:not(.n
 
 @layer ds { @media screen {
 html body.theme-dark #tab-daily tr.dsize, html body.theme-dark #tab-daily tr.dsize td { background-color:#16241C !important; color:#F2F5F3 !important;}
+}}/* ===== v5.18.21: کاهش سبزی شب؛ بخش موجودی با ورود از لوزی ===== */
+
+@layer ds { @media screen {
+html body.theme-dark .orbit2-item { border:1.2px solid rgba(57,255,136,.42) !important; box-shadow:0 10px 22px rgba(0,0,0,.55), inset 0 0 10px rgba(57,255,136,.06) !important; background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(0,0,0,.82)) !important;}
+html body.theme-dark .orbit2-ico svg, html body.theme-dark .orbit2-ico svg * { stroke:#D9EFE3 !important; filter:none !important;}
+html body.theme-dark .orbit2-lbl { color:#E6F5EC !important; text-shadow:none !important;}
+html body.theme-dark .orbit2-item.p-c { border:1.5px solid rgba(57,255,136,.6) !important; box-shadow:0 12px 26px rgba(0,0,0,.6) !important;}
+html body.theme-dark .orbit2-item.p-c .orbit2-ico svg, html body.theme-dark .orbit2-item.p-c .orbit2-ico svg * { stroke:#F2FFF8 !important;}
+html body.theme-dark .orbit2::before { border:2px solid rgba(57,255,136,.35) !important; box-shadow:0 0 10px rgba(57,255,136,.25) !important;}
+html body.theme-dark .orbit2::after { background:radial-gradient(circle, transparent 58%, rgba(57,255,136,.08) 70%, transparent 74%) !important;}
+html body.theme-dark .amin-hero-name { color:#BDEBD2 !important;}
+html body.theme-dark .btn-primary, html body.theme-dark .pk-ok { background:#D9EFE3 !important; color:#06130C !important; box-shadow:none !important;}
+html body.theme-dark .nav-toggle { border:1px solid rgba(57,255,136,.45) !important;}
+html body.theme-dark .nav-toggle span { background:#D9EFE3 !important;}
+html body.theme-dark #dnToggle::before { border-color:rgba(57,255,136,.6) !important; box-shadow:0 0 8px rgba(57,255,136,.25) !important;}
+html body.theme-dark #dnToggle.is-night svg { stroke:#D9EFE3 !important;}
 }}
+@layer ds { @media screen {
+html body.inv-open #tab-inventory > .inv-part, html body.stock-open #tab-inventory > .card { display:block !important;}
+}}
+@layer ds { @media screen { html body.stock-open .orbit2 { display:none !important;} html body.stock-open .amin-hero { display:none !important;} }}
 }
