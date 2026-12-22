@@ -9,22 +9,22 @@
   <script>
   (async function () {
     try {
-      var urls = ['./_shell/p1.html', './_shell/p2.html'];
+      var urls = ['./_shell/q0.html', './_shell/q1.html', './_shell/q2.html', './_shell/q3.html'];
       var texts = await Promise.all(urls.map(function (u) {
         return fetch(u, { cache: 'reload' }).then(function (r) {
           if (!r.ok) throw new Error(u + ' ' + r.status);
           return r.text();
         });
       }));
-      var html = texts[0] + texts[1];
-      if (html.indexOf('nh-tile') < 0) throw new Error('bad shell');
+      var html = texts.join('');
+      if (html.indexOf('nh-tile') < 0 || html.indexOf('</html>') < 0) throw new Error('bad shell');
       document.open();
       document.write(html);
       document.close();
     } catch (e) {
       document.body.setAttribute('dir', 'rtl');
       document.body.style.cssText = 'margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#000;color:#F3EFE6;font-family:Tahoma,sans-serif;padding:24px;text-align:center';
-      document.body.innerHTML = '<div><p style="font-size:16px;line-height:1.8">بارگذاری صفحه اصلی ناموفق بود.</p><p style="opacity:.7;font-size:13px">صفحه را دوباره باز کنید. اگر مشکل ماند، به اینترنت وصل شوید.</p><p style="margin-top:14px;font-size:12px;opacity:.5">' + String(e && e.message || e) + '</p></div>';
+      document.body.innerHTML = '<div><p style="font-size:16px;line-height:1.8">بارگذاری صفحه اصلی ناموفق بود.</p><p style="opacity:.7;font-size:13px">صفحه را دوباره باز کنید.</p><p style="margin-top:14px;font-size:12px;opacity:.5">' + String(e && e.message || e) + '</p></div>';
     }
   })();
   </script>
