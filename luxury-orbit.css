@@ -1,0 +1,111 @@
+/* ===== v5.18.27: لوزی لوکس — همان ساختار orbit2 / nh-tile، ظاهر شیک‌تر ===== */
+@layer ds {
+@media screen {
+
+html body .orbit2 {
+  filter: none !important;
+}
+
+/* لوزی پایه — مشکی مات، لبهٔ طلای نازک */
+html body.theme-dark .orbit2-item {
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.10) 0%, transparent 42%),
+    #0A0A0A !important;
+  border: 1px solid rgba(196,164,106,.55) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.14),
+    0 14px 32px rgba(0,0,0,.55) !important;
+  transition: transform .35s cubic-bezier(.2,.8,.3,1), border-color .25s ease, box-shadow .25s ease !important;
+}
+
+html body.theme-dark .orbit2-ico svg,
+html body.theme-dark .orbit2-ico svg * {
+  stroke: #F3EFE6 !important;
+  color: #F3EFE6 !important;
+  filter: none !important;
+  stroke-width: 1.55 !important;
+}
+html body.theme-dark .orbit2-lbl {
+  color: #F3EFE6 !important;
+  font-weight: 800 !important;
+  letter-spacing: .15px !important;
+  text-shadow: none !important;
+}
+
+/* لوزی قهرمان (مرکز) — طلای مات */
+html body.theme-dark .orbit2-item.p-c {
+  background:
+    linear-gradient(145deg, #E8D5A8 0%, #C4A46A 48%, #9A7A3E 100%) !important;
+  border: 1.5px solid #E6D09A !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.35),
+    0 18px 36px rgba(0,0,0,.55) !important;
+}
+html body.theme-dark .orbit2-item.p-c .orbit2-lbl {
+  color: #1A160F !important;
+}
+html body.theme-dark .orbit2-item.p-c .orbit2-ico svg,
+html body.theme-dark .orbit2-item.p-c .orbit2-ico svg * {
+  stroke: #1A160F !important;
+  color: #1A160F !important;
+}
+
+/* لوزی‌های کوچک بالا/پایین — کم‌رنگ‌تر تا مرکز برجسته بماند */
+html body.theme-dark .orbit2-item.p-st,
+html body.theme-dark .orbit2-item.p-sb {
+  border-color: rgba(196,164,106,.38) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.10),
+    0 10px 22px rgba(0,0,0,.45) !important;
+}
+
+html body.theme-dark .orbit2::before,
+html body.theme-dark .orbit2::after {
+  border-color: transparent !important;
+  box-shadow: none !important;
+  background: none !important;
+  opacity: 0 !important;
+}
+
+html body.theme-dark .orbit2-item:active {
+  filter: brightness(1.06) !important;
+}
+
+/* nh-tile — هم‌راستا با حس لوکس (منبع ساخت لوزی) */
+html body.theme-dark .nh-tile {
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(196,164,106,.07), transparent 55%),
+    #0A0A0A !important;
+  border: 1px solid #262626 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.06),
+    0 12px 28px rgba(0,0,0,.4) !important;
+  border-radius: 20px !important;
+}
+html body.theme-dark .nh-tile::before {
+  width: 22px !important;
+  height: 3px !important;
+  background: #C4A46A !important;
+  opacity: .85 !important;
+}
+html body.theme-dark .nh-tile .nh-ico {
+  background: rgba(196,164,106,.10) !important;
+  border: 1px solid rgba(196,164,106,.22) !important;
+  color: #C4A46A !important;
+}
+html body.theme-dark .nh-tile .nh-ico svg,
+html body.theme-dark .nh-tile .nh-ico svg * {
+  stroke: #E8D9B0 !important;
+  color: #E8D9B0 !important;
+}
+html body.theme-dark .nh-t {
+  color: #F3EFE6 !important;
+}
+html body.theme-dark .nh-row {
+  background: #0A0A0A !important;
+  border: 1px solid #262626 !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05) !important;
+}
+
+}
+}
