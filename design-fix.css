@@ -1,6 +1,24 @@
-/* v5.18.29 — contrast + font safety overrides */
+/* v5.18.29 — design safety overrides (contrast + transparency fallbacks) */
 html body:not(.theme-dark) input::placeholder,
 html body:not(.theme-dark) textarea::placeholder {
   color: #5E6B88 !important;
   opacity: 1 !important;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html body .orbit2-item,
+  html body .card,
+  html body .pk-bg {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html body .orbit2-item,
+  html body .card,
+  html body .pk-bg {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
 }
