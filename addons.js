@@ -3615,8 +3615,8 @@ window.unitToCartons_ = unitToCartons_;
     document.body.appendChild(mps);
     // فوتر: گروه طراحی و نسخه
     const f = document.getElementById('appFooter');
-    if (f) f.innerHTML = '<div class="fbrand">گروه امپارس | طراحی و توسعه وب و اپلیکیشن</div><div id="appVersionLabel">نسخه 5.18.25</div>';
-    setTimeout(function () { const f2 = document.getElementById('appFooter'); if (f2 && !/امپارس/.test(f2.textContent)) f2.innerHTML = '<div class="fbrand">گروه امپارس | طراحی و توسعه وب و اپلیکیشن</div><div id="appVersionLabel">نسخه 5.18.25</div>'; }, 1500);
+    if (f) f.innerHTML = '<div class="fbrand">گروه امپارس | طراحی و توسعه وب و اپلیکیشن</div><div id="appVersionLabel">نسخه 5.18.10</div>';
+    setTimeout(function () { const f2 = document.getElementById('appFooter'); if (f2 && !/امپارس/.test(f2.textContent)) f2.innerHTML = '<div class="fbrand">گروه امپارس | طراحی و توسعه وب و اپلیکیشن</div><div id="appVersionLabel">نسخه 5.18.10</div>'; }, 1500);
   });
 })();
 
