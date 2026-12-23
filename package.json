@@ -1,6 +1,6 @@
 {
   "name": "amin-anbar-pwa",
-  "version": "5.18.26",
+  "version": "5.18.29",
   "private": true,
   "description": "انبار کاشی امین میبد — PWA مدیریت موجودی، حواله و بارگیری",
   "scripts": {
@@ -8,7 +8,8 @@
     "test:e2e": "node --test \"e2e/*.dom.test.js\"",
     "check": "node --check app.js && node --check addons.js && node --check scanner.js && node --check assistant.js && node --check api/assistant.js && node --check sw.js && node --check logo.js && node --check cloud-config.js && node --check lib/stock.js && node --check lib/health.js && node --check lib/assistant.js",
     "serve": "python3 -m http.server 8080 --bind 0.0.0.0",
-    "verify": "npm run check && npm test",
+    "build:design": "python3 tools/build-design.py",
+    "verify": "python3 tools/build-design.py && npm run check && npm test",
     "verify:all": "npm run verify",
     "test:unit": "node --test \"test/*.test.js\""
   },
