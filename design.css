@@ -113,7 +113,7 @@ html body select, html body textarea {
   border-radius:12px !important; min-height:44px !important; padding:10px 12px !important; box-shadow:none !important; font-family:inherit !important;
   transition:border-color .2s, box-shadow .2s !important;}
 html body textarea { min-height:84px !important;}
-html body input::placeholder, html body textarea::placeholder { color:color-mix(in srgb,var(--ds-muted) 80%,transparent) !important;}
+html body input::placeholder, html body textarea::placeholder { color:#5E6B88 !important; color:color-mix(in srgb,var(--ds-muted,#5E6B88) 80%,transparent) !important; opacity:1 !important;}
 html body input:focus, html body select:focus, html body textarea:focus {
   border-color:var(--ds-acc) !important; box-shadow:0 0 0 3px color-mix(in srgb,var(--ds-acc) 20%,transparent) !important; outline:0 !important;}
 html body input[type=checkbox], html body input[type=radio] { width:20px !important; height:20px !important; min-height:0 !important; padding:0 !important;
@@ -371,7 +371,7 @@ html body:not(.theme-dark) .card h3 { color:#0B1B5C !important; }
 html body:not(.theme-dark) .card h3::before, html body:not(.theme-dark) .card::before { background:var(--dy-marigold) !important; }
 html body:not(.theme-dark) label, html body:not(.theme-dark) .card label, html body:not(.theme-dark) .card p, html body:not(.theme-dark) .card span { color:#33416F !important;}
 html body:not(.theme-dark) input:not([type="checkbox"]), html body:not(.theme-dark) select, html body:not(.theme-dark) textarea { background:#F7F9FF !important; color:#0B1B5C !important; border:1px solid rgba(47,91,255,.28) !important; border-radius:14px !important;}
-html body:not(.theme-dark) input::placeholder, html body:not(.theme-dark) textarea::placeholder { color:#7A86A8 !important; opacity:1 !important;}
+html body:not(.theme-dark) input::placeholder, html body:not(.theme-dark) textarea::placeholder { color:#5E6B88 !important; opacity:1 !important;}
 html body:not(.theme-dark) .btn-primary, html body:not(.theme-dark) .pk-ok { background:linear-gradient(135deg,#2F5BFF,#1E3FD6) !important; color:#FFFFFF !important; border:0 !important; box-shadow:0 10px 24px rgba(47,91,255,.35) !important;}
 html body:not(.theme-dark) .btn-outline { background:#FFFFFF !important; color:#0B1B5C !important; border:1px solid rgba(47,91,255,.4) !important;}
 html body:not(.theme-dark) .btn-danger { background:#FFF1F1 !important; color:#B42318 !important; border:1px solid rgba(180,35,24,.3) !important;}
@@ -1076,7 +1076,7 @@ html body:not(.theme-dark), html body:not(.theme-dark).not-home, html body:not(.
 html body:not(.theme-dark) .card { background:#FFFFFF !important; border:1px solid #C7D2E6 !important; color:#0B1B5C !important; box-shadow:0 10px 26px rgba(11,27,92,.08) !important;}
 html body:not(.theme-dark) .card h3, html body:not(.theme-dark) .card label, html body:not(.theme-dark) .card p, html body:not(.theme-dark) .card span, html body:not(.theme-dark) .card li, html body:not(.theme-dark) .card small { color:#0B1B5C !important; -webkit-text-fill-color:#0B1B5C !important; opacity:1 !important;}
 html body:not(.theme-dark) input:not([type="checkbox"]), html body:not(.theme-dark) select, html body:not(.theme-dark) textarea { background:#FFFFFF !important; color:#0B1B5C !important; border:1px solid #AEBBD3 !important;}
-html body:not(.theme-dark) input::placeholder { color:#6B7A99 !important; }
+html body:not(.theme-dark) input::placeholder { color:#5E6B88 !important; }
 html body:not(.theme-dark) .btn-primary, html body:not(.theme-dark) .pk-ok { background:#0B1B5C !important; color:#FFFFFF !important; border:0 !important;}
 html body:not(.theme-dark) .btn-outline { background:#FFFFFF !important; color:#0B1B5C !important; border:1px solid #AEBBD3 !important;}
 html body:not(.theme-dark) .amin-hero-hold, html body:not(.theme-dark) .amin-hero-name { color:#0B1B5C !important;}

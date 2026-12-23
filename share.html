@@ -5,8 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#000000" />
   <title>موجودی عمومی انبار امین</title>
-  <link rel="preload" href="./fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin />
-  <link href="./fonts/vazirmatn.css" rel="stylesheet" type="text/css" />
+  <link href="./fonts/vazirmatn.css" rel="stylesheet" />
   <style>
     body{font-family:Vazirmatn,Tahoma,sans-serif;margin:0;background:#F6F7F5;color:#0C0C0C;font-size:14px}
     .top{background:#000000;color:#989898;padding:14px 12px;border-bottom:3px solid #7E7E7E}
@@ -43,7 +42,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   const fmt = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
-  const escHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c]));
+  const escHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const FA_D = '۰۱۲۳۴۵۶۷۸۹', AR_D = '٠١٢٣٤٥٦٧٨٩';
   const normQ = s => String(s == null ? '' : s)
     .replace(/[۰-۹]/g, d => String(FA_D.indexOf(d)))

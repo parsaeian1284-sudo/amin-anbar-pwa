@@ -1,9 +1,14 @@
-/* Vazirmatn variable font (v33.0.3) — میزبانی محلی برای کارکرد آفلاین PWA */
+/* Vazirmatn — فونت محلی اپ
+   فایل Vazirmatn-Variable.woff کنار این فایل است و فونت اصلی را لود می‌کند.
+   اگر فایل نباشد، مرورگر از نام‌های محلی یا فونت سیستم (Tahoma/system-ui) استفاده می‌کند. */
 @font-face {
-  font-family: 'Vazirmatn';
-  src: url('./Vazirmatn-Variable.woff2') format('woff2 supports variations'),
-       url('./Vazirmatn-Variable.woff2') format('woff2-variations');
-  font-weight: 100 900;
+  font-family: "Vazirmatn";
   font-style: normal;
+  font-weight: 100 900;
   font-display: swap;
+  src: local("Vazirmatn"), local("Vazirmatn Variable"), url("./Vazirmatn-Variable.woff") format("woff");
 }
+:root { --font-app: "Vazirmatn", Tahoma, "Segoe UI", system-ui, -apple-system, sans-serif; }
+html, body, input, select, textarea, button { font-family: var(--font-app); }
+
+@font-face { font-family: "IranNastaliq"; font-style: normal; font-weight: 400; font-display: swap; src: local("IranNastaliq"), url("./IranNastaliq.ttf") format("truetype"); }
