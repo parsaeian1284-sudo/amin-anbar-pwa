@@ -8,11 +8,16 @@ import re, pathlib, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 
 def restore_src_from_gz_b64():
-    p = root / "tools" / "design.src.css.gz.b64"
-    if not p.exists():
-        return False
     import base64, gzip
-    data = gzip.decompress(base64.b64decode(p.read_text(encoding="ascii").encode("ascii")))
+    single = root / "tools" / "design.src.css.gz.b64"
+    parts = sorted((root / "tools").glob("design.src.css.gz.b64.part*"))
+    if parts:
+        b64 = "".join(p.read_text(encoding="ascii").strip() for p in parts)
+    elif single.exists():
+        b64 = single.read_text(encoding="ascii").strip()
+    else:
+        return False
+    data = gzip.decompress(base64.b64decode(b64.encode("ascii")))
     (root / "tools" / "design.src.css").write_bytes(data)
     print(f"restored tools/design.src.css from gz.b64 ({len(data)} bytes)")
     return True
