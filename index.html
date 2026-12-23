@@ -74,6 +74,42 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
     <div id="cloudStatus" role="status">در حال آماده‌سازی اتصال آنلاین انبار امین...</div>
   </section>
 
-  <!-- REST OF FILE TRUNCATED FOR THIS CALL - NEED FULL CONTENT -->
+  <section id="inventoryViewer" dir="rtl" style="display:none;padding:14px;max-width:900px;margin:0 auto;width:100%">
+    <h2 style="color:#000000;margin:8px 0">موجودی انبار امین</h2>
+    <p id="viewerUpdated" style="font-size:12px;color:var(--muted)">برای مشاهده آخرین موجودی، دریافت از سرور را بزنید.</p>
+    <input id="viewerSearch" type="search" placeholder="جستجوی کد یا نام کالا..." oninput="renderCloudInventory()"
+      style="width:100%;padding:11px;border:1px solid #D8D5D0;border-radius:9px;font:inherit;margin:8px 0 12px">
+    <div style="overflow:auto;background:#fff;border:1px solid #E1E5E1;border-radius:10px">
+      <table style="width:100%;border-collapse:collapse;min-width:520px">
+        <thead><tr style="background:#F6F7F5">
+          <th style="padding:10px">کد</th><th style="padding:10px">نام کالا</th><th style="padding:10px">سایز</th>
+          <th style="padding:10px">درجه</th><th style="padding:10px">برند</th><th style="padding:10px">موجودی (مترمربع)</th>
+        </tr></thead>
+        <tbody id="viewerInventoryRows"><tr><td colspan="6" style="padding:18px;text-align:center">هنوز موجودی دریافت نشده است.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="header">
+    <div class="header-inner">
+      <div class="logo-wrap">
+        <div class="logo-area"><img src="./amin-emblem.png" alt="نشان طلایی انبار امین" /></div>
+      </div>
+      <div class="header-title">
+        <h1>انبار کاشی امین میبد</h1>
+        <p class="subtitle-fa">انبار یزد</p>
+      </div>
+      <button class="nav-back" id="navBack" type="button" aria-label="برگشت به صفحهٔ قبل" title="برگشت" hidden onclick="goBackTab()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>
+      </button>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="منوی برنامه" aria-expanded="false" aria-controls="bottomNav">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="main" id="main">
+    <!-- PLACEHOLDER - FULL CONTENT NEEDED - THIS IS STILL TRUNCATED -->
+  </div>
 </body>
 </html>
