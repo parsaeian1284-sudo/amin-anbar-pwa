@@ -6,6 +6,20 @@
       python3 tools/build-design.py --check    (بررسی هم‌خوانی بدون نوشتن)"""
 import re, pathlib, sys
 root = pathlib.Path(__file__).resolve().parent.parent
+
+def assemble_src_from_parts():
+    parts_dir = root / "tools" / "design_src_parts"
+    if not parts_dir.is_dir():
+        return
+    parts = sorted(parts_dir.glob("part_*.css"))
+    if not parts:
+        return
+    text = "".join(p.read_text(encoding="utf8") for p in parts)
+    (root / "tools" / "design.src.css").write_text(text, encoding="utf8")
+    print(f"assembled tools/design.src.css from {len(parts)} parts ({len(text)} chars)")
+
+assemble_src_from_parts()
+
 src = (root / 'tools' / 'design.src.css').read_text(encoding='utf8')
 
 def split_decls(body):
@@ -36,7 +50,7 @@ def fix_block(body):
     return ';'.join(parts) + (';' if parts else '')
 
 res, i, n = [], 0, len(src)
-stack = []           # '{' kinds: 'at' (container) or 'rule' or 'kf'
+stack = []
 buf = ''
 while i < n:
     ch = src[i]
@@ -55,7 +69,6 @@ while i < n:
         res.append(head + '{')
         stack.append(kind)
         if kind in ('rule',):
-            # read declarations until matching '}'
             depth, j = 1, i + 1
             while depth:
                 if src[j] == '{': depth += 1
