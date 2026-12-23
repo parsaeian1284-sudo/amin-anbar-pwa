@@ -3531,17 +3531,17 @@ window.unitToCartons_ = unitToCartons_;
   });
 })();
 
-/* --- v5.18.10 + گل نگین: چیدمان ۷ لوزی (مرکز + ۶ دور آن) + MFS محو + تپ = MFS بزرگ و ورود + فوتر نسخه/گروه --- */
+/* --- v5.18.10: چیدمان لوزی‌ها + MFS محو + تپ = MFS بزرگ و ورود + فوتر نسخه/گروه --- */
 (function () {
   function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
   const LAYOUT = [
     { key: 'حواله خروجی', pos: 'c' },
-    { key: 'بارگیری', pos: 'g1' },
-    { key: 'موجودی', pos: 'g2' },
-    { key: 'گزارش روزانه', pos: 'g3' },
-    { key: 'منو', pos: 'g4' },
-    { key: 'حواله ورودی', pos: 'g5' },
-    { key: 'حواله‌های ثبت‌شده', pos: 'g6' },
+    { key: 'بارگیری', pos: 'tr' },
+    { key: 'حواله‌های ثبت‌شده', pos: 'tl' },
+    { key: 'موجودی', pos: 'br' },
+    { key: 'گزارش روزانه', pos: 'bl' },
+    { key: 'حواله ورودی', pos: 'st' },
+    { key: 'منو', pos: 'sb' },
   ];
   function findAction(key) {
     const tiles = [...document.querySelectorAll('#tab-inventory nav.nh .nh-tile, #tab-inventory nav.nh .nh-row, #tab-inventory .nh-tile, #tab-inventory .nh-row')];
