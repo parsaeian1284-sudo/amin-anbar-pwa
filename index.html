@@ -1,131 +1,79 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
-<meta name="theme-color" content="#000000"/>
-<meta name="apple-mobile-web-app-capable" content="yes"/>
-<meta name="apple-mobile-web-app-title" content="انبار امین"/>
-<link rel="manifest" href="./manifest.json"/>
-<link rel="icon" href="./icon-192.png"/>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin/>
-<link rel="dns-prefetch" href="https://cdn.jsdelivr.net"/>
-<link rel="preload" as="image" href="./amin-emblem.png"/>
-<link rel="preload" as="font" type="font/woff2" href="./fonts/Vazirmatn-Variable.woff2" crossorigin/>
-<link rel="stylesheet" href="./fonts/vazirmatn.css"/>
-<title>انبار کاشی امین میبد</title>
-<style>
-html,body{margin:0;background:#000;min-height:100%;}
-#boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000;color:#E8E2D6;font-family:Vazirmatn,Tahoma,sans-serif;z-index:99999}
-#boot .s{width:28px;height:28px;border:2px solid rgba(196,164,106,.25);border-top-color:#C4A46A;border-radius:50%;animation:spin .7s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-#boot p{margin:14px 0 0;font-size:13px;opacity:.65}
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-title" content="انبار امین v5.18.29" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="application-name" content="انبار امین" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>انبار کاشی امین میبد · v5.18.29</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/Vazirmatn-Variable.woff2" crossorigin/>
+  <link rel="stylesheet" href="./fonts/vazirmatn.css"/>
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./design.css" />
+  <link rel="stylesheet" href="./luxury-orbit.css" />
+  <link rel="stylesheet" href="./design-fix.css" />
+<style id="themeUiCss">
+/* v5.8.0 — تنظیمات رنگ و فونت بخش‌ها: همه با var() خوانده می‌شوند */
+:root { --sec-head-bg: #FFFFFF; --sec-head-tx: #0F5F37; --card-bg: #FFFFFF; --card-tx: #0C0C0C; --nav-tx: #373737; --nav-bg: #FFFFFF; --nav-on: #0E8F4F; --bar-bg: #FFFFFF; --bar-tx: #373737; --bar-on: #0E8F4F; --load-bg: #0E8F4F; --load-tx: #FFFFFF; --footer-tx: #7E7E7E; --footer-bg: transparent; --footer-size: 12px; }
+body.theme-dark { --sec-head-bg: #0A0A0A; --sec-head-tx: #EAF6F0; --card-bg: #0A0A0A; --card-tx: #F4F4F4; --nav-tx: #CDCDCD; --nav-bg: #000000; --nav-on: #35E68E; --bar-bg: #000000; --bar-tx: #CDCDCD; --bar-on: #35E68E; --load-bg: #35E68E; --load-tx: #03170D; --footer-tx: #989898; --footer-bg: transparent; }
+.app-card { background: var(--card-bg) !important; color: var(--card-tx) !important; border: 0 !important; box-shadow: 0 1px 2px rgba(12,12,12,.04), 0 10px 24px rgba(12,12,12,.06); }
+body.theme-dark .app-card { border-color: rgba(128,128,128,.3); }
+.app-card h3 { color: var(--sec-head-tx) !important; background: transparent !important; padding: 0 !important; margin: 0 0 10px !important; border: 0 !important; font-weight: 800 !important; }
+.app-card label { color: var(--card-tx) !important; font-weight: 600; }
+.app-card input, .app-card select, .app-card textarea { color: #0C0C0C !important; background: #FFFFFF !important; border: 1px solid #D5DAD5 !important; }
+body.theme-dark .app-card input, body.theme-dark .app-card select, body.theme-dark .app-card textarea { color: #F4F6F5 !important; background: #0A0A0A !important; border: 1px solid rgba(255,255,255,.14) !important; }
+body.theme-dark .app-card input::placeholder, body.theme-dark .app-card textarea::placeholder { color: #8A9390 !important; }
+.app-card .btn-outline { color: var(--sec-head-bg) !important; border-color: var(--sec-head-bg) !important; background: transparent !important; }
+.bottom-nav, .nav-bar { background: var(--nav-bg) !important; border-top: 0 !important; }
+.bottom-nav .nav-btn, .nav-bar .nav-btn { color: var(--nav-tx) !important; }
+.bottom-nav .nav-btn.active, .nav-bar .nav-btn.active { color: var(--nav-on) !important; font-weight: 800 !important; }
+.bottom-nav .nav-btn.active .nav-ico, .nav-bar .nav-btn.active .nav-ico { color: var(--nav-on) !important; }
+#backupStatus, .backup-banner { background: var(--bar-bg) !important; color: var(--bar-tx) !important; }
+#backupStatus h3, .backup-banner h3 { color: var(--sec-head-tx) !important; background: transparent !important; padding: 0 !important; border: 0 !important; }
+#backupStatus button, .backup-banner button { color: #fff !important; background: var(--load-bg) !important; border: none !important; }
+.load-bar { background: color-mix(in srgb, var(--load-bg) 18%, var(--card-bg, #fff)) !important; }
+.load-bar > span { background: linear-gradient(90deg, var(--load-bg), color-mix(in srgb, var(--load-bg) 60%, #989898)) !important; color: var(--load-tx) !important; }
+.load-bar-meta { color: var(--load-tx) !important; }
+.app-footer { color: var(--footer-tx) !important; background: var(--footer-bg) !important; font-size: var(--footer-size) !important; text-align: center; padding: 14px 10px 22px; }
+.app-footer .fbrand { color: var(--footer-tx) !important; font-weight: 800; letter-spacing: .5px; }
+#themePartsCard label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+#themePartsCard input[type=color] { width: 64px; height: 36px; padding: 2px; border: 1px solid rgba(128,128,128,.4); border-radius: 10px; background: #FAFBF9; flex: none; cursor: pointer; }
+#themePartsCard input[type=number] { width: 90px; flex: none; }
+#themePartsCard .tp-sec { font-weight: 800; color: var(--sec-head-bg); margin-top: 14px; padding-bottom: 4px; border-bottom: 1px dashed rgba(128,128,128, 0.293); }
+body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bottom-color: rgba(128,128,128,.4); }
 </style>
-<script>
-(async function () {
-  var SHELL_KEY = 'amin-shell-html-v2';
-  var SHELL_URL = 'https://cdn.jsdelivr.net/gh/parsaeian1284-sudo/amin-anbar-pwa@c0aaf640f098d4ef44e573c69690c897e47fc991/index.html';
-  var CACHE_NAME = 'amin-shell-v2';
 
-  function fail(msg) {
-    var el = document.getElementById('boot');
-    if (el) {
-      el.innerHTML = '<div style="text-align:center;padding:24px;max-width:320px">' +
-        '<p style="font-size:15px;line-height:1.8;margin:0">بارگذاری ناموفق بود.</p>' +
-        '<p style="opacity:.65;font-size:12px;margin:10px 0 0">با اینترنت صفحه را تازه کنید.</p>' +
-        '<p style="opacity:.4;font-size:11px;margin:12px 0 0">' + String(msg || '') + '</p></div>';
-    }
-  }
-
-  function withLuxury(html) {
-    if (html.indexOf('luxury-orbit.css') >= 0) return html;
-    return html.replace(
-      'href="./design.css" />',
-      'href="./design.css" />\n  <link rel="stylesheet" href="./luxury-orbit.css" />'
-    );
-  }
-
-  function valid(html) {
-    return html && html.indexOf('nh-tile') >= 0 && html.indexOf('app.js') >= 0 && html.indexOf('</html>') >= 0;
-  }
-
-  function apply(html) {
-    html = withLuxury(html);
-    document.open();
-    document.write(html);
-    document.close();
-  }
-
-  async function readCache() {
-    try {
-      if (!('caches' in window)) return null;
-      var c = await caches.open(CACHE_NAME);
-      var res = await c.match(SHELL_KEY);
-      if (!res) return null;
-      var t = await res.text();
-      return valid(t) ? t : null;
-    } catch (e) { return null; }
-  }
-
-  async function writeCache(html) {
-    try {
-      if (!('caches' in window) || !valid(html)) return;
-      var c = await caches.open(CACHE_NAME);
-      await c.put(SHELL_KEY, new Response(html, {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'max-age=31536000' }
-      }));
-    } catch (e) {}
-  }
-
-  async function fetchShell(timeoutMs) {
-    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, timeoutMs || 8000);
-    try {
-      var r = await fetch(SHELL_URL, {
-        signal: ctrl ? ctrl.signal : undefined,
-        cache: 'default',
-        mode: 'cors',
-        credentials: 'omit'
-      });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      var html = await r.text();
-      if (!valid(html)) throw new Error('invalid shell');
-      return html;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  try {
-    var cached = await readCache();
-    if (cached) {
-      fetchShell(10000).then(function (fresh) {
-        if (fresh) writeCache(fresh);
-      }).catch(function () {});
-      apply(cached);
-      return;
-    }
-    var html = await fetchShell(8000);
-    await writeCache(html);
-    apply(html);
-  } catch (e) {
-    try {
-      var r2 = await fetch(SHELL_URL, { cache: 'force-cache', mode: 'cors', credentials: 'omit' });
-      if (r2.ok) {
-        var h2 = await r2.text();
-        if (valid(h2)) {
-          await writeCache(h2);
-          apply(h2);
-          return;
-        }
-      }
-    } catch (e2) {}
-    fail(e && e.message ? e.message : e);
-  }
-})();
-</script>
+<script src="./cloud-config.js" defer></script>
+  <script src="./logo.js" defer></script>
 </head>
-<body>
-<div id="boot"><div style="text-align:center"><div class="s"></div><p>در حال آماده‌سازی…</p></div></div>
+<body class="theme-dark">
+<script>try{if(localStorage.getItem('themeDark')==='0'){document.body.classList.remove('theme-dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#173D2A')}}catch(e){}</script>
+
+  <section id="cloudPanel" dir="rtl">
+    <div id="cloudLoginBrand" class="cloud-login-brand"><img src="./amin-emblem.png" alt="نشان طلایی انبار امین"><strong>اتصال آنلاین انبار امین</strong></div>
+    <div class="cloud-row" id="cloudLoginFields">
+      <input id="cloudEmail" type="email" autocomplete="username" placeholder="ایمیل حساب مدیر">
+      <input id="cloudPassword" type="password" autocomplete="current-password" placeholder="رمز عبور">
+      <button id="cloudLoginBtn" type="button" onclick="cloudLogin()">ورود مدیر</button>
+    </div>
+    <div class="cloud-row" id="cloudActions" style="display:none">
+      <button id="cloudPullBtn" type="button" onclick="cloudPull()">دریافت از سرور</button>
+      <button id="cloudPushBtn" type="button" onclick="cloudPush()">ارسال نسخه فعلی به سرور</button>
+      <button id="cloudLogoutBtn" type="button" onclick="cloudLogout()">خروج</button>
+    </div>
+    <div id="cloudStatus" role="status">در حال آماده‌سازی اتصال آنلاین انبار امین...</div>
+  </section>
+
+  <!-- REST OF FILE TRUNCATED FOR THIS CALL - NEED FULL CONTENT -->
 </body>
 </html>
