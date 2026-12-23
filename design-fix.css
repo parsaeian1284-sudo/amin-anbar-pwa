@@ -1,0 +1,6 @@
+/* v5.18.29 — contrast + font safety overrides */
+html body:not(.theme-dark) input::placeholder,
+html body:not(.theme-dark) textarea::placeholder {
+  color: #5E6B88 !important;
+  opacity: 1 !important;
+}
