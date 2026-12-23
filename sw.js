@@ -22,6 +22,8 @@ const FILES = [
   './icon-192.png',
   './icon-512.png',
   './lock.js',
+  './screenshots/home-night.png',
+  './screenshots/home-day.png',
   './vendor/supabase-2.45.4.js',
   './vendor/591.supabase.js'
 ];

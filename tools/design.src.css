@@ -1047,6 +1047,13 @@ html body.theme-dark .orbit2-item.p-c .orbit2-lbl { color:#171310; }
 html body:not(.theme-dark) .orbit2-item.p-c .orbit2-ico svg { stroke:#FFFFFF; }
 html body.theme-dark .orbit2-item.p-c .orbit2-ico svg { stroke:#171310; }
 
+/* ===== دستیار: ردیف‌های کلید-مقدار پاسخ‌های آماری ===== */
+html body .ai-kv { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
+html body .ai-kv > div { display:flex; justify-content:space-between; gap:10px; align-items:baseline; font-size:12.5px; padding:6px 8px; background:var(--ds-surface-2); border:1px solid var(--ds-line); border-radius:8px; }
+html body .ai-kv > div span { color:var(--ds-muted); }
+html body .ai-kv > div b { color:var(--ds-text); font-weight:700; white-space:nowrap; }
+html body .ai-kv > div.ai-tiny { background:none; border:0; padding:0; }
+
 /* ===== قفل خودکار و امنیت (lock.js) ===== */
 html body.app-locked { overflow:hidden; }
 html body #lockOverlay { position:fixed; inset:0; z-index:100000; display:none; align-items:center; justify-content:center; background:var(--ds-bg); padding:20px; }

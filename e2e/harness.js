@@ -151,7 +151,7 @@ async function bootPage(seedState, opts = {}) {
     runScripts: 'dangerously',
     resources: localResources,
     pretendToBeVisual: false,
-    url: 'http://localhost/',
+    url: opts.url || 'http://localhost/',
     virtualConsole: vc,
     beforeParse(window) {
       window.HTMLCanvasElement.prototype.getContext = () => ({

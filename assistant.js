@@ -463,6 +463,10 @@
         '<div class="ai-muted">• بارگیری مانده · بارگیری حواله WB-101<br>• حواله WB-101 رو ' + esc_(n2) + ' کارتن آبادیس بارگیری کن<br>• حواله‌های رضایی · حواله‌های امروز · رسیدهای ورودی امین</div>' +
       '</div>' +
       '<div class="ai-card">' +
+        '<div class="ai-card-title">پرسش آماری از داده‌های خود انبار (بدون اینترنت)</div>' +
+        '<div class="ai-muted">• پرفروش‌ترین این ماه؟<br>• فروش امروز چقدر؟<br>• بیشترین مشتری این ماه؟<br>• ورودی این ماه چند کارتن؟<br>• تعداد حواله‌های امروز<br>• ارزش موجودی چقدره؟</div>' +
+      '</div>' +
+      '<div class="ai-card">' +
         '<div class="ai-card-title">گزارش روزانه و ارسال برای مشتری</div>' +
         '<div class="ai-muted">• گزارش روزانه بالای ' + esc_(n50) + ' چاپ کن<br>• گزارش ' + esc_(num_(20, 0)) + ' تا ' + esc_(n100) + ' شرکت امین<br>• گزارش روزانه بفرست کانال تلگرام<br>• گزارش روزانه بفرست به ' + esc_(exPhone) + '<br>• حواله WB-101 بفرست برای مشتری</div>' +
       '</div>'
@@ -1321,6 +1325,40 @@
       return;
     }
 
+    if (cmd.intent === 'dataQa') {
+      var qaRes = Core.computeDataQa(st, cmd, todayIso_());
+      if (!qaRes || !qaRes.title) {
+        appendBot_('<div class="ai-warn">این پرسش را نشناختم؛ مثلاً بگو «پرفروش‌ترین این ماه؟» یا «فروش امروز چقدر؟»</div>');
+        return;
+      }
+      var h = '<div class="ai-card"><div class="ai-card-title">' + esc_(qaRes.title) + '</div>';
+      if (qaRes.lines && qaRes.lines.length) {
+        h += '<div class="ai-kv">';
+        qaRes.lines.forEach(function (ln) {
+          var v;
+          if (ln.kind === 'm2') v = num_(ln.value, 2) + ' متر';
+          else if (ln.kind === 'money') v = num_(Math.round(ln.value), 0) + ' تومان';
+          else v = num_(ln.value, 0);
+          h += '<div><span>' + esc_(ln.label) + '</span><b>' + esc_(v) + '</b></div>';
+          if (ln.note) h += '<div class="ai-tiny">' + esc_(String(ln.note)) + '</div>';
+        });
+        h += '</div>';
+      }
+      if (qaRes.list && qaRes.list.length) {
+        h += '<div class="ai-kv">';
+        qaRes.list.forEach(function (r, idx) {
+          var label = (idx + 1) + '. ' + esc_(r.name) + (r.size ? ' ' + esc_(r.size) : '');
+          var val = num_(r.m2, 2) + ' متر · ' + num_(r.cartons, 0) + ' کارتن' + (r.bills ? ' · ' + num_(r.bills, 0) + ' حواله' : '');
+          h += '<div><span>' + label + '</span><b>' + esc_(val) + '</b></div>';
+        });
+        h += '</div>';
+      }
+      if (qaRes.note) h += '<div class="ai-tiny">' + esc_(qaRes.note) + '</div>';
+      h += '<div class="ai-tiny">از داده‌های خود همین دستگاه · بدون اینترنت</div></div>';
+      appendBot_(h);
+      return;
+    }
+
     if (cmd.intent === 'summary') {
       var today = todayIso_();
       var activeItems = (st.items || []).filter(function (i) { return i && !i.archived && (Number(i.stockM2) || 0) > 0.0001; });
@@ -2140,12 +2178,109 @@
     return cmd;
   }
 
+  // ===== کلید شخصی دستیار (اختیاری، کاملاً محلی) =====
+  var BYO_KEY = 'amin_ai_byo_v1';
+  function loadByo_() {
+    try {
+      var j = JSON.parse(localStorage.getItem(BYO_KEY) || 'null');
+      return (j && j.on && j.key && j.base) ? j : null;
+    } catch (e) { return null; }
+  }
+  function buildAiSnapshot_() {
+    var st = getState_();
+    var today = todayIso_();
+    var activeItems = (st.items || []).filter(function (i) { return i && !i.archived && (Number(i.stockM2) || 0) > 0.0001; });
+    var totalM2 = 0, totalVal = 0;
+    activeItems.forEach(function (i) { var m = Number(i.stockM2) || 0; totalM2 += m; totalVal += m * (Number(i.valuePerM2) || 0); });
+    var low = activeItems.filter(function (i) { var th = minStockThreshold_(i); return th > 0 && (Number(i.stockM2) || 0) <= th; })
+      .slice(0, 5).map(function (i) { return { name: String(i.name || ''), size: String(i.size || ''), stockM2: Number(i.stockM2) || 0 }; });
+    var monthAgg = Object.create(null);
+    (st.waybills || []).forEach(function (w) {
+      if (!w || w.kind === 'return' || String(w.date || '').slice(0, 7) !== today.slice(0, 7)) return;
+      (w.items || []).forEach(function (l) {
+        if (!l) return;
+        var name = String(l.name || '');
+        if (!name) return;
+        if (!monthAgg[name]) monthAgg[name] = { name: name, cartons: 0, m2: 0 };
+        monthAgg[name].cartons += Number(l.cartons) || 0;
+        monthAgg[name].m2 += (Number(l.m2) || (Number(l.cartons) || 0) * (Number(l.m2PerCarton) || 0));
+      });
+    });
+    var topSell = Object.keys(monthAgg).map(function (k) { return monthAgg[k]; })
+      .sort(function (a, b) { return b.m2 - a.m2; }).slice(0, 5);
+    var todayWbs = (st.waybills || []).filter(function (w) { return w && w.kind !== 'return' && w.date === today; });
+    var pendCartons = 0;
+    (st.waybills || []).forEach(function (w) {
+      if (!w || w.kind === 'return') return;
+      (w.items || []).forEach(function (l) { pendCartons += Math.max(0, (Number(l && l.cartons) || 0) - (Number(l && l.loaded) || 0)); });
+    });
+    // حریم خصوصی: نام و تلفن مشتریان هرگز در خلاصه نمی‌آید
+    return {
+      factory: 'انبار کاشی امین میبد',
+      date: today,
+      itemsInStock: activeItems.length,
+      totalStockM2: Math.round(totalM2 * 100) / 100,
+      totalStockValueToman: Math.round(totalVal),
+      lowStockTop5: low,
+      monthTopSelling: topSell,
+      todayWaybills: todayWbs.length,
+      loadingRemainCartons: Math.round(pendCartons)
+    };
+  }
+  async function askUserLlm_(clean, pendingEl) {
+    var cfg = loadByo_();
+    if (!cfg) { if (pendingEl && pendingEl.parentNode) pendingEl.remove(); return null; }
+    try {
+      var base = String(cfg.base).replace(/\/+$/, '');
+      var redacted = Core.redactPhones(clean);
+      var snap = buildAiSnapshot_();
+      var body = {
+        model: cfg.model || 'gpt-4o-mini',
+        messages: [
+          { role: 'system', content: 'تو دستیار فارسی «انبار کاشی امین میبد» هستی. فقط بر اساس خلاصهٔ دادهٔ زیر و پرسش کاربر، کوتاه، دقیق و فارسی جواب بده؛ اگر جواب در داده نیست صادقانه بگو. اعداد را فارسی بنویس.' },
+          { role: 'user', content: 'دادهٔ انبار (JSON):\n' + JSON.stringify(snap) + '\n\nپرسش: ' + redacted.text }
+        ],
+        temperature: 0.2,
+        max_tokens: 400
+      };
+      var res = await fetch(base + '/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.key },
+        body: JSON.stringify(body)
+      });
+      var j = await res.json().catch(function () { return null; });
+      if (pendingEl && pendingEl.parentNode) pendingEl.remove();
+      var txt = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+      if (!res.ok || !txt) {
+        var msg = (j && j.error && (j.error.message || j.error)) || ('خطای سرویس (' + res.status + ')');
+        appendBot_('<div class="ai-warn">کلید شخصی: ' + esc_(String(msg).slice(0, 160)) + ' — پاسخ آفلاین داده می‌شود.</div>');
+        return null;
+      }
+      ctx.activeEngineTag = 'کلید شخصی شما · ' + esc_(cfg.model || 'gpt-4o-mini');
+      appendBot_('<div class="ai-lead">' + esc_(String(txt)).replace(/\n/g, '<br>') + '</div>');
+      ctx.activeEngineTag = '';
+      return { intent: 'reply', raw: clean };
+    } catch (e) {
+      if (pendingEl && pendingEl.parentNode) pendingEl.remove();
+      appendBot_('<div class="ai-warn">اتصال به سرویس کلید شخصی برقرار نشد — پاسخ آفلاین داده می‌شود.</div>');
+      return null;
+    }
+  }
+  async function userLlmOrOffline_(clean, isFailover, hint) {
+    if (loadByo_()) {
+      var pend = appendBot_('<div class="ai-thinking">در حال پرسش با کلید شخصی شما…</div>');
+      var r = await askUserLlm_(clean, pend);
+      if (r) return r;
+    }
+    return runOffline_(clean, isFailover, hint);
+  }
+
   async function askOnlineAsync_(clean, pendingEl) {
     try {
       var token = await getAuthToken_();
       if (!token) {
         if (pendingEl && pendingEl.parentNode) pendingEl.remove();
-        return runOffline_(clean, false, '');
+        return userLlmOrOffline_(clean, false, '');
       }
       // حفاظت حریم خصوصی: شماره‌های تلفن قبل از خروج از گوشی ماسک می‌شوند
       var redacted = Core.redactPhones(clean);
@@ -2181,10 +2316,10 @@
         ctx.notConfiguredHintShown = true;
         hint = 'راهنما: برای فعال شدن موتور آنلاین، متغیرهای GEMINI_API_KEY و/یا GROQ_API_KEY را در تنظیمات Environment Variables پنل Vercel اضافه و دوباره دیپلوی کنید.';
       }
-      return runOffline_(clean, true, hint);
+      return userLlmOrOffline_(clean, true, hint);
     } catch (err) {
       if (pendingEl && pendingEl.parentNode) pendingEl.remove();
-      return runOffline_(clean, true, '');
+      return userLlmOrOffline_(clean, true, '');
     }
   }
 
@@ -2208,8 +2343,18 @@
     // حالت یکی‌یکی: ورودی مستقیم در کادر فعلی فرم می‌نشیند (دکمه‌های میانبر مستثنی‌اند)
     if (!(opts && opts.command) && wizHandleText_(clean)) return null;
 
+    // پرسش آماری از داده‌های خود انبار: همیشه محلی و فوری جواب داده می‌شود
+    try {
+      var preCmd = Core.parseCommand(clean, { mode: ctx.mode });
+      if (preCmd && preCmd.intent === 'dataQa') { handleCommand_(preCmd); return preCmd; }
+    } catch (e) {}
+
     // مسیر آفلاین فوری و هم‌زمان (وقتی آفلاین انتخاب شده یا نشست ابری فعال نیست)
     if (!canTryOnline_()) {
+      if (ctx.provider !== 'offline' && loadByo_()) {
+        var pendByo = appendBot_('<div class="ai-thinking">در حال پرسش با کلید شخصی شما…</div>');
+        return askUserLlm_(clean, pendByo).then(function (r) { return r || runOffline_(clean, false, ''); });
+      }
       return runOffline_(clean, false, '');
     }
 
@@ -2231,6 +2376,88 @@
     parse: function (t) { return Core.parseCommand(t, { mode: ctx.mode }); },
     getMode: function () { return ctx.mode; }
   };
+
+  // ===== کارت تنظیمات «کلید شخصی دستیار» در تب تنظیمات =====
+  function ensureByoCard_() {
+    if (document.getElementById('aiByoCard')) return;
+    var host = document.getElementById('tab-settings');
+    if (!host) return;
+    var cfg = {};
+    try { cfg = JSON.parse(localStorage.getItem(BYO_KEY) || '{}') || {}; } catch (e) {}
+    var card = document.createElement('div');
+    card.className = 'card settings-card';
+    card.id = 'aiByoCard';
+    card.innerHTML =
+      '<h3>دستیار هوشمند — کلید شخصی (اختیاری)</h3>' +
+      '<p class="settings-group-note">اگر سرور دستیار در دسترس نبود، می‌توانی با کلید API خودت از یک سرویس سازگار با OpenAI بپرسی. بدون این کلید، هیچ چیزی در برنامه تغییر نمی‌کند. کلید فقط در همین مرورگر ذخیره می‌شود و هنگام پرسو جو، فقط «خلاصهٔ آماری انبار + متن سؤال» فرستاده می‌شود؛ نام و تلفن مشتریان هرگز ارسال نمی‌شود.</p>' +
+      '<div class="settings-table-wrap"><table class="settings-table"><tbody>' +
+      '<tr><td>استفاده از کلید شخصی من</td><td><label class="settings-check"><input type="checkbox" id="aiByoOn"> فعال</label></td></tr>' +
+      '<tr><td>آدرس سرویس (سازگار با OpenAI)</td><td><input id="aiByoBase" type="text" dir="ltr" placeholder="https://api.openai.com/v1"></td></tr>' +
+      '<tr><td>مدل</td><td><input id="aiByoModel" type="text" dir="ltr" placeholder="gpt-4o-mini"></td></tr>' +
+      '<tr><td>کلید API</td><td><input id="aiByoKey" type="password" dir="ltr" autocomplete="off" placeholder="sk-…"></td></tr>' +
+      '<tr><td></td><td><div class="settings-inline">' +
+      '<button type="button" class="btn btn-primary btn-sm" id="aiByoSave">ذخیره</button>' +
+      '<button type="button" class="btn btn-outline btn-sm" id="aiByoTest">آزمایش اتصال</button>' +
+      '<button type="button" class="btn btn-outline btn-sm" id="aiByoPreview">نمایش دادهٔ ارسالی</button>' +
+      '</div></td></tr>' +
+      '<tr><td>وضعیت</td><td><span id="aiByoState">—</span></td></tr>' +
+      '</tbody></table></div>' +
+      '<pre id="aiByoSnap" dir="ltr" style="display:none;max-height:180px;overflow:auto;font-size:10px;background:var(--ds-surface-2);border:1px solid var(--ds-line);border-radius:8px;padding:8px;margin-top:8px;white-space:pre-wrap"></pre>';
+    host.appendChild(card);
+    var onEl = document.getElementById('aiByoOn'), baseEl = document.getElementById('aiByoBase'),
+        modelEl = document.getElementById('aiByoModel'), keyEl = document.getElementById('aiByoKey'),
+        stateEl = document.getElementById('aiByoState');
+    onEl.checked = !!cfg.on;
+    baseEl.value = cfg.base || 'https://api.openai.com/v1';
+    modelEl.value = cfg.model || 'gpt-4o-mini';
+    keyEl.value = cfg.key || '';
+    function paintState_() {
+      var c = loadByo_();
+      stateEl.textContent = c ? ('فعال · مدل ' + (c.model || 'gpt-4o-mini') + ' · ' + (c.base || '')) : 'غیرفعال — دستیار مثل قبل کار می‌کند';
+    }
+    paintState_();
+    document.getElementById('aiByoSave').addEventListener('click', function () {
+      var c = {
+        on: !!onEl.checked,
+        base: String(baseEl.value || '').trim() || 'https://api.openai.com/v1',
+        model: String(modelEl.value || '').trim() || 'gpt-4o-mini',
+        key: String(keyEl.value || '').trim()
+      };
+      try { localStorage.setItem(BYO_KEY, JSON.stringify(c)); } catch (e) {}
+      paintState_();
+      if (typeof toast === 'function') toast(c.on && c.key ? 'کلید شخصی دستیار ذخیره شد' : 'تنظیمات دستیار ذخیره شد');
+    });
+    document.getElementById('aiByoPreview').addEventListener('click', function () {
+      var pre = document.getElementById('aiByoSnap');
+      try { pre.textContent = JSON.stringify(buildAiSnapshot_(), null, 2); } catch (e) { pre.textContent = '{}'; }
+      pre.style.display = (pre.style.display === 'none') ? 'block' : 'none';
+    });
+    document.getElementById('aiByoTest').addEventListener('click', function () {
+      var c = {
+        on: true,
+        base: String(baseEl.value || '').trim() || 'https://api.openai.com/v1',
+        model: String(modelEl.value || '').trim() || 'gpt-4o-mini',
+        key: String(keyEl.value || '').trim()
+      };
+      if (!c.key) { if (typeof toast === 'function') toast('اول کلید API را وارد کنید'); return; }
+      stateEl.textContent = 'در حال آزمایش…';
+      fetch(c.base.replace(/\/+$/, '') + '/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + c.key },
+        body: JSON.stringify({ model: c.model, messages: [{ role: 'user', content: 'فقط بنویس: سالم' }], max_tokens: 5 })
+      }).then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          var txt = res.ok && res.j && res.j.choices && res.j.choices[0] && res.j.choices[0].message && res.j.choices[0].message.content;
+          stateEl.textContent = txt ? ('اتصال موفق ✓ پاسخ مدل: ' + String(txt).slice(0, 40)) : ('اتصال ناموفق: ' + String((res.j && res.j.error && res.j.error.message) || 'پاسخ نامعتبر').slice(0, 80));
+        })
+        .catch(function () { stateEl.textContent = 'اتصال برقرار نشد (اینترنت یا آدرس سرویس را بررسی کنید)'; });
+    });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { try { ensureByoCard_(); } catch (e) {} });
+  } else {
+    try { ensureByoCard_(); } catch (e) {}
+  }
 
   document.addEventListener('click', function (e) {
     if (e.target && e.target.closest && e.target.closest('.nav-btn')) setTimeout(function () { refreshChips_(false); }, 0);

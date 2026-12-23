@@ -1042,7 +1042,14 @@ html body.theme-dark .orbit2-item.p-c { background:var(--ds-gold-grad) !importan
 html body:not(.theme-dark) .orbit2-item.p-c .orbit2-lbl { color:#FFFFFF !important;}
 html body.theme-dark .orbit2-item.p-c .orbit2-lbl { color:#171310 !important;}
 html body:not(.theme-dark) .orbit2-item.p-c .orbit2-ico svg { stroke:#FFFFFF !important;}
-html body.theme-dark .orbit2-item.p-c .orbit2-ico svg { stroke:#171310 !important;}/* ===== قفل خودکار و امنیت (lock.js) ===== */
+html body.theme-dark .orbit2-item.p-c .orbit2-ico svg { stroke:#171310 !important;}/* ===== دستیار: ردیف‌های کلید-مقدار پاسخ‌های آماری ===== */
+
+
+html body .ai-kv { display:flex !important; flex-direction:column !important; gap:6px !important; margin-top:6px !important;}
+html body .ai-kv > div { display:flex !important; justify-content:space-between !important; gap:10px !important; align-items:baseline !important; font-size:12.5px !important; padding:6px 8px !important; background:var(--ds-surface-2) !important; border:1px solid var(--ds-line) !important; border-radius:8px !important;}
+html body .ai-kv > div span { color:var(--ds-muted) !important;}
+html body .ai-kv > div b { color:var(--ds-text) !important; font-weight:700 !important; white-space:nowrap !important;}
+html body .ai-kv > div.ai-tiny { background:none !important; border:0 !important; padding:0 !important;}/* ===== قفل خودکار و امنیت (lock.js) ===== */
 
 
 html body.app-locked { overflow:hidden !important;}

@@ -23,8 +23,9 @@ PWA فارسی/RTL برای مدیریت انبار کاشی «امین میبد
 | `lib/stock.js` / `lib/health.js` / `lib/assistant.js` | ماژول‌های خالص‌تر (تست‌پذیر در `test/`) |
 | `cloud-config.js` | url و anonKey عمومی Supabase (راز نیست؛ RLS سمَت سرور است) |
 | `sw.js` | سرویس‌ورکر — **شبکه‌اول**؛ `CACHE='amin-anbar-v5.18.28'` |
-| `manifest.json` | مانیفست PWA (RTL, fa, standalone) |
+| `manifest.json` | مانیفست PWA (RTL, fa, standalone) + ۴ شورتکات (?go=) + ۲ اسکرین‌شات در `screenshots/` |
 | `share.html` / `viewer.html` | صفحهٔ عمومی اشتراک موجودی / نمای فقط‌خواندنی (هر دو روشن/روز) |
+| `screenshots/` | دو تصویر 720×1280 پیش‌نمایش نصب PWA (شب و روز) |
 | `preview.html` / `docs/preview.html` | پیش‌نمایش پالت مصوب (شب «مخمل و طلا» + روز «کاغذ و لاجورد و زعفران») |
 | `vendor/` | `supabase-2.45.4.js` (UMD محلی — بدون CDN) + چانک جانبی `591.supabase.js` |
 | `fonts/` | وزیرمتن محلی (هیچ وابستگی فونت به CDN ممنوع — تست نگهبان دارد) |
@@ -66,7 +67,17 @@ npm run verify         # گیت اصلی: --check + ۶۳ تست واحد + ۹۴ 
   بدون هیچ‌کدام = صفحهٔ ورود ابری (`#cloudPanel`).
 - اگر ابر تنظیم نشده باشد، برنامه محلی کار می‌کند و مدیر خودکار احراز است.
 - کلیدهای مهم دیگر: `themeDark` ('1' شب)، `themeAuto`، `amin_cached_cloud_role_v1`،
-  `amin_lock_pin_v1` (هش‌شده)، `amin_lock_auto_minutes_v1`، `amin_lock_webauthn_v1`.
+  `amin_lock_pin_v1` (هش‌شده)، `amin_lock_auto_minutes_v1`، `amin_lock_webauthn_v1`،
+  `amin_ai_provider_v1` (موتور دستیار)، `amin_ai_byo_v1` (کلید شخصی اختیاری دستیار).
+
+## دستیار هوشمند (assistant.js + lib/assistant.js + api/assistant.js)
+
+- سه مسیر: آفلاین (موتور قاعده‌محور در `lib/assistant.js`)، سرور (`/api/assistant` با Gemini/Groq)،
+  و **کلید شخصی اختیاری کاربر** (سرویس سازگار با OpenAI — کارت «کلید شخصی» در تنظیمات؛
+  فقط خلاصهٔ آماری + متن سؤال فرستاده می‌شود؛ نام/تلفن مشتریان هرگز).
+- **پرسش‌های آماری** (`dataQa`): «پرفروش‌ترین این ماه؟»، «فروش امروز چقدر؟»، «بیشترین مشتری این ماه؟»،
+  «تعداد حواله‌های امروز»، «ارزش موجودی چقدره؟»… — همیشه و بدون اینترنت از دادهٔ خود دستگاه جواب می‌گیرند
+  (تشخیص در `parseCommand` بخش dataQa؛ محاسبه در `computeDataQa`).
 
 ## قفل خودکار (lock.js)
 
@@ -74,6 +85,11 @@ npm run verify         # گیت اصلی: --check + ۶۳ تست واحد + ۹۴ 
 - رمز با نمک + SHA-256 هش می‌شود (بدون crypto.subtle → djb2 محلی). اثرانگشت فقط میان‌بُر است؛ رمز همیشه کار می‌کند.
 - فراموشی رمز = بازنشانی با دو تأیید (قفل صفحه است، نه رمزنگاری داده).
 - در تست‌ها `setInterval` داربست خنثی است؛ برای تست قطعی از `window.__lockDebug_` استفاده کنید.
+
+## رسید تصویری
+
+- `shareWaybillImage(id)` در app.js: رسید حواله را روی canvas می‌کشد و PNG می‌سازد؛ سپس Web Share
+  (در صورت پشتیبانی) یا دانلود. دکمه‌ها: لیست حواله‌ها + مودال مشاهده. سربرگ تیره و کاغذ سفید مثل چاپ.
 
 ## سرویس‌ورکر و استقرار
 

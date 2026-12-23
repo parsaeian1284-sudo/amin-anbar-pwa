@@ -15,6 +15,8 @@
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
     const LOGO_HAFEZ = window.LOGO_HAFEZ || "";
+    let __wbLogoImg = null;
+    try { if (LOGO_DATA) { __wbLogoImg = new Image(); __wbLogoImg.src = LOGO_DATA; } } catch (e) {}
 
     const DEFAULT_SETTINGS = {
       mapLink: '',
@@ -1834,6 +1836,7 @@
       ov.querySelector('#wvEdit').onclick = () => { ov.remove(); editWaybillInfo(id); };
       const dupBtn = document.createElement('button'); dupBtn.className = 'btn btn-outline'; dupBtn.style.flex = '1'; dupBtn.textContent = 'حواله تکراری'; dupBtn.onclick = () => { ov.remove(); duplicateWaybill(id); }; ov.querySelector('#wvClose').parentElement.insertBefore(dupBtn, ov.querySelector('#wvClose'));
       const wl = document.createElement('button'); wl.className = 'btn btn-outline'; wl.style.flex = '1'; wl.textContent = 'ویرایش کالاها'; wl.onclick = () => { ov.remove(); editWaybillLines(id); }; ov.querySelector('#wvClose').parentElement.insertBefore(wl, ov.querySelector('#wvClose'));
+      const wimg = document.createElement('button'); wimg.className = 'btn btn-outline'; wimg.style.flex = '1'; wimg.textContent = '🖼 تصویر رسید'; wimg.onclick = () => { shareWaybillImage(id); }; ov.querySelector('#wvClose').parentElement.insertBefore(wimg, ov.querySelector('#wvClose'));
     }
 
     function openReturn(id) {
@@ -1958,6 +1961,7 @@
           (wb.photo ? '<img class="photo-thumb" src="' + esc(wb.photo) + '" onclick="window.open(this.src)" />' : '') +
           '<div class="row" style="margin-top:8px;gap:4px;align-items:center">' +
           '<button class="btn btn-outline btn-sm" onclick="printReceipt(\'' + wbIdAttr + '\')">چاپ رسید</button>' +
+          '<button class="btn btn-outline btn-sm" onclick="shareWaybillImage(\'' + wbIdAttr + '\')">🖼 تصویر رسید</button>' +
           '<button class="btn btn-outline btn-sm" onclick="editWaybillInfo(\'' + wbIdAttr + '\')">ویرایش</button>' +
           '<button class="btn btn-outline btn-sm" onclick="openSigModal(\'' + wbIdAttr + '\')">امضا</button>' +
           '<button class="btn btn-outline btn-sm cm-btn" onclick="if(window.openCustMsg_)window.openCustMsg_(\'' + wbIdAttr + '\')">💬 پیام مشتری</button>' +
@@ -3168,6 +3172,180 @@
         '</div></div>';
     }
 
+
+    // ===== اشتراک رسید به‌صورت تصویر (canvas → PNG → Web Share / دانلود) =====
+    function wbImgCellText_(k, it, c) {
+      switch (k) {
+        case 'code': return String(it.code || '');
+        case 'name': return String(it.name || '');
+        case 'size': return String(it.size || '');
+        case 'grade': return String(gradeShow(it.grade) || '');
+        case 'loc': return String(it.location || '');
+        case 'cartons': return fmtC(c.cartons);
+        case 'm2': return faNum(c.m2);
+        case 'wt': return faNum(c.w);
+        case 'val': return faNum(c.lv);
+        case 'cpp': return faNum(it.cartonsPerPallet || 0, 0);
+        case 'm2c': return faNum(it.m2PerCarton || 0);
+        default: return '';
+      }
+    }
+    function shareWaybillImage(id) {
+      const wb = state.waybills.find(w => w.id === id);
+      if (!wb) { toast('حواله پیدا نشد'); return; }
+      try {
+        const W = 820, PAD = 40;
+        const cols = RCOLS.filter(col => isOn('rCols', col));
+        const rows = (wb.items || []).map(l => {
+          const it = state.items.find(i => i.id === l.itemId) || {};
+          const m2 = recordedWaybillM2_(l, it);
+          const w = (Number(l.cartons) || 0) * (it.weightPerCarton || 0);
+          const lv = (Number(l.value) > 0) ? Number(l.value) : m2 * (it.valuePerM2 || 0);
+          return { it, c: { cartons: Number(l.cartons) || 0, m2, w, lv } };
+        });
+        const cv = document.createElement('canvas');
+        cv.width = W; cv.height = 700 + rows.length * 40 + 320;
+        const g = cv.getContext('2d');
+        if (!g) { toast('ساخت تصویر در این مرورگر ممکن نیست'); return; }
+        g.direction = 'rtl';
+        g.textBaseline = 'middle';
+        const setFont = (sz, bold) => { g.font = (bold ? '700 ' : '400 ') + sz + 'px Vazirmatn, Tahoma, sans-serif'; };
+        const ellip = (txt, maxW) => {
+          txt = String(txt == null ? '' : txt);
+          if (g.measureText(txt).width <= maxW) return txt;
+          while (txt.length > 1 && g.measureText(txt + '…').width > maxW) txt = txt.slice(0, -1);
+          return txt + '…';
+        };
+        const line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+        // کاغذ سفید
+        g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, cv.height);
+        // سربرگ تیره هم‌خانواده با رسید چاپی
+        let y = PAD;
+        g.fillStyle = '#151515'; g.fillRect(PAD, y, W - PAD * 2, 100);
+        try {
+          if (__wbLogoImg && __wbLogoImg.complete && __wbLogoImg.naturalWidth > 0) {
+            g.drawImage(__wbLogoImg, W - PAD - 74, y + 21, 58, 58);
+          }
+        } catch (e) {}
+        g.fillStyle = '#FFFFFF'; setFont(24, true); g.textAlign = 'center';
+        g.fillText('انبار کاشی امین میبد', (W - 80) / 2, y + 40);
+        g.fillStyle = '#C9C4BA'; setFont(12, false);
+        g.fillText(ellip(state.settings.letterSub || 'Yazd Warehouse', W - PAD * 2 - 160), (W - 80) / 2, y + 72);
+        y += 100 + 22;
+        // عنوان سند
+        g.fillStyle = '#111111'; setFont(19, true); g.textAlign = 'center';
+        g.fillText(wb.kind === 'return' ? 'رسید حواله برگشتی' : 'رسید حواله خروجی', W / 2, y + 12);
+        y += 44;
+        // مشخصات حواله
+        setFont(14, false); g.fillStyle = '#111111';
+        g.textAlign = 'right';
+        g.fillText('شماره حواله: ' + String(wb.no || ''), W - PAD, y);
+        g.textAlign = 'left';
+        g.fillText('تاریخ: ' + dateTextOf(wb.date) + (wb.time ? ' · ساعت ' + String(wb.time) : ''), PAD, y);
+        y += 32;
+        g.textAlign = 'right';
+        g.fillText('مشتری: ' + ellip(wb.customer || '-', 300) + (wb.city ? ' · ' + String(wb.city) : ''), W - PAD, y);
+        g.textAlign = 'left';
+        g.fillText('تنظیم: ' + ellip(wb.preparer || state.settings.preparer || '-', 220), PAD, y);
+        y += 38;
+        // جدول اقلام — ستون‌ها از راست به چپ
+        const units = cols.map(col => col.k === 'name' ? 2.2 : 1);
+        const uSum = units.reduce((a, b) => a + b, 0) || 1;
+        const innerW = W - PAD * 2;
+        const colW = units.map(u => innerW * u / uSum);
+        const colX = [];
+        { let xr = W - PAD; for (let i = 0; i < cols.length; i++) { colX.push(xr - colW[i] / 2); xr -= colW[i]; } }
+        g.fillStyle = '#151515'; g.fillRect(PAD, y, innerW, 40);
+        g.fillStyle = '#FFFFFF'; setFont(13.5, true); g.textAlign = 'center';
+        cols.forEach((col, i) => g.fillText(ellip(col.t, colW[i] - 8), colX[i], y + 21));
+        y += 40;
+        let cSum = 0, mSum = 0, wSum = 0, vSum = 0;
+        rows.forEach((r, ri) => {
+          cSum += r.c.cartons; mSum += r.c.m2; wSum += r.c.w; vSum += r.c.lv;
+          if (ri % 2) { g.fillStyle = '#FAFBF9'; g.fillRect(PAD, y, innerW, 37); }
+          g.fillStyle = '#111111'; setFont(13.5, false); g.textAlign = 'center';
+          cols.forEach((col, i) => g.fillText(ellip(wbImgCellText_(col.k, r.it, r.c), colW[i] - 8), colX[i], y + 19));
+          g.strokeStyle = '#E1E5E1'; g.lineWidth = 1;
+          line(PAD, y + 37, W - PAD, y + 37);
+          y += 37;
+        });
+        // ردیف جمع
+        g.fillStyle = '#EEF1EE'; g.fillRect(PAD, y, innerW, 40);
+        g.fillStyle = '#111111'; setFont(14, true); g.textAlign = 'center';
+        const footTxt = { cartons: fmtC(cSum), m2: faNum(mSum), wt: faNum(wSum), val: faNum(vSum) };
+        let labelDrawn = false;
+        cols.forEach((col, i) => {
+          if (footTxt[col.k] !== undefined) { g.fillText(footTxt[col.k], colX[i], y + 21); }
+          else if (!labelDrawn && col.k !== 'name') { g.fillText('جمع', colX[i], y + 21); labelDrawn = true; }
+        });
+        if (!labelDrawn) { g.textAlign = 'right'; g.fillText('جمع', W - PAD - 8, y + 21); }
+        y += 40 + 18;
+        // راننده و توضیحات
+        setFont(13, false); g.fillStyle = '#111111';
+        if (wb.driverName || wb.driver || wb.driverPhone || wb.phone) {
+          g.textAlign = 'right';
+          g.fillText('راننده: ' + ellip(wb.driverName || wb.driver || '-', 200) + ((wb.driverPhone || wb.phone) ? ' · تلفن: ' + String(wb.driverPhone || wb.phone) : ''), W - PAD, y);
+          g.textAlign = 'left';
+          g.fillText('ماشین: ' + ellip(wb.driverMachine || wb.machine || '-', 170), PAD, y);
+          y += 30;
+        }
+        if (wb.notes) { g.textAlign = 'right'; g.fillStyle = '#444444'; g.fillText('توضیح: ' + ellip(wb.notes, innerW), W - PAD, y); y += 28; }
+        // بلوک امضا
+        y += 24;
+        g.fillStyle = '#111111'; setFont(13, true); g.textAlign = 'center';
+        g.fillText('مسئول انبار', W * 0.72, y);
+        g.fillText('تحویل‌گیرنده', W * 0.28, y);
+        setFont(11, false); g.fillStyle = '#555555';
+        g.fillText(ellip(state.settings.manager || state.settings.stockSig || '', 220), W * 0.72, y + 22);
+        y += 54;
+        g.strokeStyle = '#7E7E7E'; g.lineWidth = 1;
+        line(W * 0.72 - 110, y, W * 0.72 + 110, y);
+        line(W * 0.28 - 110, y, W * 0.28 + 110, y);
+        setFont(10, false); g.fillStyle = '#555555';
+        g.fillText('امضا و تاریخ', W * 0.72, y + 16);
+        g.fillText('امضا و تاریخ', W * 0.28, y + 16);
+        y += 44;
+        // پاورقی
+        g.fillStyle = '#8A857B'; setFont(10.5, false); g.textAlign = 'center';
+        g.fillText('ساخته‌شده در انبار امین · ' + dateTextOf(todayISO()) + ' · نسخه ' + APP_VERSION, W / 2, y);
+        y += PAD;
+        // برش به اندازهٔ نهایی
+        const out = document.createElement('canvas');
+        out.width = W; out.height = Math.max(400, Math.ceil(y));
+        const og = out.getContext('2d');
+        og.fillStyle = '#FFFFFF'; og.fillRect(0, 0, out.width, out.height);
+        og.drawImage(cv, 0, 0);
+        const fname = 'reside-' + String(wb.no || 'amin').replace(/[^\w\d-]+/g, '_') + '.png';
+        const fallbackSave = (href, isUrl) => {
+          try {
+            const a = document.createElement('a');
+            a.href = isUrl ? href : URL.createObjectURL(href);
+            a.download = fname;
+            document.body.appendChild(a); a.click(); a.remove();
+            if (!isUrl) setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 4000);
+            toast('تصویر رسید ذخیره شد');
+          } catch (e) { toast('ذخیرهٔ تصویر ممکن نشد'); }
+        };
+        const deliver = (blob, isUrl) => {
+          let file = null;
+          try { if (!isUrl && window.File) file = new File([blob], fname, { type: 'image/png' }); } catch (e) {}
+          try {
+            if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+              navigator.share({ files: [file], title: 'رسید حواله ' + String(wb.no || '') }).then(() => {}, (e) => { if (!e || e.name !== 'AbortError') fallbackSave(blob, isUrl); });
+              return;
+            }
+          } catch (e) {}
+          fallbackSave(blob, isUrl);
+        };
+        try {
+          if (out.toBlob) out.toBlob(b => { if (b) deliver(b, false); else deliver(out.toDataURL('image/png'), true); }, 'image/png');
+          else deliver(out.toDataURL('image/png'), true);
+        } catch (e) {
+          try { deliver(out.toDataURL('image/png'), true); } catch (e2) { toast('ساخت تصویر ممکن نشد'); }
+        }
+      } catch (e) { toast('ساخت تصویر رسید ممکن نشد'); }
+    }
+    window.shareWaybillImage = shareWaybillImage;
 
     // ==================== گزارش ماهانه (شمسی) ====================
     const PERSIAN_MONTHS = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
@@ -5251,6 +5429,18 @@
     { const lc = localStorage.getItem('lastColleague'); const wc = document.getElementById('wbColleague'); if (wc && lc && !wc.value) wc.value = lc; }
     refreshItemList();
     loadSettingsToForm();
+
+    // میان‌بُرهای نصب (shortcuts مانیفست): باز شدن مستقیم روی تب خواسته‌شده با ?go=
+    (function(){
+      try {
+        const m = /[?&]go=([a-z]+)/.exec(String(location.search || ''));
+        const allowed = ['newwaybill', 'inventory', 'loading', 'daily', 'waybills', 'settings', 'more'];
+        if (m && allowed.indexOf(m[1]) >= 0) {
+          const t = m[1];
+          setTimeout(function(){ try { window.switchTab(t); } catch(e){} }, 0);
+        }
+      } catch(e){}
+    })();
 
     // Service Worker (basic offline)
     if ('serviceWorker' in navigator) {
