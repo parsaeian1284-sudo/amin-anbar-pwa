@@ -44,7 +44,7 @@ test('دکمهٔ روز/شب تم را عوض می‌کند، در localStorage 
   assert.equal(btn.getAttribute('aria-pressed'), 'false');
   assert.ok(/روز/.test(btn.getAttribute('aria-label')));
   assert.ok(!btn.classList.contains('is-night'));
-  assert.equal(doc.querySelector('meta[name="theme-color"]').content, '#EEF6FA', 'theme-color روز باید با تم روز هم‌گام شود');
+  assert.equal(doc.querySelector('meta[name="theme-color"]').content, '#F7F3EA', 'theme-color روز باید با تم روز هم‌گام شود');
   assert.ok(/روز/.test((doc.getElementById('toast') || {}).textContent || ''), 'پیام «حالت روز فعال شد» باید نمایش داده شود');
 
   btn.click();
@@ -52,7 +52,7 @@ test('دکمهٔ روز/شب تم را عوض می‌کند، در localStorage 
   assert.equal(doc.body.classList.contains('theme-dark'), true);
   assert.equal(window.localStorage.getItem('themeDark'), '1');
   assert.equal(btn.getAttribute('aria-pressed'), 'true');
-  assert.equal(doc.querySelector('meta[name="theme-color"]').content, '#000000');
+  assert.equal(doc.querySelector('meta[name="theme-color"]').content, '#0B0A08');
 });
 
 test('دکمهٔ روز/شب با «تم خودکار» تعارض ندارد و آن را خاموش می‌کند', async () => {

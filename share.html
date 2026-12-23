@@ -3,25 +3,25 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#24418F" />
   <title>موجودی عمومی انبار امین</title>
   <link href="./fonts/vazirmatn.css" rel="stylesheet" referrerpolicy="no-referrer" />
   <style>
-    body{font-family:Vazirmatn,Tahoma,sans-serif;margin:0;background:#F6F7F5;color:#0C0C0C;font-size:14px}
-    .top{background:#000000;color:#989898;padding:14px 12px;border-bottom:3px solid #7E7E7E}
+    body{font-family:Vazirmatn,Tahoma,sans-serif;margin:0;background:#F7F3EA;color:#24211B;font-size:14px}
+    .top{background:#24418F;color:#F4EFE6;padding:14px 12px;border-bottom:3px solid #C2912F}
     .top h1{margin:0;font-size:18px}
     .top p{margin:6px 0 0;font-size:12px;opacity:.95}
     .wrap{padding:12px;max-width:920px;margin:0 auto}
-    .msg{background:#fff;border:1px solid #E1E5E1;border-radius:10px;padding:14px;margin-top:10px}
-    .err{color:#991b1b}
-    input,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #E1E5E1;border-radius:8px;font:inherit;margin-bottom:8px}
-    .size{background:#F6F7F5;color:#0C0C0C;font-weight:700;padding:6px 8px;margin-top:10px;border-radius:6px}
-    table{width:100%;border-collapse:collapse;background:#fff;font-size:12px}
-    th{background:#173D2A;color:#fff;padding:7px 4px}
-    td{border-bottom:1px solid #E1E5E1;padding:7px 4px;text-align:center}
+    .msg{background:#FFFDF8;border:1px solid #E8E0CE;border-radius:10px;padding:14px;margin-top:10px}
+    .err{color:#B4232A}
+    input,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #DCD3C2;border-radius:8px;font:inherit;margin-bottom:8px}
+    .size{background:#F1EBDF;color:#24211B;font-weight:700;padding:6px 8px;margin-top:10px;border-radius:6px}
+    table{width:100%;border-collapse:collapse;background:#FFFDF8;font-size:12px}
+    th{background:#24418F;color:#FFFFFF;padding:7px 4px}
+    td{border-bottom:1px solid #E8E0CE;padding:7px 4px;text-align:center}
     td.name{text-align:right}
     .stk{font-weight:700}
-    .note{font-size:12px;color:#7E7E7E;margin-top:12px}
+    .note{font-size:12px;color:#6E675A;margin-top:12px}
   </style>
 </head>
 <body>
@@ -97,7 +97,7 @@
         last = r.size;
       }
       body += '<tr><td>' + escHtml(String(r.code || '').slice(-4)) + '</td><td class="name">' + escHtml(r.name || '') +
-        (r.brand ? '<br><small style="color:#888">' + escHtml(r.brand) + '</small>' : '') +
+        (r.brand ? '<br><small style="color:#6E675A">' + escHtml(r.brand) + '</small>' : '') +
         '</td><td>' + escHtml(r.size || '') + '</td><td>' + escHtml(r.grade || '') + '</td><td class="stk">' + fmt(r.stock) + '</td></tr>';
     });
     if (body) html += table(body);
