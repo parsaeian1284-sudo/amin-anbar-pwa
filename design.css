@@ -1064,42 +1064,4 @@ html body #lockOverlay .lock-err { min-height:18px !important; font-size:12px !i
 html body #lockOverlay .btn { width:100% !important; margin-top:8px !important;}
 html body #lockOverlay .lock-forgot { background:none !important; border:0 !important; color:var(--ds-muted) !important; font-size:11px !important; margin-top:14px !important; cursor:pointer !important; text-decoration:underline !important; min-height:0 !important; padding:4px !important;}
 
-}}/* پایان @layer ds — پالت واحد *//* ===== v5.18.28b: گلِ نگین — چیدمان ۷ لوزیِ صفحهٔ اول (مرکز + ۶ نگین دور آن) ===== */
-
-@layer ds { @media screen {
-html body .orbit2 {position:relative !important;width:100vw !important;height:440px !important;margin:10px calc(50% - 50vw) 0 !important;}
-html body .orbit2::before {content:"" !important;position:absolute !important;left:50% !important;top:50% !important;width:288px !important;height:288px !important;margin:-144px 0 0 -144px !important;border:1px solid var(--ds-line) !important;border-radius:50% !important;opacity:.65 !important;pointer-events:none !important;}
-html body .orbit2-item {width:68px !important;height:68px !important;margin:-34px 0 0 -34px !important;border-radius:16px !important;}
-html body .orbit2-ico svg {width:21px !important;height:21px !important;}
-html body .orbit2-lbl {font-size:10.5px !important;max-width:78px !important;}
-html body .orbit2-item.p-c {width:120px !important;height:120px !important;margin:-60px 0 0 -60px !important;transform:rotate(45deg) !important;border-radius:24px !important;border:2px solid var(--ds-gold) !important;box-shadow:0 0 34px rgba(201,169,97,.30), var(--ds-card-shadow) !important;}
-html body .orbit2-item.p-c .orbit2-ico svg {width:30px !important;height:30px !important;}
-html body .orbit2-item.p-c .orbit2-lbl {font-size:12px !important;max-width:112px !important;}
-html body .orbit2-item.p-g1 {transform:translate(0,-142px) rotate(45deg) !important;}
-html body .orbit2-item.p-g2 {transform:translate(123px,-71px) rotate(45deg) !important;}
-html body .orbit2-item.p-g3 {transform:translate(123px,71px) rotate(45deg) !important;}
-html body .orbit2-item.p-g4 {transform:translate(0,142px) rotate(45deg) !important;}
-html body .orbit2-item.p-g5 {transform:translate(-123px,71px) rotate(45deg) !important;}
-html body .orbit2-item.p-g6 {transform:translate(-123px,-71px) rotate(45deg) !important;}
-}}
-@layer ds { @media screen {/* نگینِ مرکزی: تراش طلایی در شب، لاجوردی در روز */
-html body.theme-dark .orbit2-item.p-c {background:conic-gradient(from 45deg,#E8D5A3 0 25%,#C9A961 0 50%,#A5854A 0 75%,#8A6B36 0) !important;color:#171310 !important;border-color:#E8D5A3 !important;}
-html body:not(.theme-dark) .orbit2-item.p-c {background:conic-gradient(from 45deg,#2C4EA6 0 25%,#24418F 0 50%,#1D3574 0 75%,#16295E 0) !important;color:#FFFFFF !important;border-color:#C2912F !important;}
-html body:not(.theme-dark) .orbit2-item.p-c {box-shadow:0 0 28px rgba(36,65,143,.22), var(--ds-card-shadow) !important;}
-}}
-@layer ds { @media screen and (min-width:480px) {/* صفحه‌های بزرگ‌تر: نگین‌ها درشت‌تر و بازتر */
-html body .orbit2 {height:540px !important;}
-html body .orbit2::before {width:360px !important;height:360px !important;margin:-180px 0 0 -180px !important;}
-html body .orbit2-item {width:80px !important;height:80px !important;margin:-40px 0 0 -40px !important;border-radius:18px !important;}
-html body .orbit2-ico svg {width:25px !important;height:25px !important;}
-html body .orbit2-lbl {font-size:11px !important;max-width:92px !important;}
-html body .orbit2-item.p-c {width:148px !important;height:148px !important;margin:-74px 0 0 -74px !important;}
-html body .orbit2-item.p-c .orbit2-ico svg {width:36px !important;height:36px !important;}
-html body .orbit2-item.p-c .orbit2-lbl {font-size:13.5px !important;max-width:136px !important;}
-html body .orbit2-item.p-g1 {transform:translate(0,-175px) rotate(45deg) !important;}
-html body .orbit2-item.p-g2 {transform:translate(152px,-88px) rotate(45deg) !important;}
-html body .orbit2-item.p-g3 {transform:translate(152px,88px) rotate(45deg) !important;}
-html body .orbit2-item.p-g4 {transform:translate(0,175px) rotate(45deg) !important;}
-html body .orbit2-item.p-g5 {transform:translate(-152px,88px) rotate(45deg) !important;}
-html body .orbit2-item.p-g6 {transform:translate(-152px,-88px) rotate(45deg) !important;}
-}}
+}}/* پایان @layer ds — پالت واحد */
