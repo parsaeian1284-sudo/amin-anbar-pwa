@@ -16,6 +16,10 @@ const localResources = {
       try {
         const u = new URL(request.url);
         if (u.origin === 'http://localhost') {
+          // کتابخانه‌های سنگین vendor در تست اجرا نمی‌شوند (هرمتیک و سریع)
+          if (u.pathname.startsWith('/vendor/')) {
+            return new Response('', { headers: { 'Content-Type': 'application/javascript' } });
+          }
           const p = path.join(ROOT, decodeURIComponent(u.pathname));
           if (fs.existsSync(p) && fs.statSync(p).isFile()) {
             return new Response(fs.readFileSync(p), { headers: { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' } });

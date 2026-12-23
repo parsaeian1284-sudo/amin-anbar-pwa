@@ -716,7 +716,7 @@ body.theme-dark { --sec-head-bg:#1A1712; --sec-head-tx:#E8D5A3; --card-bg:#14120
     window.__heavyPromise = Promise.all([
       window.__loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'),
       window.__loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'),
-      window.__loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4')
+      window.__loadScript('./vendor/supabase-2.45.4.js')
     ]).catch(function () { return null; });
     return window.__heavyPromise;
   };
@@ -735,5 +735,6 @@ body.theme-dark { --sec-head-bg:#1A1712; --sec-head-tx:#E8D5A3; --card-bg:#14120
   <script src="./addons.js" defer></script>
   <script src="./scanner.js" defer></script>
   <script src="./assistant.js" defer></script>
+  <script src="./lock.js" defer></script>
 </body>
 </html>

@@ -1047,4 +1047,17 @@ html body.theme-dark .orbit2-item.p-c .orbit2-lbl { color:#171310; }
 html body:not(.theme-dark) .orbit2-item.p-c .orbit2-ico svg { stroke:#FFFFFF; }
 html body.theme-dark .orbit2-item.p-c .orbit2-ico svg { stroke:#171310; }
 
+/* ===== قفل خودکار و امنیت (lock.js) ===== */
+html body.app-locked { overflow:hidden; }
+html body #lockOverlay { position:fixed; inset:0; z-index:100000; display:none; align-items:center; justify-content:center; background:var(--ds-bg); padding:20px; }
+html body.app-locked #lockOverlay { display:flex; }
+html body #lockOverlay .lock-box { width:min(340px,92vw); background:var(--ds-surface); border:1px solid var(--ds-line); border-radius:18px; padding:24px 20px; text-align:center; box-shadow:0 18px 50px rgba(0,0,0,.35); }
+html body #lockOverlay .lock-emblem { width:64px; height:64px; object-fit:contain; margin:0 auto 8px; }
+html body #lockOverlay h2 { margin:0 0 6px; font-size:18px; color:var(--ds-text); }
+html body #lockOverlay .lock-sub { font-size:12px; color:var(--ds-muted); margin-bottom:14px; }
+html body #lockPinInput { width:100%; box-sizing:border-box; padding:12px; border:1px solid var(--ds-line-2); border-radius:10px; background:var(--ds-field); color:var(--ds-text); text-align:center; letter-spacing:6px; font-size:18px; margin-bottom:8px; min-height:0; }
+html body #lockOverlay .lock-err { min-height:18px; font-size:12px; color:var(--ds-danger); margin-bottom:6px; }
+html body #lockOverlay .btn { width:100%; margin-top:8px; }
+html body #lockOverlay .lock-forgot { background:none; border:0; color:var(--ds-muted); font-size:11px; margin-top:14px; cursor:pointer; text-decoration:underline; min-height:0; padding:4px; }
+
 }}/* پایان @layer ds — پالت واحد */

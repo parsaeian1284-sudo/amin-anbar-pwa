@@ -1042,6 +1042,19 @@ html body.theme-dark .orbit2-item.p-c { background:var(--ds-gold-grad) !importan
 html body:not(.theme-dark) .orbit2-item.p-c .orbit2-lbl { color:#FFFFFF !important;}
 html body.theme-dark .orbit2-item.p-c .orbit2-lbl { color:#171310 !important;}
 html body:not(.theme-dark) .orbit2-item.p-c .orbit2-ico svg { stroke:#FFFFFF !important;}
-html body.theme-dark .orbit2-item.p-c .orbit2-ico svg { stroke:#171310 !important;}
+html body.theme-dark .orbit2-item.p-c .orbit2-ico svg { stroke:#171310 !important;}/* ===== قفل خودکار و امنیت (lock.js) ===== */
+
+
+html body.app-locked { overflow:hidden !important;}
+html body #lockOverlay { position:fixed !important; inset:0 !important; z-index:100000 !important; display:none !important; align-items:center !important; justify-content:center !important; background:var(--ds-bg) !important; padding:20px !important;}
+html body.app-locked #lockOverlay { display:flex !important;}
+html body #lockOverlay .lock-box { width:min(340px,92vw) !important; background:var(--ds-surface) !important; border:1px solid var(--ds-line) !important; border-radius:18px !important; padding:24px 20px !important; text-align:center !important; box-shadow:0 18px 50px rgba(0,0,0,.35) !important;}
+html body #lockOverlay .lock-emblem { width:64px !important; height:64px !important; object-fit:contain !important; margin:0 auto 8px !important;}
+html body #lockOverlay h2 { margin:0 0 6px !important; font-size:18px !important; color:var(--ds-text) !important;}
+html body #lockOverlay .lock-sub { font-size:12px !important; color:var(--ds-muted) !important; margin-bottom:14px !important;}
+html body #lockPinInput { width:100% !important; box-sizing:border-box !important; padding:12px !important; border:1px solid var(--ds-line-2) !important; border-radius:10px !important; background:var(--ds-field) !important; color:var(--ds-text) !important; text-align:center !important; letter-spacing:6px !important; font-size:18px !important; margin-bottom:8px !important; min-height:0 !important;}
+html body #lockOverlay .lock-err { min-height:18px !important; font-size:12px !important; color:var(--ds-danger) !important; margin-bottom:6px !important;}
+html body #lockOverlay .btn { width:100% !important; margin-top:8px !important;}
+html body #lockOverlay .lock-forgot { background:none !important; border:0 !important; color:var(--ds-muted) !important; font-size:11px !important; margin-top:14px !important; cursor:pointer !important; text-decoration:underline !important; min-height:0 !important; padding:4px !important;}
 
 }}/* پایان @layer ds — پالت واحد */
