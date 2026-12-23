@@ -3596,14 +3596,14 @@ window.unitToCartons_ = unitToCartons_;
       b.innerHTML = '<span class="orbit2-ico">' + ico + '</span><span class="orbit2-lbl">' + lbl + '</span>';
       b.addEventListener('click', function () {
         if (it.key === 'منو') { const t = document.getElementById('navToggle'); pop('', function () { t && t.click(); }); return; }
-        if (it.key === 'حواله ورودی') { spinThen(b, function () { const el = [...document.querySelectorAll('#tab-inventory h3')].find(function (x) { return /حواله ورودی/.test(x.textContent); }); const card = el && el.closest('.card'); const main = document.getElementById('main') || document.querySelector('.main'); if (card) { const more = card.closest('details.nh-more'); if (more) { more.setAttribute('open', ''); more.style.setProperty('display', 'block', 'important'); } document.body.classList.add('inv-open'); const bk = document.getElementById('navBack'); if (bk) bk.hidden = false; card.style.setProperty('display', 'block', 'important'); if (main) { const tr = card.getBoundingClientRect(), mr = main.getBoundingClientRect(); main.scrollTo({ top: main.scrollTop + (tr.top - mr.top) - 110, behavior: 'smooth' }); } } }); return; }
+        if (it.key === 'حواله ورودی') { spinThen(b, function () { const el = [...document.querySelectorAll('#tab-inventory h3')].find(function (x) { return /حواله ورودی/.test(x.textContent); }); const card = el && el.closest('.card'); const main = document.getElementById('main') || document.querySelector('.main'); if (card) { const more = card.closest('details.nh-more'); if (more) { more.setAttribute('open', ''); more.style.setProperty('display', 'block', 'important'); } document.body.classList.add('inv-open'); const bk = document.getElementById('navBack'); if (bk) bk.hidden = false; card.style.setProperty('display', 'block', 'important'); try { if (main && main.scrollTo) { const tr = card.getBoundingClientRect(), mr = main.getBoundingClientRect(); main.scrollTo({ top: main.scrollTop + (tr.top - mr.top) - 110, behavior: 'smooth' }); } } catch (e) {} const inp = document.getElementById('inNo'); if (inp) setTimeout(function () { try { inp.focus(); } catch (e) {} }, 80); } }); return; }
         const src = [...document.querySelectorAll('nav.nh .nh-tile, nav.nh .nh-row')].find(function (x) { return ((x.querySelector('.nh-t') || x).textContent || '').trim() === it.key; });
         const act = src ? (src.getAttribute('onclick') || '') : '';
         spinThen(b, function () {
           const m = /switchTab\('([a-z]+)'\)/.exec(act);
           if (m && typeof window.switchTab === 'function') { document.body.classList.remove('stock-open'); window.switchTab(m[1]); return; }
           if (act) { try { new Function(act)(); } catch (e) {} }
-          if (it.key === 'موجودی') { document.body.classList.add('stock-open'); document.body.classList.add('inv-open'); const bk = document.getElementById('navBack'); if (bk) bk.hidden = false; const tbl = document.getElementById('invTable'); const target = (tbl && tbl.closest('.card')) || document.getElementById('invSearch'); if (target && target.closest('.card')) { let c = target.closest('.card'); c.style.setProperty('display', 'block', 'important'); } if (tbl) { let w = tbl.closest('.table-wrap'); if (w) w.style.setProperty('display', 'block', 'important'); } if (target) { const main = document.getElementById('main') || document.querySelector('.main'); const tr = target.getBoundingClientRect(); const mr = main ? main.getBoundingClientRect() : { top: 0 }; if (main) main.scrollTo({ top: main.scrollTop + (tr.top - mr.top) - 110, behavior: 'smooth' }); else target.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
+          if (it.key === 'موجودی') { document.body.classList.add('stock-open'); document.body.classList.add('inv-open'); const bk = document.getElementById('navBack'); if (bk) bk.hidden = false; const tbl = document.getElementById('invTable'); const target = (tbl && tbl.closest('.card')) || document.getElementById('invSearch'); if (target && target.closest('.card')) { let c = target.closest('.card'); c.style.setProperty('display', 'block', 'important'); } if (tbl) { let w = tbl.closest('.table-wrap'); if (w) w.style.setProperty('display', 'block', 'important'); } if (target) { try { const main = document.getElementById('main') || document.querySelector('.main'); const tr = target.getBoundingClientRect(); const mr = main ? main.getBoundingClientRect() : { top: 0 }; if (main && main.scrollTo) main.scrollTo({ top: main.scrollTop + (tr.top - mr.top) - 110, behavior: 'smooth' }); else if (target.scrollIntoView) target.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} } const sInp = document.getElementById('invSearch'); if (sInp) setTimeout(function () { try { sInp.focus({ preventScroll: true }); } catch (e) {} }, 80); return; }
           document.body.classList.remove('stock-open'); document.body.classList.remove('inv-open'); document.body.classList.remove('stock-open');
           const inv = document.getElementById('invSearch'); if (inv) inv.scrollIntoView({ block: 'start', behavior: 'smooth' });
         });
@@ -3657,20 +3657,30 @@ window.unitToCartons_ = unitToCartons_;
 /* --- v5.18.14: رفع باگ ورود از لوزی‌ها + دکمه‌ی روز/شب (ماه و خورشید) --- */
 (function () {
   function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
-  function setDark(on) {
+  function setDark(on, fromUser) {
     localStorage.setItem('themeDark', on ? '1' : '0');
     document.body.classList.toggle('theme-dark', on);
     document.body.classList.toggle('day-mode', !on);
     document.body.classList.toggle('night-mode', on);
     try { if (typeof applyStoredTheme === 'function') applyStoredTheme(); } catch (e) {}
-    const btn = document.getElementById('dnToggle'); if (btn) btn.classList.toggle('is-night', on);
+    const btn = document.getElementById('dnToggle');
+    if (btn) {
+      btn.classList.toggle('is-night', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.setAttribute('aria-label', on ? 'حالت شب فعال است — برای رفتن به روز بزنید' : 'حالت روز فعال است — برای رفتن به شب بزنید');
+    }
+    if (fromUser) {
+      try { localStorage.setItem('themeAuto', '0'); } catch (e) {}
+      try { if (typeof syncAutoBtn_ === 'function') syncAutoBtn_(); } catch (e) {}
+      try { if (typeof toast === 'function') toast(on ? 'حالت شب فعال شد' : 'حالت روز فعال شد'); } catch (e) {}
+    }
   }
   function isDark() { return document.body.classList.contains('theme-dark'); }
   ready(function () {
     if (!document.getElementById('dnToggle')) {
       const b = document.createElement('button'); b.type = 'button'; b.id = 'dnToggle'; b.setAttribute('aria-label', 'روز / شب');
       b.innerHTML = '<span class="dn-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></span><span class="dn-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span>';
-      b.addEventListener('click', function () { setDark(!isDark()); });
+      b.addEventListener('click', function () { setDark(!isDark(), true); });
       document.body.appendChild(b);
     }
     setDark(isDark());
@@ -3700,13 +3710,17 @@ window.unitToCartons_ = unitToCartons_;
     if (!dark) return;
     const act = document.querySelector('.tab-content.active'); if (!act) return;
     act.querySelectorAll('div, section, iframe, pre, table').forEach(function (el) {
-      if (el.closest('.orbit2') || el.classList.contains('dark-flip')) return;
+      if (el.closest('.orbit2') || el.closest('.dark-flip')) return;
       const r = el.getBoundingClientRect(); if (r.width < 120 || r.height < 60) return;
       const L = lum(getComputedStyle(el).backgroundColor);
       if (L > 0.82) el.classList.add('dark-flip');
     });
   }
-  ready(function () { });
+  ready(function () {
+    document.addEventListener('click', function () { setTimeout(function () { try { flip(); } catch (e) {} }, 40); }, true);
+    setInterval(function () { try { flip(); } catch (e) {} }, 4000);
+    setTimeout(function () { try { flip(); } catch (e) {} }, 600);
+  });
 })();
 
 /* --- v5.18.23: تنظیم پس‌زمینه‌ی صفحه‌ی اول (تصویر دلخواه یا ساده) --- */

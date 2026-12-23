@@ -15,6 +15,7 @@
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link href="./fonts/vazirmatn.css" rel="stylesheet" />
+  <link rel="preload" href="./fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./styles.css" />
   <link rel="stylesheet" href="./design.css" />
 <style id="themeUiCss">
@@ -52,10 +53,10 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
   <script src="./logo.js" defer></script>
 </head>
 <body class="theme-dark">
-<script>try{if(localStorage.getItem('themeDark')==='0'){document.body.classList.remove('theme-dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#173D2A')}}catch(e){}</script>
+<script>try{if(localStorage.getItem('themeDark')==='0'){document.body.classList.remove('theme-dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#EEF6FA')}}catch(e){}</script>
 
   <section id="cloudPanel" dir="rtl">
-    <div id="cloudLoginBrand" class="cloud-login-brand"><img src="./amin-emblem.png" alt="نشان طلایی انبار امین"><strong>اتصال آنلاین انبار امین</strong></div>
+    <div id="cloudLoginBrand" class="cloud-login-brand"><img src="./amin-emblem.png" alt="نشان طلایی انبار امین" referrerpolicy="no-referrer"><strong>اتصال آنلاین انبار امین</strong></div>
     <div class="cloud-row" id="cloudLoginFields">
       <input id="cloudEmail" type="email" autocomplete="username" placeholder="ایمیل حساب مدیر">
       <input id="cloudPassword" type="password" autocomplete="current-password" placeholder="رمز عبور">
@@ -88,7 +89,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
   <div class="header">
     <div class="header-inner">
       <div class="logo-wrap">
-        <div class="logo-area"><img src="./amin-emblem.png" alt="نشان طلایی انبار امین" /></div>
+        <div class="logo-area"><img src="./amin-emblem.png" alt="نشان طلایی انبار امین" referrerpolicy="no-referrer" /></div>
       </div>
       <div class="header-title">
         <h1>انبار کاشی امین میبد</h1>
@@ -636,7 +637,7 @@ body.theme-dark #themePartsCard .tp-sec { color: var(--sec-head-tx); border-bott
   
     <!-- فوتر داخلی برنامه -->
     <footer class="app-footer" id="appFooter">
-      <div class="fbrand">✦ انبار امین ✦</div>
+      <div class="fbrand">✦ انبار امین · گروه امپارس ✦</div>
       <div id="appVersionLabel">مدیریت انبار کاشی — نسخه ۵.۱۸.۲۸</div>
     </footer>
 <div class="nav-backdrop" id="navBackdrop"></div>

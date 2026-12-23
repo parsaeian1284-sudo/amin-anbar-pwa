@@ -11,6 +11,7 @@
     }
     const STORAGE_KEY = 'amin_v4';
     const APP_VERSION = '5.18.28';
+    window.APP_VERSION = APP_VERSION;
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
     const LOGO_HAFEZ = window.LOGO_HAFEZ || "";
@@ -1987,7 +1988,13 @@
     function syncThemeChrome_() {
       const dark = document.body.classList.contains('theme-dark');
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', dark ? '#000000' : '#173D2A');
+      if (meta) meta.setAttribute('content', dark ? '#000000' : '#EEF6FA');
+      const dn = document.getElementById('dnToggle');
+      if (dn) {
+        dn.classList.toggle('is-night', dark);
+        dn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+        dn.setAttribute('aria-label', dark ? 'حالت شب فعال است — برای رفتن به روز بزنید' : 'حالت روز فعال است — برای رفتن به شب بزنید');
+      }
       const b = document.getElementById('themeBtn');
       if (b) b.textContent = dark ? 'حالت روز' : 'حالت شب';
       if (typeof applyThemeParts === 'function') applyThemeParts();
