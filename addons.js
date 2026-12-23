@@ -91,7 +91,7 @@
     const st = document.createElement('style');
     st.textContent = '#cloudPanel{max-width:560px!important;margin:8px auto!important;padding:10px 12px!important;border-radius:14px!important} #cloudPanel strong{font-size:14px!important} #cloudPanel button{padding:7px 10px!important;font-size:12px!important;border-radius:9px!important} #cloudStatus{font-size:11px!important;line-height:1.6!important}' +
       '.fold>*:not(.foldHead){display:none} .fold.open>*:not(.foldHead){display:block} .foldHead{cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center} .foldHead::after{content:"▾";color:#000000;transition:transform .2s} .fold.open>.foldHead::after{transform:rotate(180deg)}' +
-      '#smartSug{position:absolute;z-index:99999;background:#fff;border:1px solid #E1E5E1;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:260px;overflow:auto;font-size:13px;direction:rtl} #smartSug div{padding:8px 10px;border-bottom:1px solid #EEF1EE;cursor:pointer} #smartSug div:hover,#smartSug div.on{background:#F1F0EE} #smartSug small{color:var(--muted);display:block}';
+      '#smartSug{position:absolute;z-index:99999;background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:260px;overflow:auto;font-size:13px;direction:rtl} #smartSug div{padding:8px 10px;border-bottom:1px solid var(--ds-line);cursor:pointer} #smartSug div:hover,#smartSug div.on{background:var(--ds-surface-2)} #smartSug small{color:var(--muted);display:block}';
     document.head.appendChild(st);
   }
 
@@ -123,7 +123,7 @@
     if (!list.length) { sugBox.style.display = 'none'; return; }
     const r = input.getBoundingClientRect();
     sugBox.style.display = 'block'; sugBox.style.left = (r.left + window.scrollX) + 'px'; sugBox.style.top = (r.bottom + window.scrollY + 2) + 'px'; sugBox.style.width = r.width + 'px';
-    sugBox.innerHTML = list.map((x, i) => '<div data-i="' + i + '" class="' + (i === 0 ? 'on' : '') + '">' + esc(x.it.name) + ' <span style="color:#000000">' + esc(x.it.size || '') + '</span> · گرید ' + esc(gradeShow(x.it.grade)) + '<small>کد ' + esc(x.it.code || '') + ' · موجودی ' + faNum(Math.round((x.it.stockM2 || 0) * 100) / 100, 2) + ' متر</small></div>').join('');
+    sugBox.innerHTML = list.map((x, i) => '<div data-i="' + i + '" class="' + (i === 0 ? 'on' : '') + '">' + esc(x.it.name) + ' <span style="color:var(--text)">' + esc(x.it.size || '') + '</span> · گرید ' + esc(gradeShow(x.it.grade)) + '<small>کد ' + esc(x.it.code || '') + ' · موجودی ' + faNum(Math.round((x.it.stockM2 || 0) * 100) / 100, 2) + ' متر</small></div>').join('');
     sugTarget = { input, list };
     sugBox.querySelectorAll('div[data-i]').forEach(d => d.addEventListener('mousedown', ev => { ev.preventDefault(); pick(Number(d.dataset.i)); }));
   }
@@ -204,9 +204,9 @@
   const wbStatus = wb => {
     const total = (wb.items || []).reduce((s, l) => s + (Number(l.cartons) || 0), 0);
     const loaded = (wb.items || []).reduce((s, l) => s + (Number(l.loaded) || 0), 0);
-    if (loaded <= 0) return { k: 'بارگیری‌نشده', c: '#7E7E7E' };
-    if (loaded >= total) return { k: 'کامل‌بارگیری', c: '#15803d' };
-    return { k: 'نیمه‌بارگیری', c: '#b45309' };
+    if (loaded <= 0) return { k: 'بارگیری‌نشده', c: 'var(--ds-muted)' };
+    if (loaded >= total) return { k: 'کامل‌بارگیری', c: 'var(--ds-ok)' };
+    return { k: 'نیمه‌بارگیری', c: 'var(--ds-warn)' };
   };
   const sameTrip = (a, b) => a.plate && b.plate && a.plate === b.plate && a.driver === b.driver && a.date === b.date && a.time === b.time;
 
@@ -265,14 +265,14 @@
     const trips = wb.trips || [];
     const rem = (wb.items || []).reduce((s, l) => s + Math.max(0, (Number(l.cartons) || 0) - (Number(l.loaded) || 0)), 0);
     const st = wbStatus(wb);
-    return '<div style="border:1px solid #fde68a;background:#fffbeb;border-radius:12px;padding:10px;margin-bottom:10px">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b style="color:#92400e">🚚 بارگیری‌ها (' + faNum(trips.length, 0) + ' ماشین)</b><span style="font-size:11px;padding:3px 8px;border-radius:99px;background:' + st.c + ';color:#fff">' + st.k + '</span></div>' +
+    return '<div style="border:1px solid var(--ds-gold);background:var(--ds-gold-soft);border-radius:12px;padding:10px;margin-bottom:10px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b style="color:var(--ds-gold-ink)">🚚 بارگیری‌ها (' + faNum(trips.length, 0) + ' ماشین)</b><span style="font-size:11px;padding:3px 8px;border-radius:99px;background:' + st.c + ';color:#fff">' + st.k + '</span></div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span style="font-size:12px">باقی‌مانده برای بارگیری: <b>' + faNum(rem, 0) + '</b> کارتن</span><button class="btn btn-primary btn-sm" onclick="openTripModal(\'' + escJsAttr(wb.id) + '\')">+ ثبت بارگیری ماشین</button></div>' +
-      (trips.length ? trips.map((t, i) => '<div style="margin-top:8px;padding:8px;background:#fff;border-radius:10px;border:1px solid #fde68a">' +
+      (trips.length ? trips.map((t, i) => '<div style="margin-top:8px;padding:8px;background:var(--ds-surface);border-radius:10px;border:1px solid var(--ds-gold)">' +
         '<div style="display:flex;justify-content:space-between;font-size:12px"><b>' + vIcon(t.vt) + ' ماشین ' + faNum(i + 1, 0) + (t.vt ? ' · ' + esc(t.vt) : '') + '</b><span>' + esc(t.date || '') + ' ' + esc(t.time || '') + '</span></div>' +
-        '<div style="font-size:12px;color:#373737;margin-top:2px">راننده: ' + esc(t.driver || '—') + (t.phone ? ' · ' + esc(t.phone) : '') + ' · پلاک: ' + esc(t.plate || t.vehicle || '—') + (t.city ? ' · شهر: ' + esc(t.city) : '') + (t.receiver ? ' · تحویل‌گیرنده: ' + esc(t.receiver) : '') + '</div>' +
+        '<div style="font-size:12px;color:var(--ds-muted);margin-top:2px">راننده: ' + esc(t.driver || '—') + (t.phone ? ' · ' + esc(t.phone) : '') + ' · پلاک: ' + esc(t.plate || t.vehicle || '—') + (t.city ? ' · شهر: ' + esc(t.city) : '') + (t.receiver ? ' · تحویل‌گیرنده: ' + esc(t.receiver) : '') + '</div>' +
         '<div style="font-size:12px;margin-top:3px">' + (t.lines || []).map(l => { const item = (state.items || []).find(i => i.id === l.itemId) || {}; const pending = l.remainingAfter == null ? 0 : Number(l.remainingAfter); return '<div>' + esc(item.name || item.code || '') + ' × ' + faNum(l.cartons, 0) + ' کارتن' + (pending > 0 ? ' <span style="color:#92400e">(مانده: ' + faNum(pending, 0) + ')</span>' : '') + (l.reason ? ' <span style="color:var(--muted)">— ' + esc(l.reason) + '</span>' : '') + '</div>'; }).join('') + '</div>' +
-        (t.sig ? '<div style="margin-top:4px"><img src="' + esc(t.sig) + '" style="height:44px;background:#fff;border:1px solid #EEF1EE;border-radius:6px">' + (t.driver ? '<div style="font-size:11px;color:#373737;margin-top:2px">امضای راننده: ' + esc(t.driver) + '</div>' : '') + '</div>' : '') +
+        (t.sig ? '<div style="margin-top:4px"><img src="' + esc(t.sig) + '" style="height:44px;background:#fff;border:1px solid var(--ds-line);border-radius:6px">' + (t.driver ? '<div style="font-size:11px;color:#373737;margin-top:2px">امضای راننده: ' + esc(t.driver) + '</div>' : '') + '</div>' : '') +
         '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px"><button class="btn btn-outline btn-sm" onclick="printLoadingReceipt(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">🖨️ چاپ برگه</button><button class="btn btn-outline btn-sm" onclick="pdfLoadingReceipt(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">PDF و ارسال</button><button class="btn btn-outline btn-sm" onclick="deleteTrip_(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">حذف</button></div></div>').join('') : '<div style="font-size:12px;color:var(--muted);margin-top:6px">هنوز بارگیری ثبت نشده است.</div>') +
       '</div>';
   };
@@ -310,7 +310,7 @@
     box.innerHTML = '<div class="row"><input id="drvQ" placeholder="جستجوی راننده، تلفن یا پلاک" value="' + esc(q) + '"></div>' +
       '<div class="row" style="margin-top:6px"><select id="drvCity">' + cityOpts(fc, true) + '</select><select id="drvVt">' + vOpts(fv, true) + '</select></div>' +
       '<div style="font-size:12px;color:var(--muted);margin:6px 0">' + faNum(list.length, 0) + ' راننده' + (fc || fv ? ' (با فیلتر)' : '') + '</div>' +
-      (list.length ? list.map(d => '<div style="display:flex;gap:6px;align-items:center;padding:8px;margin-bottom:6px;background:#fff;border-radius:10px;border:1px solid #E1E5E1"><div style="flex:1"><b>' + esc(d.name) + '</b> <span style="color:var(--muted);font-size:12px">' + esc(d.phone || '') + '</span><div style="font-size:12px">' + vIcon(d.vt) + ' ' + esc(d.vt || '—') + ' · پلاک ' + esc(d.plate || '—') + ' · ' + esc(d.city || '—') + '</div></div><button class="btn btn-outline btn-sm" onclick="drvEdit(\'' + escJsAttr(d.id) + '\')">ویرایش</button><button class="btn btn-outline btn-sm" onclick="drvDelete(\'' + escJsAttr(d.id) + '\')">حذف</button></div>').join('') : '<div class="empty">راننده‌ای با این فیلتر پیدا نشد</div>');
+      (list.length ? list.map(d => '<div style="display:flex;gap:6px;align-items:center;padding:8px;margin-bottom:6px;background:var(--ds-surface);border-radius:10px;border:1px solid var(--ds-line)"><div style="flex:1"><b>' + esc(d.name) + '</b> <span style="color:var(--muted);font-size:12px">' + esc(d.phone || '') + '</span><div style="font-size:12px">' + vIcon(d.vt) + ' ' + esc(d.vt || '—') + ' · پلاک ' + esc(d.plate || '—') + ' · ' + esc(d.city || '—') + '</div></div><button class="btn btn-outline btn-sm" onclick="drvEdit(\'' + escJsAttr(d.id) + '\')">ویرایش</button><button class="btn btn-outline btn-sm" onclick="drvDelete(\'' + escJsAttr(d.id) + '\')">حذف</button></div>').join('') : '<div class="empty">راننده‌ای با این فیلتر پیدا نشد</div>');
     ['drvQ', 'drvCity', 'drvVt'].forEach(id => { const el = $(id); if (el) el.addEventListener('input', renderDriverRegistry); });
   }
   function drvForm(d) {
@@ -330,8 +330,8 @@
   }
   function openModal_(html, okLabel, onOk) {
     const ov = document.createElement('div');
-    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100006;display:flex;align-items:flex-end;justify-content:center';
-    ov.innerHTML = '<div style="background:#fff;border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:560px;max-height:92vh;overflow:auto;direction:rtl">' + html + '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" id="mOk" style="flex:1">' + okLabel + '</button><button class="btn btn-outline" id="mNo" style="flex:1">انصراف</button></div></div>';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(24,20,14,.5);z-index:100006;display:flex;align-items:flex-end;justify-content:center';
+    ov.innerHTML = '<div style="background:var(--ds-surface);border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:560px;max-height:92vh;overflow:auto;direction:rtl">' + html + '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" id="mOk" style="flex:1">' + okLabel + '</button><button class="btn btn-outline" id="mNo" style="flex:1">انصراف</button></div></div>';
     document.body.appendChild(ov);
     ov.querySelector('#mNo').onclick = () => ov.remove();
     ov.querySelector('#mOk').onclick = () => { if (onOk(ov) !== false) ov.remove(); };
@@ -354,12 +354,12 @@
     const __viewOv = (function () { const kids = document.body.children; for (let i = kids.length - 1; i >= 0; i--) { const el = kids[i]; if (el.tagName === 'DIV' && el.style && el.style.position === 'fixed' && (el.style.zIndex === '100003' || el.style.zIndex === '100005')) return el; } return null; })();
     const viewOv = __viewOv;
     const dOpts = '<option value="">— انتخاب راننده —</option>' + drivers_().map(d => '<option value="' + d.id + '">' + esc(d.name) + ' · ' + esc(d.plate || '') + ' · ' + esc(d.city || '') + '</option>').join('') + '<option value="__new">+ راننده جدید</option>';
-    const ov = openModal_('<div style="font-weight:700;color:#000000;font-size:16px">بارگیری ماشین — حواله ' + esc(wb.no) + '</div>' +
+    const ov = openModal_('<div style="font-weight:700;color:var(--text);font-size:16px">بارگیری ماشین — حواله ' + esc(wb.no) + '</div>' +
       '<select id="tpPick" style="margin-top:8px">' + dOpts + '</select>' +
-      '<div id="tpNewBox" style="display:none;margin-top:8px;padding:8px;border:1px dashed #E1E5E1;border-radius:10px">' + drvForm({}) + '<label style="font-size:12px;display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="tpSaveDrv" checked style="width:auto"> در دفترچه هم ذخیره شود</label></div>' +
-      '<div id="tpInfo" style="font-size:12px;color:#373737;margin-top:6px"></div>' +
-      '<div style="margin-top:8px;font-size:12px;color:#373737">تعداد بارگیری این ماشین را برای هر کالا بنویسید:</div>' +
-      lines.map(x => '<div class="tp-line" data-li="' + x.idx + '" style="padding:7px 0;border-bottom:1px solid #EEF1EE"><div style="display:flex;gap:6px;align-items:center"><div style="flex:1;font-size:13px">' + esc(((state.items || []).find(i => i.id === x.l.itemId) || {}).name || x.l.name || '') + '<div class="muted">باقی‌مانده: ' + faNum(x.rem, 0) + ' کارتن</div></div><input class="tp-qty" type="number" min="0" max="' + x.rem + '" step="1" data-li="' + x.idx + '" value="0" style="width:90px"></div><label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-top:4px"><input class="tp-check" type="checkbox" style="width:auto"> این ردیف را با حواله تطبیق کردم</label><input class="tp-reason" placeholder="در صورت باقی‌ماندن، دلیل را بنویسید" style="width:100%;margin-top:3px;font-size:11px"></div>').join(''), 'امضا و ثبت بارگیری', (ovx) => {
+      '<div id="tpNewBox" style="display:none;margin-top:8px;padding:8px;border:1px dashed var(--ds-line-2);border-radius:10px">' + drvForm({}) + '<label style="font-size:12px;display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="tpSaveDrv" checked style="width:auto"> در دفترچه هم ذخیره شود</label></div>' +
+      '<div id="tpInfo" style="font-size:12px;color:var(--muted);margin-top:6px"></div>' +
+      '<div style="margin-top:8px;font-size:12px;color:var(--muted)">تعداد بارگیری این ماشین را برای هر کالا بنویسید:</div>' +
+      lines.map(x => '<div class="tp-line" data-li="' + x.idx + '" style="padding:7px 0;border-bottom:1px solid var(--ds-line)"><div style="display:flex;gap:6px;align-items:center"><div style="flex:1;font-size:13px">' + esc(((state.items || []).find(i => i.id === x.l.itemId) || {}).name || x.l.name || '') + '<div class="muted">باقی‌مانده: ' + faNum(x.rem, 0) + ' کارتن</div></div><input class="tp-qty" type="number" min="0" max="' + x.rem + '" step="1" data-li="' + x.idx + '" value="0" style="width:90px"></div><label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-top:4px"><input class="tp-check" type="checkbox" style="width:auto"> این ردیف را با حواله تطبیق کردم</label><input class="tp-reason" placeholder="در صورت باقی‌ماندن، دلیل را بنویسید" style="width:100%;margin-top:3px;font-size:11px"></div>').join(''), 'امضا و ثبت بارگیری', (ovx) => {
       const rows = Array.from(ovx.querySelectorAll('.tp-line'));
       const qtyOf = row => parseFloat(typeof toEnNum === 'function' ? toEnNum(row.querySelector('.tp-qty').value) : row.querySelector('.tp-qty').value);
       if (rows.some(row => (qtyOf(row) || 0) > 0 && !row.querySelector('.tp-check').checked)) { toast('ردیف‌هایی که بار می‌شوند را تیک تأیید بزنید'); return false; }
@@ -433,7 +433,7 @@
     if (!anchor) return;
     const bar = document.createElement('div');
     bar.id = 'incEditBanner';
-    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:0 0 10px;border-radius:8px;background:#fff7ed;border:1px solid #BEBAB3;color:#9a3412;font-size:12px';
+    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:0 0 10px;border-radius:8px;background:var(--ds-warn-soft);border:1px solid var(--ds-line-2);color:var(--ds-warn412;font-size:12px';
     const lbl = document.createElement('span');
     lbl.textContent = 'در حال ویرایش رسید ورودی #' + (rec.no || '');
     const btn = document.createElement('button');
@@ -553,7 +553,7 @@
     return (state.incomings || []).filter(r => !r.archived).slice(0, 40).map(r => {
       const c = (r.items || []).reduce((s, i) => s + (i.cartons || 0), 0), m = (r.items || []).reduce((s, i) => s + (i.m2 || 0), 0);
       const rid = escJsAttr(r.id);
-      return '<div style="padding:8px;background:#f0fdf4;border-radius:10px;margin-bottom:6px;border:1px solid #bbf7d0;font-size:12px"><b>#' + esc(r.no) + '</b> · ' + faDate(r.date) + (r.supplier ? ' · ' + esc(r.supplier) : '') + '<div>کارتن ' + faNum(c, 0) + ' · متراژ ' + faNum(m, 2) + (r.pallets ? ' · پالت ' + faNum(r.pallets, 0) : '') + (r.weight ? ' · وزن ' + faNum(r.weight, 0) + ' کیلو' : '') + (r.value ? ' · ارزش ' + faNum(r.value, 0) + ' ت' : '') + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:4px"><button class="btn btn-outline btn-sm" onclick="incView(\'' + rid + '\')">مشاهده/چاپ</button><button class="btn btn-outline btn-sm" onclick="incEdit(\'' + rid + '\')">ویرایش</button><button class="btn btn-outline btn-sm" onclick="archiveIncoming(\'' + rid + '\')">📁 به آرشیو</button><button class="btn btn-danger btn-sm" onclick="deleteIncoming(\'' + rid + '\')">حذف</button></div></div>';
+      return '<div style="padding:8px;background:var(--ds-ok-soft);border-radius:10px;margin-bottom:6px;border:1px solid var(--ds-ok);font-size:12px"><b>#' + esc(r.no) + '</b> · ' + faDate(r.date) + (r.supplier ? ' · ' + esc(r.supplier) : '') + '<div>کارتن ' + faNum(c, 0) + ' · متراژ ' + faNum(m, 2) + (r.pallets ? ' · پالت ' + faNum(r.pallets, 0) : '') + (r.weight ? ' · وزن ' + faNum(r.weight, 0) + ' کیلو' : '') + (r.value ? ' · ارزش ' + faNum(r.value, 0) + ' ت' : '') + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:4px"><button class="btn btn-outline btn-sm" onclick="incView(\'' + rid + '\')">مشاهده/چاپ</button><button class="btn btn-outline btn-sm" onclick="incEdit(\'' + rid + '\')">ویرایش</button><button class="btn btn-outline btn-sm" onclick="archiveIncoming(\'' + rid + '\')">📁 به آرشیو</button><button class="btn btn-danger btn-sm" onclick="deleteIncoming(\'' + rid + '\')">حذف</button></div></div>';
     }).join('');
   }
   window.incView = function (id) { const r = (state.incomings || []).find(x => x.id === id); if (r) printIncoming(r); };
@@ -595,8 +595,8 @@
     const keys = Object.keys(groups).sort().reverse();
     listBox.innerHTML = keys.length ? keys.map((k, i) => {
       const g = groups[k];
-      return '<details' + (i === 0 ? ' open' : '') + ' style="background:#fff;border:1px solid #E1E5E1;border-radius:12px;margin-bottom:8px;padding:8px"><summary style="cursor:pointer;font-weight:700;color:#000000">📁 ' + MONTHS[g.m - 1] + ' ' + faNum(g.y, 0) + ' <span style="font-weight:400;color:var(--muted);font-size:12px">(' + faNum(g.items.length, 0) + ' رسید)</span></summary>' +
-        g.items.map(e => '<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #EEF1EE;font-size:13px"><div style="flex:1"><b>#' + esc(e.no) + '</b> · ' + esc(e.who) + '<div style="font-size:11px;color:var(--muted)">' + faDate(e.date) + ' · ' + e.sub + '</div></div><button class="btn btn-outline btn-sm" data-rec-kind="' + esc(e.kind) + '" data-rec-id="' + esc(e.id) + '" onclick="recOpen(\'' + escJsAttr(e.kind) + '\',\'' + escJsAttr(e.id) + '\')">باز کردن</button></div>').join('') + '</details>';
+      return '<details' + (i === 0 ? ' open' : '') + ' style="background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:12px;margin-bottom:8px;padding:8px"><summary style="cursor:pointer;font-weight:700;color:#000000">📁 ' + MONTHS[g.m - 1] + ' ' + faNum(g.y, 0) + ' <span style="font-weight:400;color:var(--muted);font-size:12px">(' + faNum(g.items.length, 0) + ' رسید)</span></summary>' +
+        g.items.map(e => '<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--ds-line);font-size:13px"><div style="flex:1"><b>#' + esc(e.no) + '</b> · ' + esc(e.who) + '<div style="font-size:11px;color:var(--muted)">' + faDate(e.date) + ' · ' + e.sub + '</div></div><button class="btn btn-outline btn-sm" data-rec-kind="' + esc(e.kind) + '" data-rec-id="' + esc(e.id) + '" onclick="recOpen(\'' + escJsAttr(e.kind) + '\',\'' + escJsAttr(e.id) + '\')">باز کردن</button></div>').join('') + '</details>';
     }).join('') : '<div class="empty">رسیدی پیدا نشد</div>';
   }
   window.recSwitch = function (v) { recView = v; renderArchive(); };
@@ -639,20 +639,20 @@
     const b = document.createElement('button'); b.id = 'whFullBtn'; b.className = 'btn btn-primary btn-block'; b.style.marginTop = '8px'; b.textContent = '⛶ نمایش تمام‌صفحه نقشه';
     b.onclick = window.whFullToggle; sec.querySelector('.card').appendChild(b);
     const bar = document.createElement('div'); bar.id = 'whFullBar';
-    bar.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;z-index:100020;background:#000000;color:#fff;padding:8px 12px;justify-content:space-between;align-items:center';
-    bar.innerHTML = '<b>نقشه انبار</b><button class="btn btn-outline btn-sm" style="background:#fff" onclick="whFullToggle()">خروج از تمام‌صفحه ✕</button>';
+    bar.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;z-index:100020;background:var(--ds-acc);color:var(--ds-on-acc);padding:8px 12px;justify-content:space-between;align-items:center';
+    bar.innerHTML = '<b>نقشه انبار</b><button class="btn btn-outline btn-sm" style="background:var(--ds-surface)" onclick="whFullToggle()">خروج از تمام‌صفحه ✕</button>';
     document.body.appendChild(bar);
     const st = document.createElement('style');
     st.textContent = 'body.whFullMode header,body.whFullMode nav,body.whFullMode .bottom-nav,body.whFullMode #cloudPanel,body.whFullMode .tabs,body.whFullMode #toast-wrap{display:none!important}' +
       'body.whFullMode #tab-more{display:block!important}' +
-      'body.whFullMode #more-whmap{display:block!important;position:fixed;inset:0;z-index:100015;background:#fff;overflow:auto;padding:52px 6px 10px}' +
+      'body.whFullMode #more-whmap{display:block!important;position:fixed;inset:0;z-index:100015;background:var(--ds-bg);overflow:auto;padding:52px 6px 10px}' +
       'body.whFullMode #more-whmap .card{box-shadow:none;border:0}' +
       'body.whFullMode #more-whmap .card > h3,body.whFullMode #more-whmap .card > div:not(#whMapBox):not(#whPanel):not(.wh-keep){display:none}' +
       'body.whFullMode #whMapBox{display:block}' +
       'body.whFullMode #whMapBox svg{width:100%!important;height:auto!important;max-height:calc(100vh - 120px)!important;display:block;margin:0 auto}' +
       'body.whFullMode #whMapBox{scroll-margin-top:64px}' +
       'body.whFullMode #whFullBtn{display:none!important}' +
-      'body.whFullMode #whPanel{display:block!important;position:fixed;left:8px;right:8px;bottom:8px;z-index:100016;background:#fff;color:#000000;border:1px solid #E1E5E1;border-radius:12px;padding:10px;margin:0;max-height:36vh;overflow:auto;box-shadow:0 -6px 20px rgba(0,0,0,.18)}' +
+      'body.whFullMode #whPanel{display:block!important;position:fixed;left:8px;right:8px;bottom:8px;z-index:100016;background:var(--ds-surface);color:var(--text);border:1px solid var(--ds-line);border-radius:12px;padding:10px;margin:0;max-height:36vh;overflow:auto;box-shadow:0 -6px 20px rgba(0,0,0,.18)}' +
       'body.whFullMode #whUnplaced{display:none!important}';
     document.head.appendChild(st);
   }
@@ -689,7 +689,7 @@
   });
   // نمایش رسیدهای ورودی قابل ویرایش در تب رسیدها
   const __renderIncOrig = window.renderIncomings;
-  window.renderIncomings = function () { try { __renderIncOrig(); } catch (e) {} const box = $('incEditList'); if (box) box.innerHTML = '<h4 style="margin:8px 0;font-size:13px;color:#000000">رسیدهای ورودی (مشاهده و ویرایش)</h4>' + (incomingRowsHtml_() || '<div class="empty">رسید ورودی نیست</div>'); };
+  window.renderIncomings = function () { try { __renderIncOrig(); } catch (e) {} const box = $('incEditList'); if (box) box.innerHTML = '<h4 style="margin:8px 0;font-size:13px;color:var(--text)">رسیدهای ورودی (مشاهده و ویرایش)</h4>' + (incomingRowsHtml_() || '<div class="empty">رسید ورودی نیست</div>'); };
 })();
 
 /* --- addon block --- */
@@ -712,7 +712,7 @@
     __open(id);
     let ov = null; { const kids = document.body.children; for (let i = kids.length - 1; i >= 0; i--) { const el = kids[i]; if (el.tagName === 'DIV' && el.style && el.style.position === 'fixed' && el.style.zIndex === '100003' && el.querySelector('#wvClose')) { ov = el; break; } } } if (!ov || ov.querySelector('#wvDelete')) return;
     const close = ov.querySelector('#wvClose'); if (!close) return;
-    const del = document.createElement('button'); del.id = 'wvDelete'; del.className = 'btn btn-outline'; del.style.cssText = 'flex:1;color:#b91c1c;border-color:#fca5a5'; del.textContent = '🗑️ حذف حواله';
+    const del = document.createElement('button'); del.id = 'wvDelete'; del.className = 'btn btn-outline'; del.style.cssText = 'flex:1;color:var(--ds-danger);border-color:#fca5a5'; del.textContent = '🗑️ حذف حواله';
     del.onclick = () => removeWaybillCompletely(id, () => ov.remove());
     close.parentElement.insertBefore(del, close);
   };
@@ -727,7 +727,7 @@
         if (m) id = m[1];
       }
       if (!id || (b.nextElementSibling && b.nextElementSibling.dataset && b.nextElementSibling.dataset.del)) return;
-      const d = document.createElement('button'); d.className = 'btn btn-outline btn-sm'; d.dataset.del = '1'; d.style.cssText = 'color:#b91c1c;border-color:#fca5a5;margin-right:4px'; d.textContent = 'حذف';
+      const d = document.createElement('button'); d.className = 'btn btn-outline btn-sm'; d.dataset.del = '1'; d.style.cssText = 'color:var(--ds-danger);border-color:#fca5a5;margin-right:4px'; d.textContent = 'حذف';
       d.onclick = () => removeWaybillCompletely(id, () => { if (window.renderArchive) window.renderArchive(); });
       b.parentElement.insertBefore(d, b.nextSibling);
     });
@@ -1208,7 +1208,7 @@
     if (localStorage.getItem('themeDark') === '1') {
       document.body.classList.add('theme-dark');
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', '#000000');
+      if (meta) meta.setAttribute('content', '#0B0A08');
     }
     if (localStorage.getItem('touchLarge') === '1') document.body.classList.add('touch-large');
   }
@@ -1323,7 +1323,7 @@
       '<div class="n">' + ins.length + '</div><div class="l">ورودی امروز</div></div>' +
       '</div>' +
       (loads.length ? (
-        '<div style="margin-top:12px;font-weight:700;font-size:13px;color:#000000">اولویت بارگیری</div>' +
+        '<div style="margin-top:12px;font-weight:700;font-size:13px;color:var(--text)">اولویت بارگیری</div>' +
         listHtml(loads, '', wb => {
           const t = totalsOf(wb);
           const pct = t.totalCartons ? Math.round(t.totalLoaded / t.totalCartons * 100) : 0;
@@ -1334,9 +1334,9 @@
             '<button class="btn btn-primary btn-sm" type="button" onclick="event.stopPropagation();switchTab(\'loading\');setTimeout(function(){ if(window.openLoadModal) openLoadModal(\'' + escJsAttr(wb.id) + '\'); else if(window.openTripModal) openTripModal(\'' + escJsAttr(wb.id) + '\'); }, 50)">بارگیری</button>' +
             '</div>';
         })
-      ) : '<div style="margin-top:10px;font-size:13px;color:#15803d">✓ حواله مانده‌داری برای بارگیری نیست</div>') +
+      ) : '<div style="margin-top:10px;font-size:13px;color:var(--ds-ok)">✓ حواله مانده‌داری برای بارگیری نیست</div>') +
       (lows.length ? (
-        '<div style="margin-top:12px;font-weight:700;font-size:13px;color:#b91c1c">کمبود موجودی</div>' +
+        '<div style="margin-top:12px;font-weight:700;font-size:13px;color:var(--ds-danger)">کمبود موجودی</div>' +
         listHtml(lows, '', it => {
           const min = minFor(it);
           return '<div class="tq-item">' +
@@ -1348,7 +1348,7 @@
         })
       ) : '') +
       (unsigned.length ? (
-        '<div style="margin-top:12px;font-size:12px;color:#b45309">⚠ ' + unsigned.length + ' حواله باز بدون امضا</div>'
+        '<div style="margin-top:12px;font-size:12px;color:var(--ds-warn)">⚠ ' + unsigned.length + ' حواله باز بدون امضا</div>'
       ) : '');
   }
   window.renderTodayQueue = renderTodayQueue;
@@ -1441,7 +1441,7 @@
         const stats = $('invStats');
         if (stats && lows && !stats.querySelector('.low-stat')) {
           stats.insertAdjacentHTML('beforeend',
-            '<div class="stat low-stat" style="cursor:pointer" onclick="showLowStockFilter()"><div class="val" style="color:#b91c1c">' + lows + '</div><div class="lbl">کمبود</div></div>');
+            '<div class="stat low-stat" style="cursor:pointer" onclick="showLowStockFilter()"><div class="val" style="color:var(--ds-danger)">' + lows + '</div><div class="lbl">کمبود</div></div>');
         }
       } catch (e) {}
       return r;
@@ -1644,7 +1644,7 @@
     const ov = document.createElement('div');
     ov.className = 'pin-overlay';
     ov.innerHTML = '<div class="pin-box">' +
-      '<div class="pin-title" style="font-weight:700;color:#000000;margin-bottom:8px"></div>' +
+      '<div class="pin-title" style="font-weight:700;color:var(--text);margin-bottom:8px"></div>' +
       '<p style="font-size:13px;color:var(--muted);margin:0 0 10px">برای ادامه، رمز کوتاه انبار را وارد کنید.</p>' +
       '<input id="opsPinInput" type="password" inputmode="numeric" maxlength="8" placeholder="رمز" style="width:100%;padding:12px;font-size:18px;letter-spacing:4px;text-align:center" />' +
       '<div style="display:flex;gap:8px;margin-top:12px">' +
@@ -2932,7 +2932,7 @@
       if (row.dataset.tidy) return; row.dataset.tidy = '1';
       const det = document.createElement('details'); det.className = 'in-more';
       det.style.cssText = 'margin-top:6px;grid-column:1/-1';
-      det.innerHTML = '<summary style="cursor:pointer;font-size:12px;color:#373737">جزئیات بیشتر (اختیاری)</summary>';
+      det.innerHTML = '<summary style="cursor:pointer;font-size:12px;color:var(--muted)">جزئیات بیشتر (اختیاری)</summary>';
       const grid = document.createElement('div'); grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px';
       det.appendChild(grid);
       Array.from(row.children).forEach(ch => {
@@ -2945,7 +2945,7 @@
     if (first && !first.dataset.tidy) {
       first.dataset.tidy = '1';
       const box = document.createElement('details'); box.className = 'in-more'; box.style.cssText = 'margin:8px 0';
-      box.innerHTML = '<summary style="cursor:pointer;font-size:12px;color:#373737">جزئیات رسید: پالت، وزن، قیمت و ارزش (اختیاری)</summary>';
+      box.innerHTML = '<summary style="cursor:pointer;font-size:12px;color:var(--muted)">جزئیات رسید: پالت، وزن، قیمت و ارزش (اختیاری)</summary>';
       const grid = document.createElement('div'); grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px';
       box.appendChild(grid);
       HEAD_MORE.forEach(id => { const el = document.getElementById(id); if (!el) return; const holder = el.parentElement; if (holder && holder.parentElement && holder !== grid) grid.appendChild(holder); });
@@ -2971,8 +2971,8 @@
     const old = tb.querySelector('[data-panel="entry"]'); if (!old) return false;
     const btn = old.cloneNode(true); old.parentNode.replaceChild(btn, old);
     const sheet = document.createElement('div'); sheet.id = 'entrySheet';
-    sheet.style.cssText = 'display:none;position:fixed;inset:0;z-index:100040;background:#F6F7F5;overflow:auto;direction:rtl;padding:12px 12px 90px';
-    sheet.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:17px;color:#0C0C0C">📦 ورود کالا</b><button type="button" id="entryClose" class="btn btn-outline">✕ بستن</button></div><div id="entryBody"></div>';
+    sheet.style.cssText = 'display:none;position:fixed;inset:0;z-index:100040;background:var(--ds-bg);overflow:auto;direction:rtl;padding:12px 12px 90px';
+    sheet.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:17px;color:var(--text)">📦 ورود کالا</b><button type="button" id="entryClose" class="btn btn-outline">✕ بستن</button></div><div id="entryBody"></div>';
     document.body.appendChild(sheet);
     const body = sheet.querySelector('#entryBody');
     const openSheet = () => { Array.from(panel.children).forEach(c => body.appendChild(c)); panel.hidden = true; sheet.style.display = 'block'; sheet.scrollTop = 0; };
@@ -3104,7 +3104,7 @@ window.unitToCartons_ = unitToCartons_;
     btn.type = 'button';
     btn.id = 'pwaInstallBtn';
     btn.textContent = 'نصب برنامه';
-    btn.style.cssText = 'position:fixed;left:12px;bottom:78px;z-index:100060;background:#000000;color:#fff;border:1px solid rgba(139,144,147,.55);border-radius:999px;padding:10px 16px;font:inherit;font-weight:800;box-shadow:0 8px 18px rgba(0,0,0,.28);display:none';
+    btn.style.cssText = 'position:fixed;left:12px;bottom:78px;z-index:100060;background:var(--ds-gold-grad);color:var(--ds-on-gold);border:1px solid var(--ds-gold);border-radius:999px;padding:10px 16px;font:inherit;font-weight:800;box-shadow:0 8px 18px rgba(0,0,0,.28);display:none';
     document.body.appendChild(btn);
     btn.addEventListener('click', async function () {
       if (deferred) {
@@ -3149,9 +3149,9 @@ window.unitToCartons_ = unitToCartons_;
 
   function rowHtml_(it) {
     const isErr = it.level === 'error';
-    const bg = isErr ? '#fef2f2' : '#fffbeb';
-    const bd = isErr ? '#fecaca' : '#fde68a';
-    const tx = isErr ? '#8f1d2c' : '#7a4d05';
+    const bg = isErr ? 'var(--ds-danger-soft)' : 'var(--ds-warn-soft)';
+    const bd = isErr ? 'var(--ds-danger)' : 'var(--ds-gold)';
+    const tx = isErr ? 'var(--ds-danger)' : 'var(--ds-gold-ink)';
     return '<div style="padding:7px 9px;border-radius:8px;margin-bottom:6px;font-size:12px;line-height:1.9;background:' + bg + ';border:1px solid ' + bd + ';color:' + tx + '">' +
       (isErr ? '⛔ ' : '⚠️ ') + esc_(it.message) + '</div>';
   }
@@ -3170,7 +3170,7 @@ window.unitToCartons_ = unitToCartons_;
     const warns = issues.filter(i => i.level === 'warn');
 
     const body = sum.ok
-      ? '<div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;border-radius:10px;padding:12px;font-size:13px;text-align:center">' +
+      ? '<div style="background:var(--ds-ok-soft);border:1px solid var(--ds-ok);color:var(--ds-ok);border-radius:10px;padding:12px;font-size:13px;text-align:center">' +
         '✅ هیچ ایرادی پیدا نشد.<br><span style="font-size:12px">' + fa0_((state.items || []).length) + ' کالا · ' +
         fa0_((state.waybills || []).length) + ' حواله · ' + fa0_((state.incomings || []).length) + ' رسید ورودی بررسی شد.</span></div>'
       : '<div style="font-size:13px;margin-bottom:8px">' +
@@ -3355,33 +3355,13 @@ window.unitToCartons_ = unitToCartons_;
   });
 })();
 
-/* --- v5.18.4: تم روز امین — هر رنگ سبز تأکیدی به کبالت (پالت Three moods) --- */
-(function () {
-  function isGreen(s) { const m = s && s.match(/[\d.]+/g); if (!m || m.length < 3) return false; const R = +m[0], G = +m[1], B = +m[2], A = m.length > 3 ? +m[3] : 1; return A > 0.2 && G > R + 40 && G > B + 20; }
-  function paintDay() {
-    if (document.body.classList.contains('theme-dark')) return;
-    document.querySelectorAll('button, .btn, .pill, .chip, [class*="badge"], [class*="status"], .tile-badge, .ds-banner .btn-primary').forEach(function (el) {
-      const cs = getComputedStyle(el);
-      if (isGreen(cs.backgroundColor) || /linear-gradient/.test(cs.backgroundImage) && /(16|13|0)[0-9a-f]*|green|#0f|#10|#16/i.test(cs.backgroundImage) && isGreen(cs.backgroundImage.match(/rgb[^)]*\)/)?.[0] || '')) {
-        el.style.setProperty('background', 'linear-gradient(135deg,#2F5BFF,#1E3FD6)', 'important');
-        el.style.setProperty('color', '#FFFFFF', 'important');
-        el.style.setProperty('border-color', 'transparent', 'important');
-      }
-    });
-    document.querySelectorAll('.card, .nh-tile, .nh-row').forEach(function (el) {
-      const bc = getComputedStyle(el).borderTopColor;
-      if (isGreen(bc)) el.style.setProperty('border-color', 'rgba(47,91,255,.35)', 'important');
-    });
-  }
-  function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
-  ready(function () { paintDay(); setInterval(paintDay, 1200); document.addEventListener('click', function () { setTimeout(paintDay, 60); }, true); });
-})();
+/* (حذف شد: بازرنگ‌آمیزی دوره‌ای کبالت — پالت واحد design.css جایگزین است) --- */
 
 /* --- addon: صفحه‌ی اصلی ورق‌زدنی (v6.3.2: نئون رنگی + صدا) --- */
 (function () {
   function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
   const EN = { 'حواله خروجی': 'OUTBOUND', 'حواله ورودی': 'INBOUND', 'بارگیری': 'LOADING', 'حواله‌های ثبت‌شده': 'ARCHIVE', 'موجودی': 'STOCK', 'گزارش روزانه': 'DAILY' };
-  const NEON = { 'حواله خروجی': '#E3C88F', 'حواله ورودی': '#8CF3BF', 'بارگیری': '#E3C88F', 'حواله‌های ثبت‌شده': '#E3C88F', 'موجودی': '#E3C88F', 'گزارش روزانه': '#E3C88F' };
+  /* رنگ‌های نئونی قدیمی حذف شد — پالت واحد */
   const SUBS = { 'حواله خروجی': 'ثبت خروج کالا', 'حواله ورودی': 'خرید از شرکت / دستی', 'بارگیری': 'ماندهٔ بار امروز', 'حواله‌های ثبت‌شده': 'جستجو و چاپ', 'موجودی': 'متراژ، کارتن، پالت', 'گزارش روزانه': 'خلاصهٔ امروز' };
   const KEY = 'setareh_pager_sound';
   let ctx = null;
@@ -3410,7 +3390,7 @@ window.unitToCartons_ = unitToCartons_;
     const tiles = [...grid.children];
     tiles.forEach(function (t) {
       const lbl = (t.querySelector('.nh-t') || t).textContent.trim();
-      t.style.setProperty('--n', '#E3C88F');
+      t.style.setProperty('--n', 'var(--ds-acc)');
       if (!t.querySelector('.nh-sub')) {
         const sp = document.createElement('span'); sp.className = 'nh-sub'; sp.textContent = SUBS[lbl] || '';
         (t.querySelector('.nh-t') || t).insertAdjacentElement('afterend', sp);
@@ -3551,17 +3531,17 @@ window.unitToCartons_ = unitToCartons_;
   });
 })();
 
-/* --- v5.18.10: چیدمان لوزی‌ها + MFS محو + تپ = MFS بزرگ و ورود + فوتر نسخه/گروه --- */
+/* --- v5.18.10 + گل نگین: چیدمان ۷ لوزی (مرکز + ۶ دور آن) + MFS محو + تپ = MFS بزرگ و ورود + فوتر نسخه/گروه --- */
 (function () {
   function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
   const LAYOUT = [
     { key: 'حواله خروجی', pos: 'c' },
-    { key: 'بارگیری', pos: 'tr' },
-    { key: 'حواله‌های ثبت‌شده', pos: 'tl' },
-    { key: 'موجودی', pos: 'br' },
-    { key: 'گزارش روزانه', pos: 'bl' },
-    { key: 'حواله ورودی', pos: 'st' },
-    { key: 'منو', pos: 'sb' },
+    { key: 'بارگیری', pos: 'g1' },
+    { key: 'موجودی', pos: 'g2' },
+    { key: 'گزارش روزانه', pos: 'g3' },
+    { key: 'منو', pos: 'g4' },
+    { key: 'حواله ورودی', pos: 'g5' },
+    { key: 'حواله‌های ثبت‌شده', pos: 'g6' },
   ];
   function findAction(key) {
     const tiles = [...document.querySelectorAll('#tab-inventory nav.nh .nh-tile, #tab-inventory nav.nh .nh-row, #tab-inventory .nh-tile, #tab-inventory .nh-row')];

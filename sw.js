@@ -20,12 +20,17 @@ const FILES = [
   './viewer.html',
   './share.html',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './lock.js',
+  './screenshots/home-night.png',
+  './screenshots/home-day.png',
+  './vendor/supabase-2.45.4.js',
+  './vendor/591.supabase.js'
 ];
 
 const REQUIRED_FILES = [
   './', './index.html', './styles.css', './app.js', './addons.js', './fonts/vazirmatn.css', './fonts/Vazirmatn-Variable.woff2', './fonts/Vazirmatn-Variable.woff',
-  './scanner.js', './assistant.js', './logo.js', './cloud-config.js',
+  './scanner.js', './assistant.js', './logo.js', './lock.js', './cloud-config.js',
   './lib/health.js', './lib/stock.js', './lib/assistant.js', './manifest.json'
 ];
 const OPTIONAL_FILES = FILES.filter(url => !REQUIRED_FILES.includes(url));
