@@ -12,11 +12,25 @@
     const STORAGE_KEY = 'amin_v4';
     const APP_VERSION = '5.18.28';
     window.APP_VERSION = APP_VERSION;
+    function safeImgSrc_(v, allowLocal) {
+      if (typeof v !== 'string') return '';
+      const s = v.trim();
+      if (!s) return '';
+      if (/^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) {
+        return esc(s.replace(/\s+/g, ''));
+      }
+      if (allowLocal && (s === './amin-emblem.png' || s === './brand-mfs.png')) {
+        return s;
+      }
+      return '';
+    }
+    window.safeImgSrc_ = safeImgSrc_;
+    window.safeImg = v => safeImgSrc_(v);
     // Logo (embedded for offline PDF/print)
-    let LOGO_DATA = window.LOGO_DATA || "";
+    let LOGO_DATA = safeImgSrc_(window.LOGO_DATA, true) ? window.LOGO_DATA : "";
     const LOGO_HAFEZ = window.LOGO_HAFEZ || "";
     let __wbLogoImg = null;
-    try { if (LOGO_DATA) { __wbLogoImg = new Image(); __wbLogoImg.src = LOGO_DATA; } } catch (e) {}
+    try { const sLogo = safeImgSrc_(LOGO_DATA, true); if (sLogo) { __wbLogoImg = new Image(); __wbLogoImg.src = sLogo; } } catch (e) {}
 
     const DEFAULT_SETTINGS = {
       mapLink: '',
@@ -1174,6 +1188,19 @@
       if (el && label) label.textContent = el.value ? faDate(el.value) : '';
     }
 
+    function normCode_(s) {
+      return String(s == null ? '' : (typeof toEnNum === 'function' ? toEnNum(s) : s))
+        .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\s+/g, ' ').trim().toUpperCase();
+    }
+    function normGrade_(s) {
+      return String(s == null ? '' : (typeof toEnNum === 'function' ? toEnNum(s) : s))
+        .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/^\s*درجه\s*/i, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+    function normDocNo_(s) {
+      return String(s == null ? '' : (typeof toEnNum === 'function' ? toEnNum(s) : s))
+        .replace(/[يی]/g, 'ی').replace(/ك/g, 'ک').replace(/\s+/g, '').trim().toUpperCase();
+    }
+
     function saveIncoming() {
       const no = (document.getElementById('inNo')?.value || '').trim();
       const date = document.getElementById('inDate')?.value || todayISO();
@@ -1182,9 +1209,9 @@
       const driverIn = (document.getElementById('inDriver')?.value || '').trim();
       const editingId = window.__editingIncomingId || null;
       const priorReceipt = editingId && (state.incomings || []).find(r => r.id === editingId);
-      const lines = [], stagedItems = [], stockDeltas = new Map(), stagedByGrade = new Map();
+      const lines = [], stagedItems = [], stockDeltas = new Map(), stagedByGrade = new Map(), pendingRateUpdates = new Map();
       let hasError = false;
-      const stagedKey = (code, grade) => String(code) + '\u0000' + String(grade || '');
+      const stagedKey = (code, grade) => normCode_(code) + '\u0000' + normGrade_(grade);
 
       document.querySelectorAll('#inItems .item-row').forEach(row => {
         if (hasError) return;
@@ -1201,20 +1228,26 @@
           let item = state.items.find(i => i.id === existingId);
           if (!item) { toast('کالای انتخاب‌شده دیگر در موجودی وجود ندارد'); hasError = true; return; }
           const wantGrade = (row.querySelector('.in-grade')?.value || '').trim();
-          if (wantGrade && wantGrade !== String(item.grade || '')) {
-            const key = stagedKey(item.code, wantGrade);
-            const gItem = state.items.find(i => i.code === item.code && String(i.grade || '') === wantGrade) || stagedByGrade.get(key);
+          const wantGradeNorm = normGrade_(wantGrade);
+          if (wantGrade && wantGradeNorm !== normGrade_(item.grade)) {
+            const key = stagedKey(normCode_(item.code), wantGradeNorm);
+            const gItem = state.items.find(i => normCode_(i.code) === normCode_(item.code) && normGrade_(i.grade) === wantGradeNorm) || stagedByGrade.get(key);
             if (gItem) { item = gItem; }
             else {
-              const created = Object.assign({}, item, { id: uid(), grade: wantGrade, stockM2: 0 });
+              const created = Object.assign({}, item, { id: uid(), grade: wantGrade, stockM2: 0, archived: false });
               created.cellStock = {};
               delete created._lastTotal;
+              delete created.archiveType;
+              delete created.manualUnarchived;
               stagedItems.push(created); stagedByGrade.set(key, created); item = created;
             }
           }
           const enteredRate = parseFloat(toEnNum(row.querySelector('.in-m2c')?.value || ''));
           const rate = Number.isFinite(enteredRate) && enteredRate > 0 ? enteredRate : Number(item.m2PerCarton);
           if (!Number.isFinite(rate) || rate <= 0) { toast('متراژ هر کارتن برای «' + item.name + '» باید بیشتر از صفر باشد'); hasError = true; return; }
+          if (!priorReceipt && Number.isFinite(enteredRate) && enteredRate > 0 && Math.abs(enteredRate - Number(item.m2PerCarton || 0)) > 1e-6) {
+            pendingRateUpdates.set(item.id, { rate: enteredRate, onlyIfEmpty: (Number(item.stockM2) || 0) > 0.0001 });
+          }
           const m2 = +(cartons * rate).toFixed(4);
           stockDeltas.set(item.id, (stockDeltas.get(item.id) || 0) + m2);
           let originalLine = null;
@@ -1252,7 +1285,8 @@
             return;
           }
           const key = stagedKey(code, grade);
-          const duplicate = state.items.find(i => i.code === code && String(i.grade || '') === grade);
+          const codeNorm = normCode_(code), gradeNorm = normGrade_(grade);
+          const duplicate = state.items.find(i => normCode_(i.code) === codeNorm && normGrade_(i.grade) === gradeNorm);
           if (duplicate) { toast('این کد و گرید از قبل در موجودی است؛ کالا را از فهرست انتخاب کنید'); hasError = true; return; }
           let newItem = stagedByGrade.get(key);
           if (newItem && (Number(newItem.m2PerCarton) !== m2c || String(newItem.name) !== name || String(newItem.size || '') !== size)) {
@@ -1276,10 +1310,9 @@
       });
 
       if (hasError) return;
-      if (!lines.length) { toast('حداقل یک ردیف کالا وارد کنید'); return; }
+      if (!lines.length) { toast('حداقل یک ردیف کالا وارد کنید'); return false; }
 
-      // Apply a single net stock delta. On edits the old receipt's historical area is reversed,
-      // then the replacement is applied atomically; no intermediate duplicate receipt is saved.
+      // Apply a single net stock delta. Validate EVERYTHING before mutating state.items!
       const oldDeltas = new Map();
       (priorReceipt && priorReceipt.items || []).forEach(line => {
         const item = (state.items || []).find(i => i.id === line.itemId);
@@ -1292,16 +1325,27 @@
         const item = state.items.find(i => i.id === itemId);
         if ((Number(item.stockM2) || 0) + 0.0001 < oldM2) { toast('ویرایش رد شد؛ موجودی فعلی کمتر از رسید قبلی است'); return false; }
       }
-      state.items.push(...stagedItems);
       const netDeltas = new Map(stockDeltas);
       oldDeltas.forEach((amount, id) => netDeltas.set(id, (netDeltas.get(id) || 0) - amount));
+      const lookupItem_ = id => state.items.find(i => i.id === id) || stagedItems.find(i => i.id === id);
       for (const [itemId, delta] of netDeltas) {
-        const item = state.items.find(i => i.id === itemId);
+        const item = lookupItem_(itemId);
         if (!item || (Number(item.stockM2) || 0) + delta < -0.0001) { toast('ویرایش رد شد؛ موجودی کالا کافی نیست'); return false; }
       }
+      state.items.push(...stagedItems);
       netDeltas.forEach((delta, itemId) => {
         const item = state.items.find(i => i.id === itemId);
         if (item) item.stockM2 = +Math.max(0, (Number(item.stockM2) || 0) + delta).toFixed(4);
+      });
+      pendingRateUpdates.forEach((upd, itemId) => {
+        const item = state.items.find(i => i.id === itemId);
+        if (!item || !upd || !Number.isFinite(upd.rate) || upd.rate <= 0) return;
+        if (!upd.onlyIfEmpty) { item.m2PerCarton = upd.rate; return; }
+        // اگر موجودی قبلی صفر شده یا دقیقاً بر اساس تعداد کارتن بوده، نرخ کارتن هم به‌روز می‌شود
+        const cartonsSum = lines.filter(l => l.itemId === itemId).reduce((s, l) => s + (Number(l.cartons) || 0), 0);
+        if (cartonsSum > 0 && Math.abs((Number(item.stockM2) || 0) - cartonsSum * upd.rate) < 0.05) {
+          item.m2PerCarton = upd.rate;
+        }
       });
 
       const extra = window.__incomingExtra || {};
@@ -1577,7 +1621,7 @@
       const wbDate = document.getElementById('wbDate').value;
       const wbDateShamsi = document.getElementById('wbDateShamsi')?.value || '';
       if (!wbDate || (wbDateShamsi && jalaliToIso_(wbDateShamsi) !== wbDate)) { toast('تاریخ حواله را با تاریخ شمسی معتبر وارد کنید'); return; }
-      if (state.waybills.some(w => w.no === no)) { toast('شماره حواله تکراری است'); return; }
+      if (state.waybills.some(w => normDocNo_(w.no) === normDocNo_(no))) { toast('شماره حواله تکراری است'); return; }
 
       const lines = [];
       const requiredM2ByItem = new Map();
@@ -1958,7 +2002,7 @@
           ' | بارگیری‌شده: ' + fmtC(t.totalLoaded) +
           ' | مانده: ' + fmtC(t.remain) +
           ' | وزن: ' + faNum(t.totalWgt) + ' کیلو</div>' +
-          (wb.photo ? '<img class="photo-thumb" src="' + esc(wb.photo) + '" onclick="window.open(this.src)" />' : '') +
+          (safeImgSrc_(wb.photo) ? '<img class="photo-thumb" src="' + safeImgSrc_(wb.photo) + '" onclick="window.open(this.src)" />' : '') +
           '<div class="row" style="margin-top:8px;gap:4px;align-items:center">' +
           '<button class="btn btn-outline btn-sm" onclick="printReceipt(\'' + wbIdAttr + '\')">چاپ رسید</button>' +
           '<button class="btn btn-outline btn-sm" onclick="shareWaybillImage(\'' + wbIdAttr + '\')">🖼 تصویر رسید</button>' +
@@ -2001,6 +2045,7 @@
       }
       const b = document.getElementById('themeBtn');
       if (b) b.textContent = dark ? 'حالت روز' : 'حالت شب';
+      if (typeof window.syncDnToggle_ === 'function') window.syncDnToggle_();
       if (typeof applyThemeParts === 'function') applyThemeParts();
       if (typeof loadThemePartsToForm === 'function') loadThemePartsToForm();
     }
@@ -2310,9 +2355,10 @@
       printHtmlNow(html);
     }
     function footLogoHtml() {
-      if (!state.settings.footLogo) return '';
+      const src = safeImgSrc_(state.settings.footLogo);
+      if (!src) return '';
       const op = Math.max(0.05, Math.min(0.6, (Number(state.settings.footOpacity) || 15) / 100));
-      return '<div style="text-align:center;margin-top:26px"><img src="' + state.settings.footLogo + '" style="width:' + (Number(state.settings.footSize) || 55) + '%;opacity:' + op + '" /></div>';
+      return '<div style="text-align:center;margin-top:26px"><img src="' + src + '" style="width:' + (Number(state.settings.footSize) || 55) + '%;opacity:' + op + '" /></div>';
     }
     function saveFootLogo(input) {
       const f = input.files && input.files[0];
@@ -2785,7 +2831,8 @@
         '<div class="stat"><div class="val">' + faNum(list.length, 0) + '</div><div class="lbl">ردیف</div></div>' +
         '<div class="stat"><div class="val">' + faNum(totalM2) + '</div><div class="lbl">متر مربع</div></div>';
 
-      const logos = '<div style="width:64px;flex-shrink:0;text-align:center"><img src="' + LOGO_DATA + '" style="width:64px;height:auto;display:block" alt="امین" /></div>';
+      const safeLogo = safeImgSrc_(LOGO_DATA, true);
+      const logos = safeLogo ? '<div style="width:64px;flex-shrink:0;text-align:center"><img src="' + safeLogo + '" style="width:64px;height:auto;display:block" alt="امین" /></div>' : '';
       const logos2 = '';
       const reportHeader =
         '<div style="background:#000000;color:#fff;padding:12px 14px;border-radius:10px;margin-bottom:12px;border-bottom:3px solid #7E7E7E;display:flex;align-items:center;justify-content:space-between;gap:8px">' +
@@ -2836,7 +2883,8 @@
       });
       if (!list.length) html += '<p style="text-align:center">کالایی پیدا نشد</p>';
       html += '</div></div>';
-      const prepWho = state.settings.prepSig ? '<img src="' + state.settings.prepSig + '" style="height:46px;width:auto;vertical-align:middle" />' : '<b>' + esc(state.settings.preparer || '-') + '</b>';
+      const safePrepSig = safeImgSrc_(state.settings.prepSig);
+      const prepWho = safePrepSig ? '<img src="' + safePrepSig + '" style="height:46px;width:auto;vertical-align:middle" />' : '<b>' + esc(state.settings.preparer || '-') + '</b>';
       const prepLine = '<div style="font-size:12px;margin:6px 2px;display:flex;justify-content:space-between;align-items:center"><span>تنظیم‌کننده: ' + prepWho + '</span><span>ساعت: ' + nowTime() + '</span></div>';
       html = (state.settings.prepPos === 'bottom') ? html + prepLine : prepLine + html;
       html += dayNoteHtml();
@@ -2889,15 +2937,17 @@
         if (!sigPads.warehouse) sigPads.warehouse = initSigPad('sigWarehouse');
         else sigPads.warehouse.clear();
         // restore existing
-        if (wb?.signatures?.customer) {
+        const sCust = safeImgSrc_(wb?.signatures?.customer);
+        if (sCust) {
           const img = new Image();
           img.onload = () => sigPads.customer.ctx.drawImage(img, 0, 0, sigPads.customer.canvas.width / 2, sigPads.customer.canvas.height / 2);
-          img.src = wb.signatures.customer;
+          img.src = sCust;
         }
-        if (wb?.signatures?.warehouse) {
+        const sWh = safeImgSrc_(wb?.signatures?.warehouse);
+        if (sWh) {
           const img = new Image();
           img.onload = () => sigPads.warehouse.ctx.drawImage(img, 0, 0, sigPads.warehouse.canvas.width / 2, sigPads.warehouse.canvas.height / 2);
-          img.src = wb.signatures.warehouse;
+          img.src = sWh;
         }
       }, 100);
     }
@@ -3038,29 +3088,38 @@
       return d.toLocaleDateString(calLocale(), { year: 'numeric', month: 'long', day: 'numeric' });
     }
     function watermarkHtml() { return '<img class="wm" src="./amin-emblem.png" alt="" aria-hidden="true" style="position:absolute;top:46%;left:50%;width:60%;transform:translate(-50%,-50%);opacity:.10;pointer-events:none;z-index:0" />'; }
+    function safeCssColor_(v, fallback) {
+      const s = String(v || '').trim();
+      return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : fallback;
+    }
     function reportHeaderHtml() {
+      const safeLogo = safeImgSrc_(LOGO_DATA, true);
+      const logoHtml = safeLogo ? '<img src="' + safeLogo + '" style="height:60px;width:60px;object-fit:contain;display:block;margin:0 auto;background:transparent" />' : '';
       return '<div class="lh" style="background:' + '#000000' + ';color:#fff;border-radius:10px;padding:12px 14px;border-bottom:3px solid #7E7E7E;display:flex;align-items:center;justify-content:space-between;gap:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact">' +
-        '<div style="width:24%;text-align:center"><img src="' + LOGO_DATA + '" style="height:60px;width:60px;object-fit:contain;display:block;margin:0 auto;background:transparent" /></div>' +
+        '<div style="width:24%;text-align:center">' + logoHtml + '</div>' +
         '<div style="flex:1;text-align:center"><div style="font-size:17px;font-weight:700;color:#989898">' + esc((state.settings.headerMain || 'انبار کاشی امین میبد')) + '</div>' +
           '<div style="font-size:11px;color:#989898;margin-top:4px">' + esc((state.settings.headerSub || 'استان یزد (خالقیه)')) + '</div></div>' +
-        '<div style="width:24%;text-align:center;font-size:11px;line-height:1.8;color:' + (state.settings.dailyColor || '#989898') + '"><div>تاریخ: ' + esc(state.settings.dailyDate || dateTextOf(null)) + '</div><div>ساعت: ' + esc(state.settings.dailyTime || nowTime()) + '</div></div>' +
+        '<div style="width:24%;text-align:center;font-size:11px;line-height:1.8;color:' + safeCssColor_(state.settings.dailyColor, '#989898') + '"><div>تاریخ: ' + esc(state.settings.dailyDate || dateTextOf(null)) + '</div><div>ساعت: ' + esc(state.settings.dailyTime || nowTime()) + '</div></div>' +
       '</div>';
     }
     function receiptHeaderHtml(title, dateIso, dateLabel, timeStr, showDT) {
       const t = timeStr || nowTime();
+      const safeLogo = safeImgSrc_(LOGO_DATA, true);
+      const logoHtml = safeLogo ? '<img src="' + safeLogo + '" style="height:58px;width:58px;object-fit:contain;display:block;margin:0 auto;background:transparent" />' : '';
       const right = showDT === false ? '<div style="width:26%"></div>' :
-        '<div style="width:26%;text-align:center;font-size:11px;line-height:1.8;color:#989898"><div>' + dateLabel + ': ' + dateTextOf(dateIso) + '</div><div>ساعت: ' + t + '</div></div>';
+        '<div style="width:26%;text-align:center;font-size:11px;line-height:1.8;color:#989898"><div>' + esc(dateLabel) + ': ' + dateTextOf(dateIso) + '</div><div>ساعت: ' + esc(t) + '</div></div>';
       return '<div class="lh" style="background:' + '#000000' + ';border-radius:10px;padding:12px 14px;border-bottom:3px solid #7E7E7E;display:flex;align-items:center;justify-content:space-between;gap:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact">' +
-        '<div style="width:26%;text-align:center"><img src="' + LOGO_DATA + '" style="height:58px;width:58px;object-fit:contain;display:block;margin:0 auto;background:transparent" /></div>' +
-        '<div style="flex:1;text-align:center"><div style="font-size:19px;font-weight:700;color:#989898">' + title + '</div>' +
+        '<div style="width:26%;text-align:center">' + logoHtml + '</div>' +
+        '<div style="flex:1;text-align:center"><div style="font-size:19px;font-weight:700;color:#989898">' + esc(title) + '</div>' +
           '<div style="font-size:11px;color:var(--muted);letter-spacing:1px;margin-top:3px">' + esc(state.settings.letterSub || 'Yazd Warehouse') + '</div></div>' +
         right +
       '</div>';
     }
     function sigBlock(label, src, name) {
-      return '<div style="flex:1;text-align:center"><div style="font-weight:700;font-size:12px">' + label + '</div>' +
+      const safeSrc = safeImgSrc_(src);
+      return '<div style="flex:1;text-align:center"><div style="font-weight:700;font-size:12px">' + esc(label) + '</div>' +
         (name ? '<div style="font-size:11px;color:#373737;margin-top:2px">' + esc(name) + '</div>' : '') +
-        '<div style="height:60px;display:flex;align-items:center;justify-content:center">' + (src ? '<img src="' + src + '" style="max-height:60px;max-width:100%' + (window.sigJitterStyle_ ? window.sigJitterStyle_() : '') + '" />' : '') + '</div>' +
+        '<div style="height:60px;display:flex;align-items:center;justify-content:center">' + (safeSrc ? '<img src="' + safeSrc + '" style="max-height:60px;max-width:100%' + (window.sigJitterStyle_ ? window.sigJitterStyle_() : '') + '" />' : '') + '</div>' +
         '<div style="border-top:1px solid #7E7E7E;margin-top:4px;padding-top:3px;font-size:10px;color:#373737">امضا و تاریخ</div></div>';
     }
     // ===== v2.6: بارگیری‌ها (هر ماشین با راننده، پلاک، اقلام و امضای خودش) در برگه‌ی چاپی و PDF =====
@@ -3074,13 +3133,14 @@
           return esc(it.name || '') + ' (' + esc(it.size || '') + ') × ' + fmtC(l.cartons) + ' کارتن';
         }).join('<br>');
         const total = (t.lines || []).reduce((s, l) => s + (Number(l.cartons) || 0), 0);
+        const tSig = safeImgSrc_(t.sig);
         return '<tr><td style="' + td + '">' + faNum(i + 1, 0) + '</td>' +
           '<td style="' + td + '">' + esc(t.date || '') + ' ' + esc(t.time || '') + '</td>' +
           '<td style="' + td + '">' + esc(t.driver || '—') + '<br><span style="font-size:10px">' + esc(t.phone || '') + '</span></td>' +
           '<td style="' + td + '">' + esc(t.vehicle || '—') + '</td>' +
           '<td style="' + td + ';text-align:right">' + items + '</td>' +
           '<td style="' + td + '">' + faNum(total, 0) + '</td>' +
-          '<td style="' + td + '">' + (t.sig ? '<img src="' + t.sig + '" style="height:44px;max-width:120px">' + (t.driver ? '<div style="font-size:9px;color:#373737;margin-top:1px">' + esc(t.driver) + '</div>' : '') : '—') + '</td></tr>';
+          '<td style="' + td + '">' + (tSig ? '<img src="' + tSig + '" style="height:44px;max-width:120px">' + (t.driver ? '<div style="font-size:9px;color:#373737;margin-top:1px">' + esc(t.driver) + '</div>' : '') : '—') + '</td></tr>';
       }).join('');
       const totalCartons = (wb.items || []).reduce((s, l) => s + (Number(l.cartons) || 0), 0);
       const loaded = (wb.items || []).reduce((s, l) => s + (Number(l.loaded) || 0), 0);
@@ -3243,8 +3303,9 @@
         g.textAlign = 'left';
         g.fillText('تاریخ: ' + dateTextOf(wb.date) + (wb.time ? ' · ساعت ' + String(wb.time) : ''), PAD, y);
         y += 32;
+        const custPhoneStr = wb.phone || wb.customerTel || '';
         g.textAlign = 'right';
-        g.fillText('مشتری: ' + ellip(wb.customer || '-', 300) + (wb.city ? ' · ' + String(wb.city) : ''), W - PAD, y);
+        g.fillText('مشتری: ' + ellip(wb.customer || '-', 300) + (custPhoneStr ? ' · ' + String(custPhoneStr) : '') + (wb.city ? ' · ' + String(wb.city) : ''), W - PAD, y);
         g.textAlign = 'left';
         g.fillText('تنظیم: ' + ellip(wb.preparer || state.settings.preparer || '-', 220), PAD, y);
         y += 38;
@@ -3280,69 +3341,97 @@
         });
         if (!labelDrawn) { g.textAlign = 'right'; g.fillText('جمع', W - PAD - 8, y + 21); }
         y += 40 + 18;
-        // راننده و توضیحات
+        // راننده و توضیحات (تلفن راننده هرگز با تلفن مشتری قاطی نمی‌شود)
+        const drvName = wb.driverName || wb.driver || '';
+        const drvPhone = wb.driverPhone || wb.driverTel || '';
+        const drvMachine = String(wb.driverInfo || wb.driverMachine || wb.machine || '').replace(/\n/g, ' · ');
         setFont(13, false); g.fillStyle = '#111111';
-        if (wb.driverName || wb.driver || wb.driverPhone || wb.phone) {
+        if (drvName || drvPhone || drvMachine) {
           g.textAlign = 'right';
-          g.fillText('راننده: ' + ellip(wb.driverName || wb.driver || '-', 200) + ((wb.driverPhone || wb.phone) ? ' · تلفن: ' + String(wb.driverPhone || wb.phone) : ''), W - PAD, y);
+          g.fillText('راننده: ' + ellip(drvName || '-', 200) + (drvPhone ? ' · تلفن: ' + String(drvPhone) : ''), W - PAD, y);
           g.textAlign = 'left';
-          g.fillText('ماشین: ' + ellip(wb.driverMachine || wb.machine || '-', 170), PAD, y);
+          g.fillText('ماشین: ' + ellip(drvMachine || '-', 180), PAD, y);
           y += 30;
         }
         if (wb.notes) { g.textAlign = 'right'; g.fillStyle = '#444444'; g.fillText('توضیح: ' + ellip(wb.notes, innerW), W - PAD, y); y += 28; }
-        // بلوک امضا
-        y += 24;
-        g.fillStyle = '#111111'; setFont(13, true); g.textAlign = 'center';
-        g.fillText('مسئول انبار', W * 0.72, y);
-        g.fillText('تحویل‌گیرنده', W * 0.28, y);
-        setFont(11, false); g.fillStyle = '#555555';
-        g.fillText(ellip(state.settings.manager || state.settings.stockSig || '', 220), W * 0.72, y + 22);
-        y += 54;
-        g.strokeStyle = '#7E7E7E'; g.lineWidth = 1;
-        line(W * 0.72 - 110, y, W * 0.72 + 110, y);
-        line(W * 0.28 - 110, y, W * 0.28 + 110, y);
-        setFont(10, false); g.fillStyle = '#555555';
-        g.fillText('امضا و تاریخ', W * 0.72, y + 16);
-        g.fillText('امضا و تاریخ', W * 0.28, y + 16);
-        y += 44;
-        // پاورقی
-        g.fillStyle = '#8A857B'; setFont(10.5, false); g.textAlign = 'center';
-        g.fillText('ساخته‌شده در انبار امین · ' + dateTextOf(todayISO()) + ' · نسخه ' + APP_VERSION, W / 2, y);
-        y += PAD;
-        // برش به اندازهٔ نهایی
-        const out = document.createElement('canvas');
-        out.width = W; out.height = Math.max(400, Math.ceil(y));
-        const og = out.getContext('2d');
-        og.fillStyle = '#FFFFFF'; og.fillRect(0, 0, out.width, out.height);
-        og.drawImage(cv, 0, 0);
-        const fname = 'reside-' + String(wb.no || 'amin').replace(/[^\w\d-]+/g, '_') + '.png';
-        const fallbackSave = (href, isUrl) => {
+        const stockSigSrc = safeImgSrc_(state.settings.stockSig);
+        const custSigSrc = safeImgSrc_((wb.signatures && wb.signatures.customer) || wb.signCustomer || state.settings.custSig);
+        const drawSigs = (stockImg, custImg) => {
+          // بلوک امضا
+          y += 24;
+          g.fillStyle = '#111111'; setFont(13, true); g.textAlign = 'center';
+          g.fillText('مسئول انبار', W * 0.72, y);
+          g.fillText('تحویل‌گیرنده (مشتری)', W * 0.28, y);
+          setFont(11, false); g.fillStyle = '#555555';
+          if (state.settings.manager) g.fillText(ellip(state.settings.manager, 220), W * 0.72, y + 22);
+          y += 32;
+          if (stockImg && stockImg.naturalWidth > 0) {
+            const sh = 54, sw = Math.min(180, (stockImg.naturalWidth / Math.max(1, stockImg.naturalHeight)) * sh);
+            try { g.drawImage(stockImg, W * 0.72 - sw / 2, y, sw, sh); } catch (e) {}
+          }
+          if (custImg && custImg.naturalWidth > 0) {
+            const ch = 54, cw = Math.min(180, (custImg.naturalWidth / Math.max(1, custImg.naturalHeight)) * ch);
+            try { g.drawImage(custImg, W * 0.28 - cw / 2, y, cw, ch); } catch (e) {}
+          }
+          y += 48;
+          g.strokeStyle = '#7E7E7E'; g.lineWidth = 1;
+          line(W * 0.72 - 110, y, W * 0.72 + 110, y);
+          line(W * 0.28 - 110, y, W * 0.28 + 110, y);
+          setFont(10, false); g.fillStyle = '#555555';
+          g.fillText('امضا و تاریخ', W * 0.72, y + 16);
+          g.fillText('امضا و تاریخ', W * 0.28, y + 16);
+          y += 44;
+          // پاورقی
+          g.fillStyle = '#8A857B'; setFont(10.5, false); g.textAlign = 'center';
+          g.fillText('ساخته‌شده در انبار امین · ' + dateTextOf(todayISO()) + ' · نسخه ' + APP_VERSION, W / 2, y);
+          y += PAD;
+          // برش به اندازهٔ نهایی
+          const out = document.createElement('canvas');
+          out.width = W; out.height = Math.max(400, Math.ceil(y));
+          const og = out.getContext('2d');
+          og.fillStyle = '#FFFFFF'; og.fillRect(0, 0, out.width, out.height);
+          og.drawImage(cv, 0, 0);
+          const fname = 'reside-' + String(wb.no || 'amin').replace(/[^\w\d-]+/g, '_') + '.png';
+          const fallbackSave = (href, isUrl) => {
+            try {
+              const a = document.createElement('a');
+              a.href = isUrl ? href : URL.createObjectURL(href);
+              a.download = fname;
+              document.body.appendChild(a); a.click(); a.remove();
+              if (!isUrl) setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 4000);
+              toast('تصویر رسید ذخیره شد');
+            } catch (e) { toast('ذخیرهٔ تصویر ممکن نشد'); }
+          };
+          const deliver = (blob, isUrl) => {
+            let file = null;
+            try { if (!isUrl && window.File) file = new File([blob], fname, { type: 'image/png' }); } catch (e) {}
+            try {
+              if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+                navigator.share({ files: [file], title: 'رسید حواله ' + String(wb.no || '') }).then(() => {}, (e) => { if (!e || e.name !== 'AbortError') fallbackSave(blob, isUrl); });
+                return;
+              }
+            } catch (e) {}
+            fallbackSave(blob, isUrl);
+          };
           try {
-            const a = document.createElement('a');
-            a.href = isUrl ? href : URL.createObjectURL(href);
-            a.download = fname;
-            document.body.appendChild(a); a.click(); a.remove();
-            if (!isUrl) setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 4000);
-            toast('تصویر رسید ذخیره شد');
-          } catch (e) { toast('ذخیرهٔ تصویر ممکن نشد'); }
+            if (out.toBlob) out.toBlob(b => { if (b) deliver(b, false); else deliver(out.toDataURL('image/png'), true); }, 'image/png');
+            else deliver(out.toDataURL('image/png'), true);
+          } catch (e) {
+            try { deliver(out.toDataURL('image/png'), true); } catch (e2) { toast('ساخت تصویر ممکن نشد'); }
+          }
         };
-        const deliver = (blob, isUrl) => {
-          let file = null;
-          try { if (!isUrl && window.File) file = new File([blob], fname, { type: 'image/png' }); } catch (e) {}
+        const loadSigImg_ = src => new Promise(resolve => {
+          if (!src) return resolve(null);
           try {
-            if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
-              navigator.share({ files: [file], title: 'رسید حواله ' + String(wb.no || '') }).then(() => {}, (e) => { if (!e || e.name !== 'AbortError') fallbackSave(blob, isUrl); });
-              return;
-            }
-          } catch (e) {}
-          fallbackSave(blob, isUrl);
-        };
-        try {
-          if (out.toBlob) out.toBlob(b => { if (b) deliver(b, false); else deliver(out.toDataURL('image/png'), true); }, 'image/png');
-          else deliver(out.toDataURL('image/png'), true);
-        } catch (e) {
-          try { deliver(out.toDataURL('image/png'), true); } catch (e2) { toast('ساخت تصویر ممکن نشد'); }
-        }
+            const im = new Image();
+            im.onload = () => resolve(im);
+            im.onerror = () => resolve(null);
+            im.src = src;
+          } catch (e) { resolve(null); }
+        });
+        Promise.all([loadSigImg_(stockSigSrc), loadSigImg_(custSigSrc)])
+          .then(([sImg, cImg]) => drawSigs(sImg, cImg))
+          .catch(() => drawSigs(null, null));
       } catch (e) { toast('ساخت تصویر رسید ممکن نشد'); }
     }
     window.shareWaybillImage = shareWaybillImage;
@@ -3385,7 +3474,7 @@
         if ((w.items || []).some(historicalM2Missing_)) missingHistorical = true;
         if (w.kind === 'return') { (w.items || []).forEach(l => { const it = itemOf_(l.itemId) || {}; ret += Number(l.cartons) || 0; retM2 += recordedWaybillM2_(l, it); }); return; }
         const isBrk = w.kind === 'breakage';
-        bills++;
+        if (!isBrk) bills++;
         (w.items || []).forEach(l => {
           const it = itemOf_(l.itemId) || {};
           const c = Number(l.cartons) || 0, mm = recordedWaybillM2_(l, it), v = (Number(l.value) > 0 ? Number(l.value) : mm * (Number(it.valuePerM2) || 0));
@@ -3470,7 +3559,7 @@
       localStorage.setItem('themeDark', on ? '1' : '0');
       syncThemeChrome_();
     }
-    function applyStoredTheme() { document.body.classList.toggle('theme-dark', localStorage.getItem('themeDark') !== '0'); document.body.classList.add('emerald'); try { if (state && state.settings) syncThemeChrome_(); } catch (e) {} }
+    function applyStoredTheme() { document.body.classList.toggle('theme-dark', localStorage.getItem('themeDark') !== '0'); document.body.classList.add('emerald'); try { syncThemeChrome_(); } catch (e) {} }
     function locationMapHtml() {
       const groups = {};
       (state.items || []).forEach(i => {
@@ -3582,16 +3671,19 @@
       toast(toneFriendly_() ? 'لحن دوستانه روشن شد 😊' : 'لحن رسمی فعال شد');
     }
     function friendlify_(m) {
-      const s = String(m);
-      if (/ثبت نشد/.test(s)) return 'حواله ثبت نشد. دل خودت رو خنک نکن، یه بار دیگه امتحان کن 🙏';
-      if (/حواله.*ثبت شد/.test(s)) return 'آفرین! حواله ثبت شد، خوشه خو 🎉';
-      if (/برگشتی.*ثبت شد/.test(s)) return 'برگشتی ثبت شد، موجودی هم برگشت 🔄 خوشه خو';
-      if (/امضا/.test(s) && /(گرفته|ذخیره|ثبت)/.test(s)) return 'امضا گرفته شد، حالا ثبتش کن ✍️';
-      if (/ذخیره شد/.test(s)) return 'ذخیره شد، دستت درد نکنه 🙌';
-      if (/منتشر شد/.test(s)) return 'موجودی برای دوستان فرستاده شد 📢 خوشه خو';
-      if (/کپی شد/.test(s)) return 'کپی شد، بفرما 👍';
+      const s = String(m == null ? '' : m);
+      const isErr = /(ناموفق|خطا|نشد)/.test(s);
+      if (/ثبت نشد/.test(s)) return s + ' — دوباره بررسی و امتحان کن 🙏';
+      if (/(ناموفق|خطا)/.test(s)) return 'یه مشکلی خورد: ' + s;
       if (/حواله تکراری آماده شد/.test(s)) return 'حواله‌ی تکراری آماده‌ست؛ فقط شماره‌اش رو بزن 😉';
-      if (/(ناموفق|خطا)/.test(s)) return 'یه مشکلی خورد... دل خودت رو نگیر، ببینیم چی شده: ' + s;
+      if (!isErr) {
+        if (/حواله.*ثبت شد/.test(s)) return 'آفرین! ' + s + ' 🎉';
+        if (/برگشتی.*ثبت شد/.test(s)) return s + ' 🔄 خوشه خو';
+        if (/امضا/.test(s) && /(گرفته|ذخیره|ثبت)/.test(s)) return s + ' ✍️';
+        if (/منتشر شد/.test(s)) return s + ' 📢 خوشه خو';
+        if (/کپی شد/.test(s)) return s + ' 👍';
+        if (/ذخیره شد/.test(s)) return s + ' 🙌';
+      }
       return s;
     }
     const __toastTone = toast;
@@ -3609,12 +3701,12 @@
     function voiceCfg_() { try { return JSON.parse(localStorage.getItem('voiceMsgs') || '{}'); } catch (e) { return {}; } }
     function saveVoiceCfg_(c) { localStorage.setItem('voiceMsgs', JSON.stringify(c)); }
     function eventOf_(m) {
-      const s = String(m);
+      const s = String(m == null ? '' : m);
+      if (/(ناموفق|خطا|نشد)/.test(s)) return 'err';
       if (/امضا/.test(s) && /(گرفته|ذخیره|ثبت)/.test(s)) return 'sig';
       if (/حواله.*ثبت شد/.test(s)) return 'ok';
       if (/برگشتی.*ثبت شد/.test(s)) return 'ret';
       if (/ذخیره شد/.test(s)) return 'saved';
-      if (/(ناموفق|خطا|ثبت نشد)/.test(s)) return 'err';
       return null;
     }
     function speakFa_(text) {
@@ -3671,57 +3763,125 @@
 
 
     // ===== PDF داخل برنامه (بدون کتابخانه‌ی خارجی) =====
+    async function inlineLocalImages_(rootEl) {
+      if (!rootEl || !rootEl.querySelectorAll) return;
+      const imgs = Array.from(rootEl.querySelectorAll('img'));
+      for (const im of imgs) {
+        const src = String(im.getAttribute('src') || '').trim();
+        if (!src) continue;
+        if (src.startsWith('data:image/')) continue;
+        if (/^\.?\/(?:amin-emblem\.png|brand-mfs\.png)$/.test(src)) {
+          try {
+            const resp = await fetch(src);
+            if (resp && resp.ok) {
+              const blob = await resp.blob();
+              const dataUrl = await new Promise((res, rej) => {
+                const fr = new FileReader();
+                fr.onload = () => res(String(fr.result || ''));
+                fr.onerror = () => rej(new Error('img'));
+                fr.readAsDataURL(blob);
+              });
+              if (dataUrl.startsWith('data:image/')) { im.setAttribute('src', dataUrl); continue; }
+            }
+          } catch (e) {}
+        }
+        // تصاویر نسبی/خارجی حل‌نشده را حذف می‌کنیم تا canvas آلوده (tainted) نشود
+        im.removeAttribute('src');
+      }
+    }
     async function renderHtmlToJpeg_(html) {
       const W = 794;
+      const isLightDoc = /wb-paper|background\s*:\s*#fff(?:fff)?\b/i.test(String(html || ''));
+      const bgColor = isLightDoc ? '#FFFFFF' : '#000000';
+      const fgColor = isLightDoc ? '#111111' : '#EEF1EE';
       const host = document.createElement('div');
-      host.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + W + 'px;background:#000000;color:#EEF1EE;direction:rtl;';
+      host.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + W + 'px;background:' + bgColor + ';color:' + fgColor + ';direction:rtl;';
       host.innerHTML = html; document.body.appendChild(host);
       await new Promise(r => setTimeout(r, 120));
       const H = Math.max(200, Math.ceil(host.scrollHeight)); document.body.removeChild(host);
       const parsed = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html').body.firstElementChild;
-      parsed.classList.add('pdf-dark-root');
-      const darkStyle = document.createElement('style');
-      darkStyle.textContent = '.pdf-dark-root,.pdf-dark-root *{background-color:#000000!important;color:#EEF1EE!important;border-color:#121212!important}.pdf-dark-root th{background:#191919!important;color:#B8B4AB!important}.pdf-dark-root .lh,.pdf-dark-root .lh *{background-color:#000000!important;color:#989898!important}.pdf-dark-root .lh{border-radius:0!important;border-bottom:2px solid #7E7E7E!important}.pdf-dark-root img{background:transparent!important}';
-      parsed.insertBefore(darkStyle, parsed.firstChild);
+      if (!parsed) throw new Error('محتوای سند خالی است');
+      await inlineLocalImages_(parsed);
+      const styleEl = document.createElement('style');
+      if (isLightDoc) {
+        styleEl.textContent = '.pdf-light-root{background:#FFFFFF!important;color:#111111!important}.pdf-light-root img{background:transparent!important}.pdf-light-root .lh{color:#E5E7EB!important}.pdf-light-root .wb-paper{background:#FFFFFF!important;color:#111111!important}';
+        parsed.insertBefore(styleEl, parsed.firstChild);
+      } else {
+        parsed.classList.add('pdf-dark-root');
+        styleEl.textContent = '.pdf-dark-root,.pdf-dark-root *{background-color:#000000!important;color:#EEF1EE!important;border-color:#121212!important}.pdf-dark-root th{background:#191919!important;color:#B8B4AB!important}.pdf-dark-root .lh,.pdf-dark-root .lh *{background-color:#000000!important;color:#989898!important}.pdf-dark-root .lh{border-radius:0!important;border-bottom:2px solid #7E7E7E!important}.pdf-dark-root img{background:transparent!important}';
+        parsed.insertBefore(styleEl, parsed.firstChild);
+      }
       const inner = new XMLSerializer().serializeToString(parsed);
-      const xhtml = '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + W + 'px;height:' + H + 'px;background:#000000;direction:rtl;font-family:Vazirmatn,Tahoma,Arial,sans-serif;color:#EEF1EE;">' + inner + '</div>';
+      const xhtml = '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + W + 'px;height:' + H + 'px;background:' + bgColor + ';direction:rtl;font-family:Vazirmatn,Tahoma,Arial,sans-serif;color:' + fgColor + ';">' + inner + '</div>';
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"><foreignObject x="0" y="0" width="' + W + '" height="' + H + '">' + xhtml + '</foreignObject></svg>';
       const img = new Image();
       await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('رندر گزارش ناموفق بود')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
       const S = 2, cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
-      const ctx = cv.getContext('2d'); ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, cv.width, cv.height);
+      const ctx = cv.getContext('2d'); ctx.fillStyle = bgColor; ctx.fillRect(0, 0, cv.width, cv.height);
       ctx.scale(S, S); ctx.drawImage(img, 0, 0, W, H);
       const jpeg = await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('تبدیل تصویر ناموفق بود')), 'image/jpeg', 0.92));
-      return { bytes: new Uint8Array(await jpeg.arrayBuffer()), pw: cv.width, ph: cv.height, W: W, H: H };
+      return { bytes: new Uint8Array(await jpeg.arrayBuffer()), pw: cv.width, ph: cv.height, W: W, H: H, canvas: cv, bgColor: bgColor };
     }
-    function buildPdfFromJpeg_(im) {
+    function buildPdfFromJpegPages_(pages) {
+      const list = (pages || []).filter(Boolean);
+      if (!list.length) throw new Error('صفحه‌ای برای PDF نیست');
       const enc = new TextEncoder(), parts = [], offs = [];
       let len = 0;
       const push = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
-      const wpt = (im.W * 0.75).toFixed(2), hpt = (im.H * 0.75).toFixed(2);
-      const content = enc.encode('q ' + wpt + ' 0 0 ' + hpt + ' 0 0 cm /Im0 Do Q');
       push('%PDF-1.4\n');
-      const objs = {
-        1: '<< /Type /Catalog /Pages 2 0 R >>',
-        2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-        3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + wpt + ' ' + hpt + '] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>'
+      const nPages = list.length;
+      // Object IDs: 1=Catalog, 2=Pages, then for each page i (0..nPages-1):
+      // pageObj = 3 + i*3, contentObj = 4 + i*3, imgObj = 5 + i*3
+      const kids = list.map((_, i) => (3 + i * 3) + ' 0 R').join(' ');
+      const totalObjs = 2 + nPages * 3;
+      const writeObj = (id, body) => {
+        offs[id] = len;
+        push(id + ' 0 obj\n' + body + '\nendobj\n');
       };
-      for (let n = 1; n <= 5; n++) {
-        offs[n] = len;
-        if (n === 4) { push('4 0 obj\n<< /Length ' + content.length + ' >>\nstream\n'); push(content); push('\nendstream\nendobj\n'); }
-        else if (n === 5) { push('5 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + im.pw + ' /Height ' + im.ph + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.bytes.length + ' >>\nstream\n'); push(im.bytes); push('\nendstream\nendobj\n'); }
-        else push(n + ' 0 obj\n' + objs[n] + '\nendobj\n');
-      }
+      writeObj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+      writeObj(2, '<< /Type /Pages /Kids [' + kids + '] /Count ' + nPages + ' >>');
+      list.forEach((im, i) => {
+        const pageId = 3 + i * 3, contentId = 4 + i * 3, imgId = 5 + i * 3;
+        const wpt = (im.W * 0.75).toFixed(2), hpt = (im.H * 0.75).toFixed(2);
+        const content = enc.encode('q ' + wpt + ' 0 0 ' + hpt + ' 0 0 cm /Im0 Do Q');
+        writeObj(pageId, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + wpt + ' ' + hpt + '] /Resources << /XObject << /Im0 ' + imgId + ' 0 R >> >> /Contents ' + contentId + ' 0 R >>');
+        offs[contentId] = len;
+        push(contentId + ' 0 obj\n<< /Length ' + content.length + ' >>\nstream\n'); push(content); push('\nendstream\nendobj\n');
+        offs[imgId] = len;
+        push(imgId + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + im.pw + ' /Height ' + im.ph + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.bytes.length + ' >>\nstream\n'); push(im.bytes); push('\nendstream\nendobj\n');
+      });
       const xref = len;
-      let x = 'xref\n0 6\n0000000000 65535 f \n';
-      for (let n = 1; n <= 5; n++) x += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+      let x = 'xref\n0 ' + (totalObjs + 1) + '\n0000000000 65535 f \n';
+      for (let n = 1; n <= totalObjs; n++) x += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
       push(x);
-      push('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF');
+      push('trailer\n<< /Size ' + (totalObjs + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF');
       const out = new Uint8Array(len); let p = 0;
       parts.forEach(b => { out.set(b, p); p += b.length; });
       return new Blob([out], { type: 'application/pdf' });
     }
-    async function makePdfFromHtml_(html) { return buildPdfFromJpeg_(await renderHtmlToJpeg_(html)); }
+    function buildPdfFromJpeg_(im) { return buildPdfFromJpegPages_([im]); }
+    async function sliceCanvasToA4Pages_(im) {
+      const A4_H_CSS = 1122, S = 2;
+      if (!im || !im.canvas || im.H <= A4_H_CSS * 1.15) return [im];
+      const cv = im.canvas, pageH = A4_H_CSS * S;
+      const pages = [];
+      for (let y0 = 0; y0 < cv.height; y0 += pageH) {
+        const h = Math.min(pageH, cv.height - y0);
+        const pc = document.createElement('canvas');
+        pc.width = cv.width; pc.height = h;
+        const pg = pc.getContext('2d');
+        pg.fillStyle = im.bgColor || '#FFFFFF'; pg.fillRect(0, 0, pc.width, pc.height);
+        pg.drawImage(cv, 0, y0, cv.width, h, 0, 0, cv.width, h);
+        const blob = await new Promise((res, rej) => pc.toBlob(b => b ? res(b) : rej(new Error('تبدیل صفحه PDF ناموفق بود')), 'image/jpeg', 0.92));
+        pages.push({ bytes: new Uint8Array(await blob.arrayBuffer()), pw: pc.width, ph: pc.height, W: im.W, H: h / S });
+      }
+      return pages;
+    }
+    async function makePdfFromHtml_(html) {
+      const im = await renderHtmlToJpeg_(html);
+      const pages = await sliceCanvasToA4Pages_(im);
+      return buildPdfFromJpegPages_(pages);
+    }
     async function sharePdfFromHtml_(html, name, title, onShared) {
       toast('در حال ساخت PDF...');
       try {
@@ -4075,7 +4235,7 @@
       return '<div style="border:1px solid var(--ds-gold);background:var(--ds-gold-soft);border-radius:12px;padding:10px;margin-bottom:10px">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="color:var(--ds-gold-ink)">بارگیری‌ها (' + faNum(trips.length, 0) + ' ماشین)</b><button class="btn btn-primary btn-sm" onclick="openTripModal(\'' + escJsAttr(wb.id) + '\')">+ ثبت بارگیری ماشین</button></div>' +
         '<div style="font-size:12px;margin-top:4px">باقی‌مانده برای بارگیری: <b>' + faNum(rem, 0) + '</b> کارتن</div>' +
-        (trips.length ? trips.map((t, i) => '<div style="margin-top:8px;padding:8px;background:var(--ds-surface);border-radius:10px;border:1px solid var(--ds-gold)"><div style="display:flex;justify-content:space-between;font-size:12px"><b>ماشین ' + faNum(i + 1, 0) + '</b><span>' + esc(t.date || '') + ' ' + esc(t.time || '') + '</span></div><div style="font-size:12px;color:#373737">راننده: ' + esc(t.driver || '—') + ' · ' + esc(t.phone || '') + ' · ' + esc(t.vehicle || '') + '</div><div style="font-size:12px;margin-top:3px">' + t.lines.map(l => esc(((state.items || []).find(i => i.id === l.itemId) || {}).name || '') + ' × ' + fmtC(l.cartons)).join('، ') + '</div>' + (t.sig ? '<div style="margin-top:4px"><img src="' + esc(t.sig) + '" style="height:50px;background:#fff;border:1px solid #EEF1EE;border-radius:6px">' + (t.driver ? '<div style="font-size:11px;color:#373737;margin-top:2px">امضای راننده: ' + esc(t.driver) + '</div>' : '') + '</div>' : '') + '<div style="text-align:left"><button class="btn btn-outline btn-sm" onclick="deleteTrip_(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">حذف</button></div></div>').join('') : '<div style="font-size:12px;color:var(--muted);margin-top:6px">هنوز بارگیری ثبت نشده است.</div>') +
+        (trips.length ? trips.map((t, i) => { const tSig = safeImgSrc_(t.sig); return '<div style="margin-top:8px;padding:8px;background:var(--ds-surface);border-radius:10px;border:1px solid var(--ds-gold)"><div style="display:flex;justify-content:space-between;font-size:12px"><b>ماشین ' + faNum(i + 1, 0) + '</b><span>' + esc(t.date || '') + ' ' + esc(t.time || '') + '</span></div><div style="font-size:12px;color:#373737">راننده: ' + esc(t.driver || '—') + ' · ' + esc(t.phone || '') + ' · ' + esc(t.vehicle || '') + '</div><div style="font-size:12px;margin-top:3px">' + (t.lines || []).map(l => esc(((state.items || []).find(i => i.id === l.itemId) || {}).name || '') + ' × ' + fmtC(l.cartons)).join('، ') + '</div>' + (tSig ? '<div style="margin-top:4px"><img src="' + tSig + '" style="height:50px;background:#fff;border:1px solid #EEF1EE;border-radius:6px">' + (t.driver ? '<div style="font-size:11px;color:#373737;margin-top:2px">امضای راننده: ' + esc(t.driver) + '</div>' : '') + '</div>' : '') + '<div style="text-align:left"><button class="btn btn-outline btn-sm" onclick="deleteTrip_(\'' + escJsAttr(wb.id) + '\',\'' + escJsAttr(t.id) + '\')">حذف</button></div></div>'; }).join('') : '<div style="font-size:12px;color:var(--muted);margin-top:6px">هنوز بارگیری ثبت نشده است.</div>') +
         '</div>';
     }
     (function () {
@@ -4129,8 +4289,13 @@
       state.waybills.forEach(w => { if (w.customer) { custs[w.customer] = custs[w.customer] || { phone: '' }; if (w.phone) custs[w.customer].phone = w.phone; } });
       Object.keys(book.customers || {}).forEach(n => { custs[n] = custs[n] || { phone: '' }; if ((book.customers[n] || {}).phone) custs[n].phone = book.customers[n].phone; });
       const hit = (n, extra) => !q || String(n).toLowerCase().includes(q) || String(extra || '').toLowerCase().includes(q);
-      const rowHtml = (name, phone, extra) => '<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #E1E5E1"><div><b>' + esc(name) + '</b>' + (extra ? '<div style="font-size:12px;color:#373737">' + esc(extra) + '</div>' : '') + '</div>' +
-        '<div style="text-align:left;white-space:nowrap">' + (phone ? '<a href="tel:' + esc(phone) + '" style="text-decoration:none;font-weight:700">📱 ' + esc(phone) + '</a>' : '<span style="color:#666666">بدون شماره</span>') + footLogoHtml() + '</div></div>';
+      const rowHtml = (name, phone, extra) => {
+        const cleaned = toLatinDigits_(phone || '');
+        const mTel = cleaned.match(/\+?\d[\d\-]{2,15}\d/);
+        const telDigits = mTel ? mTel[0].replace(/[^\d+]/g, '') : '';
+        return '<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #E1E5E1"><div><b>' + esc(name) + '</b>' + (extra ? '<div style="font-size:12px;color:#373737">' + esc(extra) + '</div>' : '') + '</div>' +
+          '<div style="text-align:left;white-space:nowrap">' + (phone ? (telDigits ? '<a href="tel:' + esc(telDigits) + '" style="text-decoration:none;font-weight:700">📱 ' + esc(phone) + '</a>' : '📱 ' + esc(phone)) : '<span style="color:#666666">بدون شماره</span>') + '</div></div>';
+      };
       let html = '<h4 style="margin:6px 0;color:#000000">مشتریان</h4>';
       Object.keys(custs).sort().forEach(n => { if (hit(n, custs[n].phone)) html += rowHtml(n, custs[n].phone, ''); });
       html += '<h4 style="margin:12px 0 6px;color:#000000">رانندگان</h4>';
@@ -4140,7 +4305,11 @@
       });
       html += '<h4 style="margin:12px 0 6px;color:#000000">همکاران</h4>';
       Object.keys(cols).sort().forEach(n => { if (hit(n, cols[n].phone)) html += rowHtml(n, cols[n].phone, ''); });
-      document.getElementById('bookList').innerHTML = html || '<div class="empty">چیزی پیدا نشد</div>';
+      if (!Object.keys(custs).length && !Object.keys(drivers).length && !Object.keys(cols).length) {
+        document.getElementById('bookList').innerHTML = '<div class="empty">چیزی پیدا نشد</div>';
+      } else {
+        document.getElementById('bookList').innerHTML = html + footLogoHtml();
+      }
     }
 
     function fillKeepers() {
@@ -4158,7 +4327,7 @@
         try {
           const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
           const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
-          const normK = s => toEnNum(String(s ?? '')).replace(/[\s\u200c\u200f]/g, '').trim().toUpperCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
+          const normK = s => toEnNum(String(s ?? '')).replace(/[\s‌‏]+/g, ' ').trim().toUpperCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
           const hr = rows.findIndex(r => r.some(c => /کد|نام/.test(String(c))) && r.some(c => /متر|موجودی/.test(String(c))));
           if (hr < 0) { toast('سرستون کد/نام و متراژ در فایل پیدا نشد'); return; }
           const head = rows[hr].map(c => String(c));
@@ -4174,13 +4343,14 @@
             ? normK(name) + (cGrade >= 0 ? '|' + normK(grade) : '')
             : normK(code) + (cGrade >= 0 ? '|' + normK(grade) : '');
           const sys = new Map();
-          (state.items || []).forEach(item => {
+          (state.items || []).filter(item => !item.archived).forEach(item => {
             const key = keyFor(item.code, item.name, item.grade);
             if (!key.replace('|', '')) return;
             if (!sys.has(key)) sys.set(key, { code: byName ? key : item.code, name: item.name || '', size: item.size || '', grade: gradeShow(item.grade), stockM2: 0 });
             sys.get(key).stockM2 += Number(item.stockM2) || 0;
           });
           const acct = new Map();
+          const acctMeta = new Map();
           rows.slice(hr + 1).forEach(row => {
             const code = cCode >= 0 ? row[cCode] : '';
             const name = cName >= 0 ? row[cName] : '';
@@ -4191,6 +4361,7 @@
             const value = Number(raw);
             if (!Number.isFinite(value)) return;
             acct.set(key, (acct.get(key) || 0) + value);
+            if (!acctMeta.has(key)) acctMeta.set(key, { code: String(code ?? '').trim(), name: String(name ?? '').trim(), grade: String(grade ?? '').trim() });
           });
           let sysTotal = 0, acctTotal = 0;
           sys.forEach(row => { sysTotal += row.stockM2; });
@@ -4198,9 +4369,14 @@
           const keys = new Set([...sys.keys(), ...acct.keys()]);
           const diffs = [];
           keys.forEach(key => {
-            const item = sys.get(key), systemStock = item ? item.stockM2 : 0, accountStock = acct.get(key) || 0;
+            const item = sys.get(key), meta = acctMeta.get(key) || {}, systemStock = item ? item.stockM2 : 0, accountStock = acct.get(key) || 0;
             const diff = +(systemStock - accountStock).toFixed(2);
-            if (Math.abs(diff) > 0.009 || !item) diffs.push({ code: item ? item.code : (byName ? '' : key.split('|')[0]), name: item ? item.name : '', size: item ? item.size : '', sys: systemStock, acct: accountStock, diff, key, missingSystem: !item });
+            if (Math.abs(diff) > 0.009 || !item) diffs.push({
+              code: item ? item.code : (byName ? '' : (meta.code || key.split('|')[0])),
+              name: item ? item.name : (meta.name || ''),
+              size: item ? item.size : '',
+              sys: systemStock, acct: accountStock, diff, key, missingSystem: !item
+            });
           });
           const onlyAcct = [...acct.keys()].filter(key => !sys.has(key));
           const onlySystem = [...sys.keys()].filter(key => !acct.has(key));
@@ -4379,28 +4555,49 @@
       html = printDigits_(html);
       let st = document.getElementById('printCss');
       if (!st) { st = document.createElement('style'); st.id = 'printCss'; document.head.appendChild(st); }
-      st.textContent = '@media print { html, body, body.theme-dark, #receipt { color:#000000 !important; font-family:' + ((state.settings.font && state.settings.font.family) || 'Vazirmatn, Tahoma, sans-serif') + ' !important; font-size:' + ((state.settings.font && state.settings.font.size) || 14) + 'px !important; background:#fff !important; }' +
+      const safeFont = String((state.settings.font && state.settings.font.family) || 'Vazirmatn, Tahoma, sans-serif').replace(/[;{}<>]/g, '');
+      const safeFontSize = Math.min(24, Math.max(10, Number((state.settings.font && state.settings.font.size) || 14) || 14));
+      const letterColor = safeCssColor_(state.settings.letterColor, '#989898');
+      const appHeaderColor = safeCssColor_(state.settings.appHeaderColor, '#ffffff');
+      const dStyle = state.settings.dStyle || {};
+      const bandText = safeCssColor_(dStyle.bandText, '#ffffff');
+      const sizeBg = safeCssColor_(dStyle.sizeBg, '#F6F7F5');
+      const sizeText = safeCssColor_(dStyle.sizeText, '#0C0C0C');
+      const headText = safeCssColor_(dStyle.headText, '#ffffff');
+      const tblRules = String(tblCss() || '').replace(/[{}]/g, '');
+      st.textContent = '@media print { html, body, body.theme-dark, #receipt { color:#000000 !important; font-family:' + safeFont + ' !important; font-size:' + safeFontSize + 'px !important; background:#fff !important; }' +
         ' body, body.theme-dark { background:#fff !important; } body > *:not(#receipt) { display:none !important; }' +
         ' #receipt { display:block !important; position:static !important; width:100% !important; min-height:0 !important; background:#fff !important; color:#000000 !important; padding:0 !important; }' +
         ' #receipt .bw, #receipt .bw > div { background:#fff !important; color:#000000 !important; }' +
         ' #receipt .lh { background:#000000 !important; color:#EEF1EE !important; border-radius:0 !important; border-bottom:2px solid #7E7E7E !important; }' +
+        ' #receipt .lh, #receipt .lh * { color: ' + letterColor + ' !important; }' +
         ' #receipt table { width:100% !important; max-width:100% !important; table-layout:auto !important; border-collapse:collapse !important; background:#fff !important; color:#000000 !important; }' +
+        (tblRules ? (' #receipt { ' + tblRules + ' }') : '') +
         ' #receipt tbody td, #receipt tfoot td { background:#fff !important; color:#000000 !important; border-color:#E1E5E1 !important; overflow-wrap:anywhere; }' +
         ' #receipt thead th { background:#151515 !important; color:#B8B4AB !important; border-color:#121212 !important; }' +
         ' #receipt img { background:transparent !important; }' +
         ' #receipt img.wm { opacity: 0.13 !important; filter:none !important; -webkit-filter:none !important; mix-blend-mode:normal !important; }' +
+        ' .dband span, .dband div { color: inherit !important; }' +
+        ' .header-title, .header-title * { color: ' + appHeaderColor + ' !important; }' +
+        ' #receipt .dband, #receipt .dband * { color: ' + bandText + ' !important; }' +
+        ' #receipt .dsize, #receipt .dsize td { background-color: ' + sizeBg + ' !important; color: ' + sizeText + ' !important; }' +
+        ' #receipt .dhead th, #receipt .dhead td { color: ' + headText + ' !important; }' +
         ' @page { size:A4; margin:10mm; background:#fff; } * { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; } tr { page-break-inside:avoid; } }';
-      st.textContent += tblCss();
-      st.textContent += '.lh, .lh * { color: ' + (state.settings.letterColor || '#989898') + ' !important; }';
-      st.textContent += '.dband span, .dband div { color: inherit !important; }';
-      st.textContent += '.header-title, .header-title * { color: ' + (state.settings.appHeaderColor || '#ffffff') + ' !important; }';
-      st.textContent += '.dband, .dband * { color: ' + ((state.settings.dStyle||{}).bandText || '#ffffff') + ' !important; } #receipt .dsize, #receipt .dsize td { background-color: ' + ((state.settings.dStyle||{}).sizeBg || '#F6F7F5') + ' !important; color: ' + ((state.settings.dStyle||{}).sizeText || '#0C0C0C') + ' !important; } #receipt .dhead th, #receipt .dhead td { color: ' + ((state.settings.dStyle||{}).headText || '#ffffff') + ' !important; }';
       const el = document.getElementById('receipt');
       el.innerHTML = '<div class="bw">' + html + '</div>';
       el.style.display = 'block';
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        window.removeEventListener('afterprint', cleanup);
+        el.style.display = 'none';
+        el.innerHTML = '';
+      };
+      window.addEventListener('afterprint', cleanup);
       setTimeout(() => {
         window.print();
-        setTimeout(() => { el.style.display = 'none'; el.innerHTML = ''; }, 800);
+        setTimeout(cleanup, 60000);
       }, 250);
     }
     function printIncoming(rec) { printHtmlNow(buildIncomingHtml(rec)); }
@@ -4489,101 +4686,16 @@
     }
 
     async function generatePDF(htmlContent, filename) {
-      if (typeof loadHeavyLibs === "function") await loadHeavyLibs();
-      if (typeof html2pdf === "undefined") { toast("کتابخانه PDF هنوز آماده نیست"); return; }
-      const temp = document.getElementById('pdf-temp');
-      if (!temp) { toast('خطای داخلی PDF'); return null; }
-
-      // Visible-but-offscreen container (z-index:-1 often causes blank canvas)
-      temp.innerHTML = htmlContent;
-      temp.setAttribute('dir', 'rtl');
-      Object.assign(temp.style, {
-        position: 'fixed',
-        left: '0',
-        top: '0',
-        width: '794px',
-        minHeight: '100px',
-        background: '#ffffff',
-        color: '#0C0C0C',
-        zIndex: '2147483000',
-        opacity: '1',
-        pointerEvents: 'none',
-        overflow: 'visible',
-        padding: '0',
-        margin: '0'
-      });
-
-      temp.style.inset = '0'; temp.style.width = '100%'; temp.style.height = 'auto';
-      // Wait for images (logo) to load
-      const imgs = Array.from(temp.querySelectorAll('img'));
-      await Promise.all(imgs.map(img => {
-        if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-        return new Promise(resolve => {
-          img.onload = resolve;
-          img.onerror = resolve;
-          setTimeout(resolve, 1500);
-        });
-      }));
-      // Give layout/fonts a moment
-      await new Promise(r => setTimeout(r, 200));
-
-      const opt = {
-        margin: [10, 10, 10, 10],
-        filename: filename || 'report.pdf',
-        image: { type: 'jpeg', quality: 0.95 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          allowTaint: true,
-          backgroundColor: '#ffffff',
-          windowWidth: 794,
-          scrollX: 0,
-          scrollY: 0,
-          logging: false,
-          onclone: function(doc) {
-            const el = doc.getElementById('pdf-temp');
-            if (el) {
-              el.style.opacity = '1';
-              el.style.position = 'static';
-              el.style.background = '#ffffff';
-              el.style.color = '#0C0C0C';
-            }
-            // Force solid colors (no gradient issues)
-            doc.querySelectorAll('*').forEach(node => {
-              if (node.style) {
-                const bg = node.style.background || '';
-                if (bg.includes('gradient')) node.style.background = '#000000';
-              }
-            });
-          }
-        },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-      };
-
       try {
-        if (typeof html2pdf === 'undefined') {
-          toast('کتابخانه PDF لود نشده — اینترنت را چک کنید');
-          temp.innerHTML = '';
-          temp.style.opacity = '0';
-          return null;
-        }
-        const blob = await html2pdf().set(opt).from(temp).outputPdf('blob');
-        temp.innerHTML = '';
-        temp.style.opacity = '0';
-        temp.style.zIndex = '-1';
-        temp.style.inset = '';
-        if (!blob || blob.size < 500) {
+        const blob = await makePdfFromHtml_(htmlContent);
+        if (!blob || blob.size < 200) {
           toast('PDF خالی ساخته شد — دوباره تلاش کنید');
           return null;
         }
         return blob;
       } catch (e) {
         console.error('PDF error', e);
-        temp.innerHTML = '';
-        temp.style.opacity = '0';
-        temp.style.zIndex = '-1';
-        toast('خطا در ساخت PDF: ' + (e.message || ''));
+        toast('خطا در ساخت PDF: ' + (e && e.message ? e.message : ''));
         return null;
       }
     }
@@ -4777,6 +4889,12 @@
       const arrayKeys = ['incomings', 'returns', 'stockMovements', 'drivers', 'payments', 'cash', 'shifts', 'trips'];
       for (const key of arrayKeys) if (candidate[key] != null && !Array.isArray(candidate[key])) return { ok: false, reason: 'فهرست «' + key + '» آرایه نیست' };
       if (candidate.settings != null && (typeof candidate.settings !== 'object' || Array.isArray(candidate.settings))) return { ok: false, reason: 'تنظیمات نسخه معتبر نیست' };
+      const badImg_ = (v, allowLocal) => v != null && v !== '' && (typeof v !== 'string' || !safeImgSrc_(v, allowLocal));
+      if (candidate.settings) {
+        for (const k of ['logoData', 'footLogo', 'prepSig', 'stockSig', 'custSig']) {
+          if (badImg_(candidate.settings[k], k === 'logoData')) return { ok: false, reason: 'تصویر یا امضای «' + k + '» در تنظیمات نامعتبر است' };
+        }
+      }
       const objectRows = (rows, label) => {
         for (let i = 0; i < rows.length; i++) if (!rows[i] || typeof rows[i] !== 'object' || Array.isArray(rows[i])) return label + '، ردیف ' + (i + 1) + ' معتبر نیست';
         return '';
@@ -4795,9 +4913,15 @@
       let err = checkLines(candidate.waybills, 'حواله'); if (err) return { ok: false, reason: err };
       err = checkLines(candidate.incomings || [], 'رسید ورودی'); if (err) return { ok: false, reason: err };
       for (const wb of candidate.waybills) {
+        if (badImg_(wb.photo, false)) return { ok: false, reason: 'عکس حواله «' + String(wb.no || wb.id || '') + '» نامعتبر است' };
+        if (wb.signatures != null) {
+          if (typeof wb.signatures !== 'object' || Array.isArray(wb.signatures)) return { ok: false, reason: 'ساختار امضاهای حواله نامعتبر است' };
+          if (badImg_(wb.signatures.customer, false) || badImg_(wb.signatures.warehouse, false)) return { ok: false, reason: 'امضای حواله «' + String(wb.no || wb.id || '') + '» نامعتبر است' };
+        }
         if (wb.trips != null && !Array.isArray(wb.trips)) return { ok: false, reason: 'بارگیری‌های حواله «' + String(wb.no || wb.id || '') + '» آرایه نیست' };
         for (const trip of wb.trips || []) {
           if (!trip || typeof trip !== 'object' || Array.isArray(trip) || (trip.lines != null && !Array.isArray(trip.lines))) return { ok: false, reason: 'ساختار یکی از بارگیری‌ها معتبر نیست' };
+          if (badImg_(trip.sig, false)) return { ok: false, reason: 'امضای یکی از بارگیری‌ها نامعتبر است' };
           if (Array.isArray(trip.lines)) { err = objectRows(trip.lines, 'بارگیری اقلام'); if (err) return { ok: false, reason: err }; }
         }
       }
@@ -5042,22 +5166,64 @@
     const CLOUD_WAREHOUSE_ID = "amin";
     const CLOUD_ROLE_CACHE_KEY = "amin_cached_cloud_role_v1";
     const CLOUD_UPDATED_KEY = "amin_cloud_last_updated_at";
+    const CLOUD_PUBLISH_PENDING_KEY = "amin_cloud_publish_pending_v1";
+    const CLOUD_ROLE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
     let cloudClient = null;
     let cloudUser = null;
+    let cloudInitPromise_ = null;
+    let cloudVerifyGen_ = 0;
     function cloudStatus(msg, bad=false){
       const el=document.getElementById('cloudStatus');
       if(el){el.textContent=msg;el.dataset.state=bad?'bad':(/در حال|بررسی|آماده/.test(String(msg))?'pending':'ok');el.style.color='';}
     }
-    function cloudGetCachedRole_(){
-      try{ return localStorage.getItem(CLOUD_ROLE_CACHE_KEY)||''; }catch(e){ return ''; }
+    function cloudReadStoredAuthUser_(){
+      try {
+        const cfg = window.WAREHOUSE_CLOUD_CONFIG || {};
+        const url = String(cfg.url || '');
+        const m = url.match(/^https?:\/\/([^.]+)\./i);
+        const ref = m ? m[1] : '';
+        if (!ref) return null;
+        const raw = localStorage.getItem('sb-' + ref + '-auth-token');
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        const u = (parsed && parsed.user) || (parsed && parsed.currentSession && parsed.currentSession.user) || null;
+        return (u && u.id) ? { id: String(u.id), email: String(u.email || '') } : null;
+      } catch (e) { return null; }
     }
-    function cloudSetCachedRole_(role){
-      try{ if(role) localStorage.setItem(CLOUD_ROLE_CACHE_KEY,role); else localStorage.removeItem(CLOUD_ROLE_CACHE_KEY); }catch(e){}
+    function cloudGetCachedEntry_(){
+      try{
+        const raw = localStorage.getItem(CLOUD_ROLE_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return null;
+        if ((parsed.role !== 'manager' && parsed.role !== 'viewer') || !parsed.userId || !parsed.exp || Date.now() > Number(parsed.exp)) return null;
+        const authUser = cloudReadStoredAuthUser_();
+        if (!authUser || authUser.id !== String(parsed.userId)) return null;
+        if (parsed.email && authUser.email && String(parsed.email) !== authUser.email) return null;
+        return parsed;
+      }catch(e){ return null; }
+    }
+    function cloudSetCachedRole_(role, user){
+      try{
+        if(role && user && user.id){
+          localStorage.setItem(CLOUD_ROLE_CACHE_KEY, JSON.stringify({
+            role: String(role),
+            userId: String(user.id),
+            email: String(user.email || ''),
+            verifiedAt: Date.now(),
+            exp: Date.now() + CLOUD_ROLE_TTL_MS
+          }));
+        } else {
+          localStorage.removeItem(CLOUD_ROLE_CACHE_KEY);
+        }
+      }catch(e){}
     }
     function cloudTryOfflineAccess_(reasonMsg){
-      const cached=cloudGetCachedRole_();
+      const entry=cloudGetCachedEntry_();
+      const cached=entry ? entry.role : '';
       if(cached==='manager'){
         cloudRole='manager';
+        cloudUser=cloudUser||{ id: entry.userId, email: entry.email };
         document.body.classList.remove('inventory-viewer-mode');
         document.body.classList.add('manager-authenticated');
         const iv=document.getElementById('inventoryViewer'); if(iv) iv.style.display='none';
@@ -5103,7 +5269,10 @@
       if(!cloudClient){
         cloudClient=(typeof supabase!=="undefined"?supabase:window.supabase).createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
       }
-      cloudClient.auth.getSession().then(({data,error})=>{
+      if (cloudInitPromise_) return true;
+      const clientRef = cloudClient;
+      cloudInitPromise_ = Promise.resolve(clientRef.auth.getSession()).then(({data,error})=>{
+        if(cloudClient !== clientRef) return;
         if(error){
           if(!cloudTryOfflineAccess_('خطای موقت نشست (حالت آفلاین مدیر فعال است): '+error.message)){
             document.body.classList.remove('manager-authenticated');
@@ -5122,12 +5291,17 @@
           document.body.classList.remove('manager-authenticated');
           cloudStatus('اتصال ابری برقرار نشد: '+(e&&e.message?e.message:e), true);
         }
+      }).finally(() => {
+        cloudInitPromise_ = null;
       });
       return true;
     }
     function bootCloud(){
       try { cloudInit(); } catch (e) {}
+      let kicking_ = false;
       const kick = () => {
+        if (kicking_) return;
+        kicking_ = true;
         const p = (typeof loadHeavyLibs === 'function') ? loadHeavyLibs() : Promise.resolve();
         Promise.resolve(p).then(() => {
           try {
@@ -5136,7 +5310,7 @@
               cloudStatus('اتصال به سرور برقرار نشد. پس از اتصال به اینترنت صفحه را تازه کنید.', true);
             }
           } catch (e) {}
-        });
+        }).finally(() => { kicking_ = false; });
       };
       if (document.readyState === 'complete') kick();
       else window.addEventListener('load', kick);
@@ -5200,15 +5374,19 @@
     }
     async function cloudVerifyMembership(){
       if(!cloudClient)return;
+      const gen = ++cloudVerifyGen_;
+      const clientRef = cloudClient;
       cloudStatus('در حال بررسی دسترسی این حساب...');
       let user=null, authError=null;
       try{
-        const res=await cloudClient.auth.getUser();
+        const res=await clientRef.auth.getUser();
         user=res.data&&res.data.user; authError=res.error;
       }catch(e){
+        if (gen !== cloudVerifyGen_ || cloudClient !== clientRef) return;
         if(cloudTryOfflineAccess_('اتصال اینترنت برقرار نشد؛ حالت آفلاین فعال است.')) return;
         authError=e;
       }
+      if (gen !== cloudVerifyGen_ || cloudClient !== clientRef) return;
       if(authError||!user){
         const isNetErr=authError&&/fetch|network|offline|timeout/i.test(String(authError.message||authError));
         if(isNetErr && cloudTryOfflineAccess_('خطای شبکه در بررسی نشست؛ حالت آفلاین فعال است.')) return;
@@ -5220,13 +5398,15 @@
       }
       let membership, membershipError;
       try {
-        ({data:membership,error:membershipError}=await cloudClient.from('warehouse_memberships')
+        ({data:membership,error:membershipError}=await clientRef.from('warehouse_memberships')
           .select('role').eq('warehouse_id',CLOUD_WAREHOUSE_ID).eq('user_id',user.id).maybeSingle());
       } catch(e) {
+        if (gen !== cloudVerifyGen_ || cloudClient !== clientRef) return;
         if(cloudTryOfflineAccess_('خطای شبکه در بررسی عضویت؛ حالت آفلاین فعال است.')) return;
         document.body.classList.remove('manager-authenticated','inventory-viewer-mode');
         cloudStatus('خطا در بررسی عضویت: '+(e && e.message || 'خطای اتصال'),true); return;
       }
+      if (gen !== cloudVerifyGen_ || cloudClient !== clientRef) return;
       const error = membershipError;
       if(error){
         const isNetErr=/fetch|network|offline|timeout/i.test(String(error.message||''));
@@ -5246,7 +5426,7 @@
       document.getElementById('cloudLoginFields').style.display='none';
       document.getElementById('cloudActions').style.display='flex';
       if(cloudRole==='manager'){
-        cloudSetCachedRole_('manager');
+        cloudSetCachedRole_('manager', user);
         document.body.classList.remove('inventory-viewer-mode');
         document.body.classList.add('manager-authenticated');
         document.getElementById('inventoryViewer').style.display='none';
@@ -5254,7 +5434,7 @@
         document.getElementById('cloudPullBtn').textContent='دریافت نسخه کامل روی گوشی مدیر';
         cloudStatus('ورود مدیر تأیید شد. ارسال موجودی برای دوستان فقط با دکمه ارسال انجام می‌شود.');
       }else{
-        cloudSetCachedRole_('viewer');
+        cloudSetCachedRole_('viewer', user);
         document.body.classList.remove('manager-authenticated');
         showInventoryOnly();
         document.getElementById('cloudPullBtn').textContent='دریافت موجودی کالاها';
@@ -5308,13 +5488,15 @@
           return;
         }
       }
+      const previousState=state;
       const fixedRemote=Object.assign({items:[],waybills:[],incomings:[],returns:[],drivers:[],stockMovements:[],payments:[],cash:[],shifts:[],dayNotes:{},shiftNotes:{}},remote);
       fixedRemote.settings=Object.assign({},DEFAULT_SETTINGS,remote.settings||{});
       applyDigitPreferenceMigration_(fixedRemote.settings, remote.settings);
       fixedRemote.settings.minStock=Object.assign({},(DEFAULT_SETTINGS&&DEFAULT_SETTINGS.minStock)||{},fixedRemote.settings.minStock||{});
       state=fixedRemote;
-      if(!saveStateWithAudit_({ type: 'cloud-sync', reason: 'دریافت نسخه کامل از سرور' })) { cloudStatus('ذخیره نسخه دریافتی در این دستگاه ناموفق بود؛ داده قبلی حفظ شد.',true); return; }
-      try{ if(data.updated_at) localStorage.setItem(CLOUD_UPDATED_KEY, String(data.updated_at)); }catch(e){}
+      if(!saveState()) { state=previousState; cloudStatus('ذخیره نسخه دریافتی در این دستگاه ناموفق بود؛ داده قبلی حفظ شد.',true); return; }
+      stockAuditBaseline_=stockSnapshot_();
+      try{ if(data.updated_at) localStorage.setItem(CLOUD_UPDATED_KEY, String(data.updated_at)); localStorage.removeItem(CLOUD_PUBLISH_PENDING_KEY); }catch(e){}
       renderAll();
       if(typeof refreshItemList==='function')refreshItemList();
       if(typeof loadSettingsToForm==='function')loadSettingsToForm();
@@ -5335,11 +5517,21 @@
       } catch(e) { cloudStatus('بررسی وضعیت سرور ناموفق: '+(e && e.message || 'خطای اتصال'),true); return false; }
       if(readError){cloudStatus('بررسی وضعیت سرور ناموفق: '+readError.message,true);return false;}
       const lastKnown=localStorage.getItem(CLOUD_UPDATED_KEY)||'';
-      if(existing && existing.updated_at && lastKnown && String(existing.updated_at) > lastKnown){
-        const when=new Date(existing.updated_at).toLocaleString(calLocale());
-        if(!confirm('هشدار تداخل: روی سرور نسخهٔ جدیدتری ثبت شده است ('+when+'). ممکن است دستگاه دیگری داده فرستاده باشد. آیا مطمئنید می‌خواهید روی آن بازنویسی کنید؟')){
-          cloudStatus('ارسال لغو شد؛ ابتدا «دریافت از سرور» را بررسی کن.');
-          return;
+      if(existing && existing.updated_at){
+        const remoteTs=Date.parse(String(existing.updated_at))||0;
+        const knownTs=lastKnown ? (Date.parse(String(lastKnown))||0) : 0;
+        const isConflict = !lastKnown
+          ? true
+          : ((remoteTs > 0 && knownTs > 0) ? (remoteTs > knownTs) : String(existing.updated_at) !== String(lastKnown));
+        if(isConflict){
+          const when=new Date(existing.updated_at).toLocaleString(calLocale());
+          const msg = !lastKnown
+            ? 'هشدار تداخل: روی سرور نسخهٔ موجودی ثبت شده است ('+when+') و این دستگاه هنوز نسخهٔ سرور را دریافت نکرده است. آیا مطمئنید می‌خواهید روی آن بازنویسی کنید؟'
+            : 'هشدار تداخل: روی سرور نسخهٔ جدیدتری ثبت شده است ('+when+'). ممکن است دستگاه دیگری داده فرستاده باشد. آیا مطمئنید می‌خواهید روی آن بازنویسی کنید؟';
+          if(!confirm(msg)){
+            cloudStatus('ارسال لغو شد؛ ابتدا «دریافت از سرور» را بررسی کن.');
+            return;
+          }
         }
       }
       cloudStatus('در حال ارسال اطلاعات به سرور...');
@@ -5357,6 +5549,7 @@
       } catch(e) { cloudStatus('ارسال ناموفق: '+(e && e.message || 'خطای اتصال'),true); return false; }
       if(result.error){cloudStatus('ارسال ناموفق: '+result.error.message,true);return false;}
       if(!result.data){cloudStatus('تداخل هم‌زمان: نسخه سرور تغییر کرده است؛ هیچ داده‌ای منتشر نشد. ابتدا از سرور دریافت کنید.',true);return;}
+      const savedUpdatedAt = (result.data && result.data.updated_at) || nowIso;
       const inventoryRows=(payload.items||[]).filter(item=>!item.archived).map(item=>({
         warehouse_id:CLOUD_WAREHOUSE_ID,
         item_id:String(item.id||item.code||''),
@@ -5371,15 +5564,22 @@
         weight_per_carton:Number(item.weightPerCarton||0),
         location:String(item.location||''),
         description:String(item.description||''),
-        updated_at:nowIso
+        updated_at:savedUpdatedAt
       }));
       let publishError;
       try { ({error:publishError}=await cloudClient.rpc('publish_inventory',{p_warehouse_id:CLOUD_WAREHOUSE_ID,p_rows:inventoryRows})); }
-      catch(e) { cloudStatus('نسخه کامل مدیر ذخیره شد، اما ارسال موجودی برای دوستان ناموفق بود (دوباره «ارسال» بزن): '+(e && e.message || 'خطای اتصال'),true); return false; }
-      if(publishError){cloudStatus('نسخه کامل مدیر ذخیره شد، اما ارسال موجودی برای دوستان ناموفق بود (دوباره «ارسال» بزن): '+publishError.message,true);return false;}
+      catch(e) {
+        try{ localStorage.setItem(CLOUD_UPDATED_KEY, String(savedUpdatedAt)); localStorage.setItem(CLOUD_PUBLISH_PENDING_KEY, '1'); }catch(e2){}
+        cloudStatus('نسخه کامل مدیر ذخیره شد، اما ارسال موجودی برای دوستان ناموفق بود (دوباره «ارسال» بزن): '+(e && e.message || 'خطای اتصال'),true); return false;
+      }
+      if(publishError){
+        try{ localStorage.setItem(CLOUD_UPDATED_KEY, String(savedUpdatedAt)); localStorage.setItem(CLOUD_PUBLISH_PENDING_KEY, '1'); }catch(e2){}
+        cloudStatus('نسخه کامل مدیر ذخیره شد، اما ارسال موجودی برای دوستان ناموفق بود (دوباره «ارسال» بزن): '+publishError.message,true);return false;
+      }
       try{
         localStorage.setItem('lastServerSendAt', String(Date.now()));
-        localStorage.setItem(CLOUD_UPDATED_KEY, nowIso);
+        localStorage.setItem(CLOUD_UPDATED_KEY, String(savedUpdatedAt));
+        localStorage.removeItem(CLOUD_PUBLISH_PENDING_KEY);
       }catch(e){}
       cloudStatus('موجودی کالاها برای دوستان منتشر شد؛ نسخه کامل و خصوصی مدیر نیز ذخیره شد. دوستان فقط موجودی را می‌بینند.');
     }
@@ -5387,7 +5587,9 @@
       let signOutError = null;
       try { if(cloudClient) { const result = await cloudClient.auth.signOut({ scope: 'local' }); signOutError = result && result.error; } }
       catch (e) { signOutError = e; }
+      cloudVerifyGen_++;
       cloudUser=null; cloudRole=null; cloudSetCachedRole_('');
+      try { localStorage.removeItem('amin_public_inventory_v1'); } catch (e) {}
       document.body.classList.remove('inventory-viewer-mode','manager-authenticated');
       document.getElementById('inventoryViewer').style.display='none';
       document.getElementById('cloudLoginFields').style.display='flex';
@@ -5468,9 +5670,22 @@
     hideNetlifyBadge();
     setTimeout(hideNetlifyBadge, 500);
     setTimeout(hideNetlifyBadge, 2000);
-    // Observe DOM for late injection
+    // Observe DOM only when Netlify badge nodes are actually added
     if (typeof MutationObserver !== 'undefined') {
-      new MutationObserver(hideNetlifyBadge).observe(document.body, { childList: true, subtree: true });
+      const hasNetlifyNode = (n) => {
+        if (!n || n.nodeType !== 1) return false;
+        if ((n.matches && (n.matches('[data-netlify-deploy-id], .netlify-badge, #netlify-badge, a[href*="netlify.com"]'))) ||
+            (n.querySelector && n.querySelector('[data-netlify-deploy-id], .netlify-badge, #netlify-badge, a[href*="netlify.com"]'))) return true;
+        return false;
+      };
+      new MutationObserver((muts) => {
+        for (let i = 0; i < muts.length; i++) {
+          const added = muts[i].addedNodes;
+          for (let j = 0; j < added.length; j++) {
+            if (hasNetlifyNode(added[j])) { hideNetlifyBadge(); return; }
+          }
+        }
+      }).observe(document.body, { childList: true, subtree: true });
     }
 
     // ===== شمارندهٔ اعداد =====
@@ -5566,8 +5781,9 @@
       const area = recordedWaybillM2_(line, item);
       const stored = Number(line.value);
       if (stored > 0 && sale && sale.kind !== 'return') return stored;
-      const savedRate = Number(line.valuePerM2);
-      return area * (savedRate > 0 ? savedRate : (sale && sale.kind === 'return' ? historicalPricePerM2_(sale, line.itemId) : Number(item.valuePerM2) || 0));
+      const hasSavedRate = line && line.valuePerM2 != null && line.valuePerM2 !== '' && Number.isFinite(Number(line.valuePerM2)) && Number(line.valuePerM2) >= 0;
+      if (hasSavedRate) return area * Number(line.valuePerM2);
+      return area * (sale && sale.kind === 'return' ? historicalPricePerM2_(sale, line.itemId) : Number(item.valuePerM2) || 0);
     }
     function saleValue_(sale) {
       return (sale && sale.kind !== 'breakage' ? (sale.items || []).reduce((sum, line) => sum + saleLineValue_(line, sale), 0) : 0);
@@ -5613,8 +5829,35 @@
       }
       return { val: saleValue_(w), cartons, m2 };
     }
+    function buildCustomerResolver_() {
+      const sales = (state.waybills || []).filter(w => w.kind !== 'return' && w.kind !== 'breakage');
+      const pays = ensurePayments_();
+      const nameToPhones = new Map();
+      const register = (name, phone) => {
+        const n = normName_(name);
+        const p = normPhone_(phone);
+        if (n && p) {
+          if (!nameToPhones.has(n)) nameToPhones.set(n, new Set());
+          nameToPhones.get(n).add('p:' + p);
+        }
+      };
+      sales.forEach(w => register(w.customer, w.phone));
+      pays.forEach(p => register(p.customer, p.phone));
+      const uniqueNameToPhone = new Map();
+      nameToPhones.forEach((set, n) => { if (set.size === 1) uniqueNameToPhone.set(n, [...set][0]); });
+      return (name, phone) => {
+        const base = custKeyOf_(name, phone);
+        if (!base) return '';
+        if (base.startsWith('n:')) {
+          const mapped = uniqueNameToPhone.get(base.slice(2));
+          if (mapped) return mapped;
+        }
+        return base;
+      };
+    }
     function ledgerData_() {
       ensurePayments_();
+      const resolveKey = buildCustomerResolver_();
       const map = new Map();
       const get = key => {
         if (!map.has(key)) map.set(key, { key, name: 'بی‌نام', phone: '', count: 0, cartons: 0, m2: 0, amount: 0, paid: 0, balance: 0, last: '' });
@@ -5622,7 +5865,7 @@
       };
       const sales = (state.waybills || []).filter(w => w.kind !== 'return' && w.kind !== 'breakage');
       sales.forEach(w => {
-        const key = custKeyOf_(w.customer, w.phone); if (!key) return;
+        const key = resolveKey(w.customer, w.phone); if (!key) return;
         const c = get(key);
         if ((w.customer || '').trim()) c.name = w.customer.trim();
         if ((w.phone || '').trim()) c.phone = w.phone.trim();
@@ -5631,7 +5874,7 @@
         if ((w.date || '') > c.last) c.last = w.date || '';
       });
       sales.forEach(sale => {
-        const key = custKeyOf_(sale.customer, sale.phone); if (!key) return;
+        const key = resolveKey(sale.customer, sale.phone); if (!key) return;
         const c = get(key);
         returnEntriesForSale_(sale).forEach(entry => {
           const doc = entry.doc;
@@ -5647,9 +5890,10 @@
         });
       });
       state.payments.forEach(p => {
-        const key = custKeyOf_(p.customer, p.phone); if (!key) return;
+        const key = resolveKey(p.customer, p.phone); if (!key) return;
         const c = get(key);
         if ((p.customer || '').trim() && c.name === 'بی‌نام') c.name = p.customer.trim();
+        if ((p.phone || '').trim() && !c.phone) c.phone = p.phone.trim();
         c.paid += Number(p.amount) || 0;
       });
       const list = Array.from(map.values());
@@ -5719,15 +5963,16 @@
       const list = ledgerData_();
       const c = list.find(x => x.key === ledgerOpenKey_);
       if (!c) { ledgerOpenKey_ = null; renderLedger_(); return; }
-      const wbs = (state.waybills || []).filter(w => custKeyOf_(w.customer, w.phone) === c.key);
-      (state.waybills || []).filter(w => w.kind !== 'return' && w.kind !== 'breakage' && custKeyOf_(w.customer, w.phone) === c.key).forEach(sale => {
+      const resolveKey = buildCustomerResolver_();
+      const wbs = (state.waybills || []).filter(w => w.kind !== 'breakage' && resolveKey(w.customer, w.phone) === c.key);
+      (state.waybills || []).filter(w => w.kind !== 'return' && w.kind !== 'breakage' && resolveKey(w.customer, w.phone) === c.key).forEach(sale => {
         returnEntriesForSale_(sale).filter(entry => entry.legacy).forEach(entry => {
           const r = entry.doc;
           wbs.push({ id: 'legacy-view-' + (r.id || sale.id), no: (r.refNo || sale.no || '') + '-R', date: r.date, customer: sale.customer, phone: sale.phone,
             kind: 'return', returnOf: sale.id, __legacyReturn: true, items: [{ itemId: r.itemId, cartons: r.cartons, m2: r.m2, m2PerCarton: r.m2PerCarton }] });
         });
       });
-      const pays = ensurePayments_().filter(p => custKeyOf_(p.customer, p.phone) === c.key).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const pays = ensurePayments_().filter(p => resolveKey(p.customer, p.phone) === c.key).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
       const owed = c.balance > 0.5;
       let html =
         '<button type="button" class="btn btn-outline btn-sm" onclick="ledgerBack_()" style="margin-bottom:8px">→ بازگشت</button>' +

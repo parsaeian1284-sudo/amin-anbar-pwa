@@ -255,14 +255,41 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
+function sanitizeAttemptError(err) {
+  const s = String(err || '');
+  if (!s) return 'upstream_unavailable';
+  if (/429/.test(s)) return 'upstream_rate_limited';
+  if (/timeout/i.test(s)) return 'upstream_timeout';
+  if (/bad_json|invalid_plan_schema/i.test(s)) return 'invalid_response';
+  if (/network/i.test(s)) return 'upstream_network';
+  if (/401|403/.test(s)) return 'upstream_auth';
+  return 'upstream_unavailable';
+}
+
 function createHandler(opts) {
   opts = opts || {};
   const getEnv = () => opts.env || process.env;
   const fetchImpl = opts.fetchImpl || globalThis.fetch;
   const rateBuckets = new Map();
+  const MAX_RATE_BUCKETS = 500;
+
+  function pruneRateBuckets(now) {
+    if (rateBuckets.size < 64) return;
+    for (const [k, arr] of rateBuckets) {
+      const alive = arr.filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS);
+      if (!alive.length) rateBuckets.delete(k);
+      else rateBuckets.set(k, alive);
+    }
+    while (rateBuckets.size >= MAX_RATE_BUCKETS) {
+      const oldestKey = rateBuckets.keys().next().value;
+      if (oldestKey === undefined) break;
+      rateBuckets.delete(oldestKey);
+    }
+  }
 
   function checkRateLimit(userId) {
     const now = Date.now();
+    pruneRateBuckets(now);
     const arr = (rateBuckets.get(userId) || []).filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS);
     if (arr.length >= RATE_LIMIT_MAX) {
       rateBuckets.set(userId, arr);
@@ -488,7 +515,7 @@ function createHandler(opts) {
         timeoutMs: opts.imageTimeoutMs || 18000
       });
       if (!gRes.ok) {
-        return sendJson(res, 503, { ok: false, error: 'خواندن تصویر با Gemini ناموفق بود.', reason: gRes.error });
+        return sendJson(res, 503, { ok: false, error: 'خواندن تصویر با Gemini ناموفق بود.', reason: sanitizeAttemptError(gRes.error) });
       }
       const extracted = sanitizeImageResult(gRes.json);
       if (!extracted) {
@@ -565,9 +592,9 @@ function createHandler(opts) {
             plan
           });
         }
-        attempts.push({ provider: p, error: 'invalid_plan_schema' });
+        attempts.push({ provider: p, error: 'invalid_response' });
       } else {
-        attempts.push({ provider: p, error: out.error });
+        attempts.push({ provider: p, error: sanitizeAttemptError(out.error) });
       }
     }
 

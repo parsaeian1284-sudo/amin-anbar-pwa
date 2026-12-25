@@ -433,7 +433,7 @@ body.theme-dark { --sec-head-bg:#1A1712; --sec-head-tx:#E8D5A3; --card-bg:#14120
         </div>
       </div>
 
-      <div id="more-recon" class="more-part">
+      <div id="more-recon" class="more-part" style="display:none">
         <div class="card">
           <h3>مغایرت‌گیری متراژ با فایل حسابداری</h3>
           <p style="font-size:12px;color:var(--muted)">فایل اکسل یا CSV حسابداری را انتخاب کنید. ستون کد و ستون متراژ به‌صورت خودکار پیدا می‌شوند. اختلاف = موجودی برنامه − موجودی حسابداری.</p>
@@ -699,25 +699,33 @@ body.theme-dark { --sec-head-bg:#1A1712; --sec-head-tx:#E8D5A3; --card-bg:#14120
   
   <script>
   /* بارگذاری تنبل کتابخانه‌های سنگین — سرعت باز شدن اولیه */
-  window.__loadScript = function (src) {
-    return new Promise(function (resolve, reject) {
-      if (document.querySelector('script[data-src="' + src + '"]') || document.querySelector('script[src="' + src + '"]')) {
-        resolve(); return;
-      }
+  const __loadedScripts = new Map();
+  window.__loadScript = function (src, integrity) {
+    if (__loadedScripts.has(src)) return __loadedScripts.get(src);
+    const p = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
       s.src = src; s.async = true; s.dataset.src = src; s.referrerPolicy = 'no-referrer';
-      s.onload = function () { resolve(); };
-      s.onerror = function () { reject(new Error('fail ' + src)); };
+      if (integrity) { s.integrity = integrity; s.crossOrigin = 'anonymous'; }
+      s.onload = function () { s.dataset.loaded = '1'; resolve(); };
+      s.onerror = function () {
+        try { s.remove(); } catch (e) {}
+        __loadedScripts.delete(src);
+        reject(new Error('fail ' + src));
+      };
       document.head.appendChild(s);
     });
+    __loadedScripts.set(src, p);
+    return p;
   };
   window.loadHeavyLibs = function () {
     if (window.__heavyPromise) return window.__heavyPromise;
     window.__heavyPromise = Promise.all([
-      window.__loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'),
-      window.__loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'),
+      window.__loadScript(
+        'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+        'sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA=='
+      ),
       window.__loadScript('./vendor/supabase-2.45.4.js')
-    ]).catch(function () { return null; });
+    ]).catch(function () { window.__heavyPromise = null; return null; });
     return window.__heavyPromise;
   };
   // پیش‌بارگذاری آرام بعد از اولین رندر
