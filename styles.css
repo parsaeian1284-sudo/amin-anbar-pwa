@@ -7,6 +7,9 @@
     body:not(.manager-authenticated):not(.inventory-viewer-mode) #pdf-temp,
     body:not(.manager-authenticated):not(.inventory-viewer-mode) #aiFab,
     body:not(.manager-authenticated):not(.inventory-viewer-mode) #aiSheet,
+    body:not(.manager-authenticated):not(.inventory-viewer-mode) #dnToggle,
+    body:not(.manager-authenticated):not(.inventory-viewer-mode) #pwaInstallBtn,
+    body:not(.manager-authenticated):not(.inventory-viewer-mode) #unsavedBanner,
     body.manager-authenticated #inventoryViewer { display:none !important; }
     body.inventory-viewer-mode .header,
     body.inventory-viewer-mode .main,
@@ -15,7 +18,21 @@
     body.inventory-viewer-mode #receipt,
     body.inventory-viewer-mode #pdf-temp,
     body.inventory-viewer-mode #aiFab,
-    body.inventory-viewer-mode #aiSheet { display:none !important; }
+    body.inventory-viewer-mode #aiSheet,
+    body.inventory-viewer-mode #dnToggle,
+    body.inventory-viewer-mode #pwaInstallBtn,
+    body.inventory-viewer-mode #unsavedBanner { display:none !important; }
+    body.app-locked #aiFab,
+    body.app-locked #aiSheet,
+    body.app-locked #dnToggle,
+    body.app-locked #pwaInstallBtn,
+    body.app-locked #unsavedBanner,
+    body:has(#lockOverlay[style*="flex"]) #aiFab,
+    body:has(#lockOverlay[style*="flex"]) #aiSheet,
+    body:has(#lockOverlay[style*="flex"]) #dnToggle,
+    body:has(#lockOverlay[style*="flex"]) #pwaInstallBtn,
+    body:has(#lockOverlay[style*="flex"]) #unsavedBanner { display:none !important; }
+    #lockOverlay { position: fixed !important; inset: 0 !important; z-index: 100200 !important; }
     body.inventory-viewer-mode {display:block !important;overflow:auto !important}
     body.inventory-viewer-mode #cloudPanel {position:sticky;top:0;z-index:100}
     * {box-sizing: border-box}

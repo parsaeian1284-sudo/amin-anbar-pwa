@@ -14,6 +14,9 @@
   const PIN_KEY = 'amin_lock_pin_v1';
   const AUTO_KEY = 'amin_lock_auto_minutes_v1';
   const BIO_KEY = 'amin_lock_webauthn_v1';
+  const LOCKED_KEY = 'amin_app_locked_v1';
+  const FAIL_KEY = 'amin_lock_fail_v1';
+  const ACTIVE_KEY = 'amin_lock_last_active_v1';
 
   let locked = false;
   let lastActivity = Date.now();
@@ -22,6 +25,8 @@
   function $(id) { return document.getElementById(id); }
   function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
   function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function sStore(k, v) { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} }
+  function sLoad(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function say(msg) { try { if (typeof window.toast === 'function') window.toast(msg); } catch (e) {} }
   function toEnDigits(s) {
     return String(s || '')
@@ -29,27 +34,88 @@
       .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
   }
   function pinValid(p) { return /^\d{4,8}$/.test(p); }
-
-  /* ---------- هش رمز (نمک + SHA-256؛ در نبود crypto.subtle، هش سادهٔ محلی) ---------- */
-  function randHex(n) {
-    try {
-      const a = new Uint8Array(n);
-      (window.crypto || window.msCrypto).getRandomValues(a);
-      return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
-    } catch (e) {
-      let s = '';
-      for (let i = 0; i < n; i++) s += Math.floor(Math.random() * 256).toString(16).padStart(2, '0');
-      return s;
-    }
+  function safeEq_(a, b) {
+    const sa = String(a || ''), sb = String(b || '');
+    if (sa.length !== sb.length) return false;
+    let diff = 0;
+    for (let i = 0; i < sa.length; i++) diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+    return diff === 0;
   }
-  function hashPin(pin, salt, alg) {
-    const msg = salt + ':' + pin;
-    if (alg === 'sha256' && window.crypto && window.crypto.subtle && window.TextEncoder) {
-      const data = new TextEncoder().encode(msg);
-      return window.crypto.subtle.digest('SHA-256', data).then(buf =>
-        Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join(''));
+
+  /* ---------- محدودسازی تلاش ناموفق (ضد Brute-Force) ---------- */
+  function getBackoffSec_() {
+    try {
+      const rec = JSON.parse(load(FAIL_KEY) || 'null');
+      if (!rec || typeof rec.until !== 'number') return 0;
+      const rem = Math.ceil((rec.until - Date.now()) / 1000);
+      if (rem > 0) return rem;
+      if (rec.fails && Date.now() - rec.until > 10 * 60000) store(FAIL_KEY, null);
+      return 0;
+    } catch (e) { return 0; }
+  }
+  function recordPinFail_() {
+    try {
+      const rec = JSON.parse(load(FAIL_KEY) || 'null') || { fails: 0, until: 0 };
+      const fails = (Number(rec.fails) || 0) + 1;
+      const delaySec = fails >= 4 ? Math.min(120, 5 * Math.pow(2, fails - 4)) : 0;
+      store(FAIL_KEY, JSON.stringify({ fails, until: delaySec ? Date.now() + delaySec * 1000 : 0 }));
+      return delaySec;
+    } catch (e) { return 0; }
+  }
+  function clearPinFail_() { store(FAIL_KEY, null); }
+
+  /* ---------- هش رمز (PBKDF2-SHA256 + نمک؛ با سازگاری و ارتقای خودکار هش‌های قدیمی) ---------- */
+  function randBytes(n) {
+    const a = new Uint8Array(n);
+    try { (window.crypto || window.msCrypto).getRandomValues(a); }
+    catch (e) { for (let i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 256); }
+    return a;
+  }
+  function bytesToHex(buf) {
+    return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+  }
+  function hexToBytes(hex) {
+    const out = new Uint8Array(Math.floor(hex.length / 2));
+    for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16) || 0;
+    return out;
+  }
+  function randHex(n) { return bytesToHex(randBytes(n)); }
+  function hashDjb2Iter_(msg) {
+    // ۵۰۰ دور ترکیب نمک‌دار برای محیط‌های بدون crypto.subtle (قوی‌تر از djb2 تک‌دوره)
+    let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+    for (let r = 0; r < 500; r++) {
+      for (let i = 0; i < msg.length; i++) {
+        const c = msg.charCodeAt(i) ^ (r & 0xff);
+        h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+        h2 = (Math.imul(h2 ^ (c + r), 0x85ebca6b) ^ (h1 >>> 13)) >>> 0;
+      }
     }
-    // جایگزین ساده برای محیط‌های بدون crypto.subtle
+    return 'djb2iter$' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+  }
+  function hashPin(pin, salt, alg, iters) {
+    const msg = salt + ':' + pin;
+    const subtle = window.crypto && window.crypto.subtle;
+    if (alg === 'pbkdf2' && subtle && subtle.importKey && subtle.deriveBits && window.TextEncoder) {
+      const enc = new TextEncoder();
+      const saltBytes = hexToBytes(salt);
+      const iterations = Math.max(10000, Number(iters) || 10000);
+      return subtle.importKey('raw', enc.encode(String(pin)), 'PBKDF2', false, ['deriveBits'])
+        .then(key => subtle.deriveBits({ name: 'PBKDF2', salt: saltBytes, iterations, hash: 'SHA-256' }, key, 256))
+        .then(buf => bytesToHex(buf));
+    }
+    if ((alg === 'sha256' || alg === 'sha256-iter') && subtle && subtle.digest && window.TextEncoder) {
+      const rounds = alg === 'sha256-iter' ? 200 : 1;
+      let cur = new TextEncoder().encode(msg);
+      let chain = Promise.resolve(cur);
+      for (let r = 0; r < rounds; r++) {
+        chain = chain.then(buf => subtle.digest('SHA-256', buf).then(ab => new Uint8Array(ab)));
+      }
+      return chain.then(buf => bytesToHex(buf));
+    }
+    if (alg === 'djb2iter') {
+      return Promise.resolve(hashDjb2Iter_(msg));
+    }
+    // سازگاری با هش تک‌دورهٔ djb2 قدیمی برای مهاجرت
     let h = 5381;
     for (let i = 0; i < msg.length; i++) h = ((h << 5) + h + msg.charCodeAt(i)) >>> 0;
     return Promise.resolve('djb2$' + h.toString(16));
@@ -60,16 +126,27 @@
   function hasPin() { const r = getPinRec(); return !!(r && r.hash && r.salt); }
   function savePin(pin) {
     const salt = randHex(16);
-    const alg = (window.crypto && window.crypto.subtle) ? 'sha256' : 'djb2';
-    return hashPin(pin, salt, alg).then(hash => {
-      store(PIN_KEY, JSON.stringify({ salt, hash, alg }));
+    const subtle = window.crypto && window.crypto.subtle;
+    const alg = (subtle && subtle.importKey && subtle.deriveBits) ? 'pbkdf2' : (subtle && subtle.digest ? 'sha256-iter' : 'djb2iter');
+    const iters = alg === 'pbkdf2' ? 10000 : (alg === 'sha256-iter' ? 200 : 500);
+    return hashPin(pin, salt, alg, iters).then(hash => {
+      store(PIN_KEY, JSON.stringify({ salt, hash, alg, iters }));
+      clearPinFail_();
       if (load(AUTO_KEY) === null) store(AUTO_KEY, '5'); // پیش‌فرض مصوب: ۵ دقیقه
     });
   }
   function checkPin(pin) {
     const r = getPinRec();
     if (!r) return Promise.resolve(false);
-    return hashPin(pin, r.salt, r.alg || 'sha256').then(h => h === r.hash).catch(() => false);
+    const alg = r.alg || 'sha256';
+    return hashPin(pin, r.salt, alg, r.iters).then(h => {
+      const ok = safeEq_(h, r.hash);
+      if (ok && (alg === 'djb2' || alg === 'sha256')) {
+        // ارتقای خودکار هش‌های قدیمی پس از تأیید موفق
+        savePin(pin).catch(() => {});
+      }
+      return ok;
+    }).catch(() => false);
   }
 
   /* ---------- اثرانگشت / چهره (WebAuthn، کاملاً محلی) ---------- */
@@ -93,10 +170,8 @@
   }
   function bioEnroll() {
     if (!bioSupported()) return Promise.reject(new Error('unsupported'));
-    const challenge = new Uint8Array(32);
-    (window.crypto || window.msCrypto).getRandomValues(challenge);
-    const userId = new Uint8Array(16);
-    (window.crypto || window.msCrypto).getRandomValues(userId);
+    const challenge = randBytes(32);
+    const userId = randBytes(16);
     return navigator.credentials.create({
       publicKey: {
         challenge,
@@ -108,14 +183,15 @@
         attestation: 'none'
       }
     }).then(cred => {
+      if (!cred || cred.type !== 'public-key' || !cred.rawId) throw new Error('invalid-credential');
       store(BIO_KEY, b64u(cred.rawId));
     });
   }
   function bioVerify() {
     const id = load(BIO_KEY);
     if (!id || !bioSupported()) return Promise.reject(new Error('no-bio'));
-    const challenge = new Uint8Array(32);
-    (window.crypto || window.msCrypto).getRandomValues(challenge);
+    const challenge = randBytes(32);
+    const expectedChallenge = b64u(challenge.buffer);
     return navigator.credentials.get({
       publicKey: {
         challenge,
@@ -123,6 +199,18 @@
         userVerification: 'required',
         timeout: 60000
       }
+    }).then(cred => {
+      if (!cred || cred.type !== 'public-key' || !cred.response || !cred.response.clientDataJSON) {
+        throw new Error('invalid-credential');
+      }
+      const jsonStr = (typeof window.TextDecoder !== 'undefined')
+        ? new window.TextDecoder('utf-8').decode(new Uint8Array(cred.response.clientDataJSON))
+        : '';
+      const clientData = JSON.parse(jsonStr);
+      if (!clientData || clientData.type !== 'webauthn.get' || clientData.challenge !== expectedChallenge || clientData.origin !== window.location.origin) {
+        throw new Error('webauthn-mismatch');
+      }
+      return cred;
     });
   }
 
@@ -146,34 +234,51 @@
   function lockNow() {
     if (!hasPin()) return false;
     locked = true;
+    sStore(LOCKED_KEY, '1');
     document.body.classList.add('app-locked');
     const ov = $('lockOverlay');
     if (ov) {
       ov.style.display = 'flex';
       const inp = $('lockPinInput'); if (inp) { inp.value = ''; setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60); }
-      const err = $('lockErr'); if (err) err.textContent = '';
-      const bio = $('lockBioUnlock'); if (bio) bio.style.display = bioEnrolled() ? 'block' : 'none';
+      const err = $('lockErr');
+      const rem = getBackoffSec_();
+      if (err) err.textContent = rem > 0 ? 'به دلیل تلاش‌های ناموفق، ' + rem + ' ثانیه صبر کنید' : '';
+      const bio = $('lockBioUnlock'); if (bio) bio.style.display = (bioEnrolled() && rem <= 0) ? 'block' : 'none';
     }
     return true;
   }
   function unlock_() {
     locked = false;
     lastActivity = Date.now();
+    sStore(LOCKED_KEY, null);
+    store(ACTIVE_KEY, String(lastActivity));
+    clearPinFail_();
     document.body.classList.remove('app-locked');
     const ov = $('lockOverlay'); if (ov) ov.style.display = 'none';
   }
   function tryUnlockPin() {
     const inp = $('lockPinInput'), err = $('lockErr');
+    const rem = getBackoffSec_();
+    if (rem > 0) {
+      if (err) err.textContent = 'تلاش‌های ناموفق زیاد است؛ ' + rem + ' ثانیه دیگر دوباره امتحان کنید';
+      return;
+    }
     const pin = toEnDigits(inp && inp.value).trim();
     if (!pinValid(pin)) { if (err) err.textContent = 'رمز باید ۴ تا ۸ رقم باشد'; return; }
     checkPin(pin).then(ok => {
       if (ok) { unlock_(); say('قفل باز شد'); }
-      else if (err) { err.textContent = 'رمز نادرست است'; if (inp) { inp.value = ''; inp.focus(); } }
+      else {
+        const delay = recordPinFail_();
+        if (err) err.textContent = delay > 0 ? 'رمز نادرست است؛ ' + delay + ' ثانیه صبر کنید' : 'رمز نادرست است';
+        if (inp) { inp.value = ''; inp.focus(); }
+      }
     });
   }
   function checkIdle() {
     if (!shouldAutoLock()) return;
     const m = autoMinutes();
+    const saved = Number(load(ACTIVE_KEY) || 0);
+    if (saved > 0 && saved < lastActivity) lastActivity = saved;
     if (Date.now() - lastActivity >= m * 60000) lockNow();
   }
 
@@ -181,7 +286,7 @@
   function forgotPin() {
     if (!window.confirm('رمز قفل فراموش شده است؟\nبرای بازنشانی، رمز قفل فعلی و اثرانگشت ثبت‌شده پاک می‌شود.\n(داده‌های انبار دست نمی‌خورد)')) return;
     if (!window.confirm('مطمئن هستید؟ قفل خودکار هم خاموش می‌شود تا رمز تازه بگذارید.')) return;
-    store(PIN_KEY, null); store(AUTO_KEY, '0'); store(BIO_KEY, null);
+    store(PIN_KEY, null); store(AUTO_KEY, '0'); store(BIO_KEY, null); clearPinFail_();
     unlock_();
     renderCardState_();
     say('رمز قفل بازنشانی شد؛ از تنظیمات رمز تازه بگذارید');
@@ -328,10 +433,12 @@
 
   /* ---------- رصد بی‌کاری ---------- */
   function touch_() {
+    if (locked) return;
     const now = Date.now();
     if (now - lastMoveStamp < 1000) return; // محدودسازی برای حرکت ماوس
     lastMoveStamp = now;
     lastActivity = now;
+    store(ACTIVE_KEY, String(now));
   }
   function wireIdle_() {
     ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(ev => {
@@ -340,7 +447,11 @@
     try { document.addEventListener('mousemove', touch_, { passive: true }); } catch (e) {}
     try {
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) { checkIdle(); }
+        if (document.hidden) {
+          store(ACTIVE_KEY, String(lastActivity));
+        } else {
+          checkIdle();
+        }
       });
     } catch (e) {}
     try { setInterval(checkIdle, 15000); } catch (e) {}
@@ -355,15 +466,35 @@
       buildOverlay_();
       buildCard_();
       wireIdle_();
+      if (hasPin() && sLoad(LOCKED_KEY) === '1') {
+        lockNow();
+      } else {
+        const saved = Number(load(ACTIVE_KEY) || 0);
+        if (saved > 0) lastActivity = saved;
+      }
     } catch (e) {}
   });
 
-  /* ---------- دسترسی آزمایشی ---------- */
-  window.__lockDebug_ = {
-    lockNow, unlock: unlock_, checkIdle,
-    isLocked: () => locked,
-    setLastActivity: t => { lastActivity = t; },
-    lastActivity: () => lastActivity,
-    hasPin, autoMinutes
-  };
+  /* ---------- دسترسی فقط‌خواندنی وضعیت + دسترسی آزمایشی فقط در محیط توسعه/تست ---------- */
+  window.aminLockIsLocked = function () { return !!locked; };
+  function isLocalOrDebug_() {
+    try {
+      const host = String((window.location && window.location.hostname) || '').toLowerCase();
+      if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return true;
+      if (window.__ARENA_TEST__ === true) return true;
+      if (/[?&]debug=1\b/.test((window.location && window.location.search) || '')) return true;
+    } catch (e) {}
+    return false;
+  }
+  if (isLocalOrDebug_()) {
+    window.__lockDebug_ = {
+      lockNow, unlock: unlock_, checkIdle,
+      isLocked: () => locked,
+      setLastActivity: t => { lastActivity = t; },
+      lastActivity: () => lastActivity,
+      hasPin, autoMinutes,
+      backoffSec: getBackoffSec_,
+      clearBackoff: clearPinFail_
+    };
+  }
 })();

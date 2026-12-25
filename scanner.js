@@ -9,7 +9,7 @@
   let overlay_ = null, stage_ = null, video_ = null, statusEl_ = null, torchBtn_ = null, frame_ = null;
   let stream_ = null, detector_ = null, hxScanner_ = null;
   let running_ = false, hitDone_ = false, audioCtx_ = null;
-  let torchOn_ = false, torchTrack_ = null, nativeMode_ = false;
+  let torchOn_ = false, torchTrack_ = null, nativeMode_ = false, startSeq_ = 0;
 
   const FA = '۰۱۲۳۴۵۶۷۸۹', AR = '٠١٢٣٤٥٦٧٨٩';
   function toEn_(s) {
@@ -75,15 +75,24 @@
 
   function loadScript_(src) {
     return new Promise(function (resolve, reject) {
+      const existing = document.querySelector('script[src="' + src.replace(/"/g, '\\"') + '"]');
+      if (existing) {
+        if (existing.dataset.loaded === '1') return resolve();
+        existing.addEventListener('load', function () { resolve(); }, { once: true });
+        existing.addEventListener('error', function () { reject(new Error('load-fail')); }, { once: true });
+        return;
+      }
       const s = document.createElement('script');
-      s.src = src; s.onload = resolve;
-      s.onerror = function () { reject(new Error('load-fail')); };
+      s.src = src; s.async = true; s.referrerPolicy = 'no-referrer';
+      s.onload = function () { s.dataset.loaded = '1'; resolve(); };
+      s.onerror = function () { try { s.remove(); } catch (e) {} reject(new Error('load-fail')); };
       document.head.appendChild(s);
     });
   }
 
   async function startCamera_() {
     if (running_) return;
+    const mySeq = ++startSeq_;
     running_ = true; hitDone_ = false;
     overlay_.classList.add('show');
     document.body.style.overflow = 'hidden';
@@ -92,11 +101,17 @@
       setStatus_('این مرورگر از دوربین پشتیبانی نمی‌کند.', true); running_ = false; return;
     }
     try {
-      stream_ = await navigator.mediaDevices.getUserMedia({
+      const s = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false
       });
+      if (!running_ || mySeq !== startSeq_) {
+        try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        return;
+      }
+      stream_ = s;
     } catch (err) {
+      if (!running_ || mySeq !== startSeq_) return;
       running_ = false;
       if (err && err.name === 'NotAllowedError') setStatus_('اجازه‌ی دوربین داده نشد — از تنظیمات مرورگر، دوربین این سایت را مجاز کنید.', true);
       else if (err && err.name === 'NotFoundError') setStatus_('دوربینی روی این گوشی پیدا نشد.', true);
@@ -105,6 +120,11 @@
     }
     video_.srcObject = stream_;
     try { await video_.play(); } catch (e) { /* autoplay guard */ }
+    if (!running_ || mySeq !== startSeq_) {
+      try { if (stream_) stream_.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      stream_ = null;
+      return;
+    }
     video_.style.display = 'block';
 
     // torch capability (native path only)
@@ -120,16 +140,19 @@
         let formats = ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'data_matrix'];
         try {
           const supported = await window.BarcodeDetector.getSupportedFormats();
+          if (!running_ || mySeq !== startSeq_) return;
           formats = formats.filter(function (f) { return supported.indexOf(f) >= 0; });
         } catch (e) { /* keep defaults */ }
+        if (!running_ || mySeq !== startSeq_) return;
         try { detector_ = formats.length ? new window.BarcodeDetector({ formats: formats }) : new window.BarcodeDetector(); }
         catch (e) { detector_ = new window.BarcodeDetector(); }
         nativeMode_ = true;
         setStatus_('', false);
-        nativeLoop_();
+        nativeLoop_(mySeq);
         return;
       } catch (e) { detector_ = null; }
     }
+    if (!running_ || mySeq !== startSeq_) return;
     // fallback: html5-qrcode (bundled, works offline)
     // ابتدا استریم دوربین قبلی بسته می‌شود تا روی iOS/Firefox خطای دوربین اشغال رخ ندهد
     try { if (stream_) stream_.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
@@ -140,31 +163,37 @@
     try {
       setStatus_('در حال آماده‌سازی اسکنر…', false);
       if (!window.Html5Qrcode) await loadScript_('./html5-qrcode.min.js');
+      if (!running_ || mySeq !== startSeq_) return;
       const box = Math.round(Math.min(stage_.clientWidth || 320, stage_.clientHeight || 480) * 0.72);
       hxScanner_ = new window.Html5Qrcode('scanLibBox');
       await hxScanner_.start(
         { facingMode: 'environment' },
         { fps: 10, qrbox: { width: box, height: box } },
-        function (text) { onDetected_(text); },
+        function (text) { if (running_ && mySeq === startSeq_) onDetected_(text); },
         function () { /* frame miss */ }
       );
+      if (!running_ || mySeq !== startSeq_) {
+        try { if (hxScanner_) { const s = hxScanner_; hxScanner_ = null; await s.stop(); s.clear(); } } catch (e) { hxScanner_ = null; }
+        return;
+      }
       const lib = stage_.querySelector('#scanLibBox');
       if (lib) { const v = lib.querySelector('video'); if (v) v.muted = true; }
       nativeMode_ = false;
       setStatus_('', false);
     } catch (err) {
+      if (!running_ || mySeq !== startSeq_) return;
       running_ = false;
       setStatus_('اسکنر راه نیفتاد — گوشی یا مرورگر قدیمی است.', true);
     }
   }
 
-  async function nativeLoop_() {
-    if (!running_ || !detector_) return;
+  async function nativeLoop_(mySeq) {
+    if (!running_ || !detector_ || (mySeq != null && mySeq !== startSeq_)) return;
     try {
       const codes = await detector_.detect(video_);
       if (codes && codes.length && codes[0].rawValue) { onDetected_(codes[0].rawValue); return; }
     } catch (e) { /* retry */ }
-    if (running_) setTimeout(nativeLoop_, 180);
+    if (running_ && (mySeq == null || mySeq === startSeq_)) setTimeout(function () { nativeLoop_(mySeq); }, 180);
   }
 
   function onDetected_(raw) {
@@ -189,7 +218,7 @@
   }
 
   function closeScanner() {
-    running_ = false; hitDone_ = false;
+    running_ = false; hitDone_ = false; startSeq_++;
     overlay_ && overlay_.classList.remove('show');
     overlay_ && overlay_.classList.remove('scan-hit');
     document.body.style.overflow = '';

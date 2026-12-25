@@ -68,10 +68,10 @@
 </div>
 <script>
 const CFG = window.WAREHOUSE_CLOUD_CONFIG || {};
-let WH = 'amin';
+let WH = (typeof CFG.warehouseId === 'string' && CFG.warehouseId.trim()) ? CFG.warehouseId.trim() : '';
 const configured = typeof CFG.anonKey === 'string' && CFG.anonKey.trim() !== '' && !/PASTE_/.test(CFG.anonKey);
 const $ = id => document.getElementById(id);
-const fmt = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const fmt = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const escHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const FA_D = '۰۱۲۳۴۵۶۷۸۹', AR_D = '٠١٢٣٤٥٦٧٨٩';
 const normQ = s => String(s == null ? '' : s)
@@ -79,7 +79,7 @@ const normQ = s => String(s == null ? '' : s)
   .replace(/[٠-٩]/g, d => String(AR_D.indexOf(d)))
   .replace(/ي/g, 'ی').replace(/ك/g, 'ک')
   .trim().toLowerCase();
-let client = null, rows = [];
+let client = null, rows = [], memberWarehouses = [];
 
 function show(which) {
   $('login').style.display = which === 'login' ? '' : 'none';
@@ -118,41 +118,96 @@ function render() {
   $('list').innerHTML = html || '<div class="msg">کالایی پیدا نشد.</div>';
 }
 
+async function verifyMembership_() {
+  const { data: sessData, error: sessErr } = await client.auth.getSession();
+  if (sessErr) throw sessErr;
+  const session = sessData && sessData.session;
+  if (!session || !session.user) return { ok: false, reason: 'login' };
+  const { data: mems, error: memErr } = await client
+    .from('warehouse_memberships')
+    .select('warehouse_id,role')
+    .eq('user_id', session.user.id);
+  if (memErr) throw memErr;
+  const list = (mems || []).map(m => m && m.warehouse_id).filter(Boolean);
+  if (!list.length) return { ok: false, reason: 'no_access' };
+  memberWarehouses = list;
+  if (!WH || !list.includes(WH)) WH = list[0];
+  $('whSel').innerHTML = memberWarehouses.map(id => `<option value="${escHtml(id)}">${escHtml(id === 'amin' ? 'موجودی کاشی امین' : id)}</option>`).join('');
+  $('whSel').value = WH;
+  return { ok: true };
+}
+
 async function load() {
-  status('در حال دریافت موجودی...');
-  const { data, error } = await client.from('warehouse_inventory')
-    .select('code,name,size,grade,stock_m2,m2_per_carton,cartons_per_pallet,brand,updated_at')
-    .eq('warehouse_id', WH);
-  if (error) { status('خطا در دریافت موجودی: ' + error.message, true); return; }
-  rows = (data || []).map(r => ({ code: String(r.code || ''), name: String(r.name || ''), size: String(r.size || ''), grade: String(r.grade || ''), stock: Number(r.stock_m2 || 0), m2c: Number(r.m2_per_carton || 0), cpp: Number(r.cartons_per_pallet || 0), brand: r.brand || '' }));
-  const last = (data || []).map(r => r.updated_at).filter(Boolean).sort().pop();
-  $('upd').innerHTML = last ? 'آخرین به‌روزرسانی<br>' + escHtml(new Date(last).toLocaleString('fa-IR')) : '';
-  $('fSize').innerHTML = '<option value="">همه سایزها</option>';
-  $('fGrade').innerHTML = '<option value="">همه گریدها</option>';
-  [...new Set(rows.map(r => r.size).filter(Boolean))].sort((a, b) => sk(a) - sk(b) || a.localeCompare(b, 'fa')).forEach(v => $('fSize').insertAdjacentHTML('beforeend', `<option value="${escHtml(v)}">${escHtml(v)}</option>`));
-  [...new Set(rows.map(r => r.grade).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fa')).forEach(v => $('fGrade').insertAdjacentHTML('beforeend', `<option value="${escHtml(v)}">${escHtml(v)}</option>`));
-  status(rows.length ? '' : 'برای این انبار موجودی منتشر نشده است یا شما دسترسی ندارید.', !rows.length);
-  show('app'); render();
+  if (!client) { show('none'); status('اتصال به سرور برقرار نیست.', true); return; }
+  try {
+    status('در حال بررسی دسترسی و دریافت موجودی...');
+    const mem = await verifyMembership_();
+    if (!mem.ok) {
+      if (mem.reason === 'login') { show('login'); status(''); }
+      else { show('none'); status('حساب کاربری شما به هیچ انباری دسترسی ندارد.', true); }
+      return;
+    }
+    const { data, error } = await client.from('warehouse_inventory')
+      .select('code,name,size,grade,stock_m2,m2_per_carton,cartons_per_pallet,brand,updated_at')
+      .eq('warehouse_id', WH);
+    if (error) { show('app'); status('خطا در دریافت موجودی: ' + error.message, true); return; }
+    rows = (data || []).map(r => ({
+      code: String((r && r.code) || ''),
+      name: String((r && r.name) || ''),
+      size: String((r && r.size) || ''),
+      grade: String((r && r.grade) || ''),
+      stock: Number((r && r.stock_m2) || 0),
+      m2c: Number((r && r.m2_per_carton) || 0),
+      cpp: Number((r && r.cartons_per_pallet) || 0),
+      brand: String((r && r.brand) || '')
+    }));
+    const last = (data || []).map(r => r && r.updated_at).filter(Boolean).sort().pop();
+    $('upd').innerHTML = last ? 'آخرین به‌روزرسانی<br>' + escHtml(new Date(last).toLocaleString('fa-IR')) : '';
+    $('fSize').innerHTML = '<option value="">همه سایزها</option>';
+    $('fGrade').innerHTML = '<option value="">همه گریدها</option>';
+    [...new Set(rows.map(r => r.size).filter(Boolean))].sort((a, b) => sk(a) - sk(b) || a.localeCompare(b, 'fa')).forEach(v => $('fSize').insertAdjacentHTML('beforeend', `<option value="${escHtml(v)}">${escHtml(v)}</option>`));
+    [...new Set(rows.map(r => r.grade).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fa')).forEach(v => $('fGrade').insertAdjacentHTML('beforeend', `<option value="${escHtml(v)}">${escHtml(v)}</option>`));
+    status(rows.length ? '' : 'برای این انبار موجودی منتشر نشده است یا شما دسترسی ندارید.', !rows.length);
+    show('app'); render();
+  } catch (err) {
+    show('none');
+    status('خطا در برقراری ارتباط با سرور: ' + (err && err.message ? err.message : 'نامشخص'), true);
+  }
 }
 
 async function init() {
-  if (!configured || typeof supabase === 'undefined') {
-    show('none'); status('این صفحه هنوز به سرور وصل نیست. کلید عمومی باید در cloud-config.js قرار گیرد.', true); return;
+  try {
+    if (!configured || typeof supabase === 'undefined') {
+      show('none'); status('این صفحه هنوز به سرور وصل نیست. کلید عمومی باید در cloud-config.js قرار گیرد.', true); return;
+    }
+    client = supabase.createClient(CFG.url, CFG.anonKey);
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    if (data && data.session) { await load(); } else { show('login'); }
+  } catch (err) {
+    show('none');
+    status('خطا در راه‌اندازی اتصال آنلاین: ' + (err && err.message ? err.message : 'نامشخص'), true);
   }
-  client = supabase.createClient(CFG.url, CFG.anonKey);
-  const { data } = await client.auth.getSession();
-  if (data && data.session) { await load(); } else { show('login'); }
 }
 
-$('btnLogin').onclick = async () => {
+async function doLogin_() {
   $('loginErr').textContent = '';
-  const { error } = await client.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pass').value });
-  if (error) { $('loginErr').textContent = 'ورود ناموفق: ' + error.message; return; }
-  $('pass').value = '';
-  await load();
-};
-$('btnOut').onclick = async () => { await client.auth.signOut(); rows = []; show('login'); status(''); };
-['q', 'fSize', 'fGrade', 'sort'].forEach(id => $(id).addEventListener('input', render));
+  try {
+    if (!client) { $('loginErr').textContent = 'اتصال به سرور برقرار نیست.'; return; }
+    const { error } = await client.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pass').value });
+    if (error) { $('loginErr').textContent = 'ورود ناموفق: ' + error.message; return; }
+    $('pass').value = '';
+    await load();
+  } catch (err) {
+    $('loginErr').textContent = 'خطا در ورود: ' + (err && err.message ? err.message : 'نامشخص');
+  }
+}
+
+$('btnLogin').onclick = doLogin_;
+[$('email'), $('pass')].forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doLogin_(); } }));
+$('btnOut').onclick = async () => { try { if (client) await client.auth.signOut(); } catch (e) {} rows = []; memberWarehouses = []; show('login'); status(''); };
+$('q').addEventListener('input', render);
+['fSize', 'fGrade', 'sort'].forEach(id => $(id).addEventListener('change', render));
 $('whSel').addEventListener('change', () => { WH = $('whSel').value; $('fSize').innerHTML = '<option value="">همه سایزها</option>'; $('fGrade').innerHTML = '<option value="">همه گریدها</option>'; $('q').value = ''; load(); });
 init();
 </script>

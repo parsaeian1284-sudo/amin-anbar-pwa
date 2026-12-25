@@ -157,7 +157,7 @@
       rate: rate,
       cartons: parts.cartons || 0,
       sheets: parts.sheets || 0,
-      looseM2: parts.looseM2 || 0,
+      looseM2: (parts.looseM2 != null ? parts.looseM2 : parts.leftM2) || 0,
       pallets: pallets,
       remCartons: remC,
       cpp: cpp
@@ -742,6 +742,9 @@
     if (fields.isBreak) {
       var brk = document.getElementById('wbBreak');
       if (brk) { brk.checked = true; changed.push('isBreak'); }
+    }
+    if ((fields.driverName || fields.driverPhone || fields.driverInfo) && typeof window.showWbDriverFields_ === 'function') {
+      window.showWbDriverFields_(true);
     }
     // تکمیل خودکار شماره مشتری از دفترچه تلفن در صورت خالی بودن تلفن
     var autoPhoneMsg = '';
@@ -1735,19 +1738,26 @@
     }
 
     if (act === 'wb-confirm-save') {
-      var beforeLen = (st.waybills || []).length;
-      var noVal = (document.getElementById('wbNo')?.value || '').trim();
-      if (typeof window.saveWaybill === 'function') window.saveWaybill();
-      var afterWbs = getState_().waybills || [];
-      if (afterWbs.length > beforeLen) {
-        var created = afterWbs.find(function (w) { return String(w.no) === noVal; }) || afterWbs[afterWbs.length - 1];
-        setMode_('idle');
-        appendBot_(
-          '<div class="ai-ok">✓ حواله با موفقیت ثبت شد و موجودی به‌روزرسانی گردید!</div>' +
-          (created ? wbCardHtml_(created) : '')
-        );
-      } else {
-        appendBot_('<div class="ai-warn">حواله ثبت نشد؛ لطفاً پیام بالای صفحه یا کادرهای فرم را بررسی کنید (مثلاً شماره تکراری یا موجودی ناکافی).</div>');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try {
+        var curSt = getState_();
+        var beforeLen = (curSt.waybills || []).length;
+        var noVal = (document.getElementById('wbNo')?.value || '').trim();
+        var saveRet = (typeof window.saveWaybill === 'function') ? window.saveWaybill() : false;
+        var afterWbs = getState_().waybills || [];
+        if (saveRet !== false && afterWbs.length > beforeLen) {
+          var created = (noVal ? afterWbs.find(function (w) { return String(w.no) === noVal; }) : null) || afterWbs[0] || afterWbs[afterWbs.length - 1];
+          setMode_('idle');
+          appendBot_(
+            '<div class="ai-ok">✓ حواله با موفقیت ثبت شد و موجودی به‌روزرسانی گردید!</div>' +
+            (created ? wbCardHtml_(created) : '')
+          );
+        } else {
+          appendBot_('<div class="ai-warn">حواله ثبت نشد؛ لطفاً پیام بالای صفحه یا کادرهای فرم را بررسی کنید (مثلاً شماره تکراری یا موجودی ناکافی).</div>');
+        }
+      } finally {
+        btn.disabled = false;
       }
       return;
     }
@@ -1842,11 +1852,26 @@
         return;
       }
       if (act === 'daily-channel') {
-        var webhook = String((st.settings && st.settings.webhookUrl) || '').trim();
+        var curSettings = (getState_().settings || {});
+        var webhook = String(curSettings.webhookUrl || '').trim();
         if (!webhook) { toast_('ابتدا آدرس کانال (webhook) را در تنظیمات وارد کنید'); return; }
-        if (typeof window.sendToChannel === 'function') {
-          window.sendToChannel({ type: 'stock', text: msgText });
-          toast_('گزارش موجودی به کانال ارسال شد');
+        if (typeof window.sendToChannel !== 'function') { toast_('ارسال به کانال در دسترس نیست'); return; }
+        try {
+          var sendRes = window.sendToChannel({ type: 'stock', text: msgText });
+          if (sendRes && typeof sendRes.then === 'function') {
+            btn.disabled = true;
+            Promise.resolve(sendRes).then(function (ok) {
+              btn.disabled = false;
+              if (ok !== false) toast_('گزارش موجودی به کانال ارسال شد');
+            }, function () {
+              btn.disabled = false;
+              toast_('ارسال به کانال ناموفق بود');
+            });
+          } else if (sendRes !== false) {
+            toast_('گزارش موجودی به کانال ارسال شد');
+          }
+        } catch (err) {
+          toast_('ارسال به کانال ناموفق بود');
         }
         return;
       }
@@ -2180,10 +2205,23 @@
 
   // ===== کلید شخصی دستیار (اختیاری، کاملاً محلی) =====
   var BYO_KEY = 'amin_ai_byo_v1';
+  function validateByoBase_(rawBase) {
+    var raw = String(rawBase || '').trim();
+    if (!raw) return '';
+    try {
+      var u = new URL(raw);
+      if (u.username || u.password) return '';
+      if (u.protocol === 'https:') return raw.replace(/\/+$/, '');
+      if (u.protocol === 'http:' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname)) return raw.replace(/\/+$/, '');
+      return '';
+    } catch (e) { return ''; }
+  }
   function loadByo_() {
     try {
       var j = JSON.parse(localStorage.getItem(BYO_KEY) || 'null');
-      return (j && j.on && j.key && j.base) ? j : null;
+      if (!j || !j.on || !j.key || !j.base) return null;
+      var safeBase = validateByoBase_(j.base);
+      return safeBase ? Object.assign({}, j, { base: safeBase }) : null;
     } catch (e) { return null; }
   }
   function buildAiSnapshot_() {
@@ -2232,7 +2270,7 @@
     if (!cfg) { if (pendingEl && pendingEl.parentNode) pendingEl.remove(); return null; }
     try {
       var base = String(cfg.base).replace(/\/+$/, '');
-      var redacted = Core.redactPhones(clean);
+      var redacted = Core.redactKnownEntities ? Core.redactKnownEntities(clean, getState_(), { strict: true }) : Core.redactPhones(clean);
       var snap = buildAiSnapshot_();
       var body = {
         model: cfg.model || 'gpt-4o-mini',
@@ -2245,6 +2283,7 @@
       };
       var res = await fetch(base + '/chat/completions', {
         method: 'POST',
+        redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.key },
         body: JSON.stringify(body)
       });
@@ -2256,7 +2295,7 @@
         appendBot_('<div class="ai-warn">کلید شخصی: ' + esc_(String(msg).slice(0, 160)) + ' — پاسخ آفلاین داده می‌شود.</div>');
         return null;
       }
-      ctx.activeEngineTag = 'کلید شخصی شما · ' + esc_(cfg.model || 'gpt-4o-mini');
+      ctx.activeEngineTag = 'کلید شخصی شما · ' + String(cfg.model || 'gpt-4o-mini').slice(0, 60);
       appendBot_('<div class="ai-lead">' + esc_(String(txt)).replace(/\n/g, '<br>') + '</div>');
       ctx.activeEngineTag = '';
       return { intent: 'reply', raw: clean };
@@ -2282,10 +2321,11 @@
         if (pendingEl && pendingEl.parentNode) pendingEl.remove();
         return userLlmOrOffline_(clean, false, '');
       }
-      // حفاظت حریم خصوصی: شماره‌های تلفن قبل از خروج از گوشی ماسک می‌شوند
-      var redacted = Core.redactPhones(clean);
+      // حفاظت حریم خصوصی: شماره تلفن و نام‌های ثبت‌شدهٔ مشتریان/رانندگان پیش از خروج از گوشی ماسک می‌شوند
+      var redacted = Core.redactKnownEntities ? Core.redactKnownEntities(clean, getState_(), { strict: false }) : Core.redactPhones(clean);
       var res = await fetch('/api/assistant', {
         method: 'POST',
+        redirect: 'error',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ' + token
@@ -2331,6 +2371,7 @@
     return Boolean(cl && cl.auth && typeof cl.auth.getSession === 'function');
   }
 
+  var LOCAL_ONLY_INTENTS = { dataQa: 1, help: 1, summary: 1, low_stock: 1, wb_status: 1, wb_clear: 1, wb_exit: 1 };
   function ask(text, opts) {
     ensureUI_();
     syncProviderUI_();
@@ -2343,10 +2384,13 @@
     // حالت یکی‌یکی: ورودی مستقیم در کادر فعلی فرم می‌نشیند (دکمه‌های میانبر مستثنی‌اند)
     if (!(opts && opts.command) && wizHandleText_(clean)) return null;
 
-    // پرسش آماری از داده‌های خود انبار: همیشه محلی و فوری جواب داده می‌شود
+    // دستورات محلی، آماری و دکمه‌های میانبر هرگز به سرور آنلاین ارسال نمی‌شوند
     try {
       var preCmd = Core.parseCommand(clean, { mode: ctx.mode });
-      if (preCmd && preCmd.intent === 'dataQa') { handleCommand_(preCmd); return preCmd; }
+      if (preCmd && (preCmd.intent === 'dataQa' || (opts && (opts.command || opts.local)) || LOCAL_ONLY_INTENTS[preCmd.intent])) {
+        handleCommand_(preCmd);
+        return preCmd;
+      }
     } catch (e) {}
 
     // مسیر آفلاین فوری و هم‌زمان (وقتی آفلاین انتخاب شده یا نشست ابری فعال نیست)
@@ -2389,7 +2433,7 @@
     card.id = 'aiByoCard';
     card.innerHTML =
       '<h3>دستیار هوشمند — کلید شخصی (اختیاری)</h3>' +
-      '<p class="settings-group-note">اگر سرور دستیار در دسترس نبود، می‌توانی با کلید API خودت از یک سرویس سازگار با OpenAI بپرسی. بدون این کلید، هیچ چیزی در برنامه تغییر نمی‌کند. کلید فقط در همین مرورگر ذخیره می‌شود و هنگام پرسو جو، فقط «خلاصهٔ آماری انبار + متن سؤال» فرستاده می‌شود؛ نام و تلفن مشتریان هرگز ارسال نمی‌شود.</p>' +
+      '<p class="settings-group-note">اگر سرور دستیار در دسترس نبود، می‌توانی با کلید API خودت از یک سرویس سازگار با OpenAI بپرسی. بدون این کلید، هیچ چیزی در برنامه تغییر نمی‌کند. آدرس سرویس باید HTTPS باشد. کلید فقط در همین مرورگر ذخیره می‌شود و هنگام پرس‌وجو، فقط «خلاصهٔ آماری انبار + متن سؤال بدون نام و تلفن مشتریان/رانندگان» فرستاده می‌شود. توجه: در خواندن عکس حواله، تصویر برای استخراج متن به Gemini ارسال می‌شود؛ در صورت داشتن اطلاعات محرمانه احتیاط کنید.</p>' +
       '<div class="settings-table-wrap"><table class="settings-table"><tbody>' +
       '<tr><td>استفاده از کلید شخصی من</td><td><label class="settings-check"><input type="checkbox" id="aiByoOn"> فعال</label></td></tr>' +
       '<tr><td>آدرس سرویس (سازگار با OpenAI)</td><td><input id="aiByoBase" type="text" dir="ltr" placeholder="https://api.openai.com/v1"></td></tr>' +
@@ -2417,9 +2461,15 @@
     }
     paintState_();
     document.getElementById('aiByoSave').addEventListener('click', function () {
+      var rawBase = String(baseEl.value || '').trim() || 'https://api.openai.com/v1';
+      var safeBase = validateByoBase_(rawBase);
+      if (rawBase && !safeBase) {
+        if (typeof toast === 'function') toast('آدرس سرویس کلید شخصی باید با https:// شروع شود');
+        return;
+      }
       var c = {
         on: !!onEl.checked,
-        base: String(baseEl.value || '').trim() || 'https://api.openai.com/v1',
+        base: safeBase || 'https://api.openai.com/v1',
         model: String(modelEl.value || '').trim() || 'gpt-4o-mini',
         key: String(keyEl.value || '').trim()
       };
@@ -2433,16 +2483,24 @@
       pre.style.display = (pre.style.display === 'none') ? 'block' : 'none';
     });
     document.getElementById('aiByoTest').addEventListener('click', function () {
+      var rawBase = String(baseEl.value || '').trim() || 'https://api.openai.com/v1';
+      var safeBase = validateByoBase_(rawBase);
       var c = {
         on: true,
-        base: String(baseEl.value || '').trim() || 'https://api.openai.com/v1',
+        base: safeBase,
         model: String(modelEl.value || '').trim() || 'gpt-4o-mini',
         key: String(keyEl.value || '').trim()
       };
+      if (!c.base) {
+        stateEl.textContent = 'آدرس سرویس باید معتبر و با https:// باشد';
+        if (typeof toast === 'function') toast('آدرس سرویس کلید شخصی باید با https:// شروع شود');
+        return;
+      }
       if (!c.key) { if (typeof toast === 'function') toast('اول کلید API را وارد کنید'); return; }
       stateEl.textContent = 'در حال آزمایش…';
       fetch(c.base.replace(/\/+$/, '') + '/chat/completions', {
         method: 'POST',
+        redirect: 'error',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + c.key },
         body: JSON.stringify({ model: c.model, messages: [{ role: 'user', content: 'فقط بنویس: سالم' }], max_tokens: 5 })
       }).then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { ok: r.ok, j: j }; }); })
@@ -2471,6 +2529,10 @@
   });
 
   document.addEventListener('keydown', function (e) {
+    var lockOv = document.getElementById('lockOverlay');
+    var isLocked = (document.body && document.body.classList && document.body.classList.contains('app-locked')) ||
+      (lockOv && lockOv.style && lockOv.style.display === 'flex');
+    if (isLocked) return;
     if (e.key === 'Escape') {
       var s = document.getElementById('aiSheet');
       if (s && s.style.display !== 'none') close();

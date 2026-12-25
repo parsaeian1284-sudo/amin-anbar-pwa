@@ -105,26 +105,38 @@
   }
 
   const data = decodePayload();
-  if (!data || !Array.isArray(data.rows)) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.rows)) {
     status('لینک نامعتبر است یا داده‌ای ندارد.', true);
     $('meta').textContent = 'لینک خراب یا ناقص';
     return;
   }
-  if (data.exp && Date.now() > Number(data.exp)) {
-    status('مهلت این لینک تمام شده است. از مدیر انبار لینک جدید بخواهید.', true);
-    $('meta').textContent = 'منقضی‌شده';
-    return;
+  let expTs = 0;
+  if (data.exp !== undefined && data.exp !== null && data.exp !== '') {
+    expTs = Number(data.exp);
+    if (!Number.isFinite(expTs) || expTs <= 0) {
+      status('تاریخ انقضای این لینک نامعتبر است.', true);
+      $('meta').textContent = 'لینک نامعتبر';
+      return;
+    }
+    if (Date.now() > expTs) {
+      status('مهلت این لینک تمام شده است. از مدیر انبار لینک جدید بخواهید.', true);
+      $('meta').textContent = 'منقضی‌شده';
+      return;
+    }
   }
-  rows = data.rows.map(r => ({
-    code: r.c || r.code || '',
-    name: r.n || r.name || '',
-    size: r.s || r.size || '',
-    grade: r.g || r.grade || '',
-    brand: r.b || r.brand || '',
-    stock: Number(r.m != null ? r.m : r.stock) || 0
-  }));
-  const expStr = data.exp ? new Date(Number(data.exp)).toLocaleString('fa-IR') : 'بدون انقضا';
-  $('meta').textContent = (data.title || 'موجودی عمومی') + ' — اعتبار تا ' + expStr + ' — ' + rows.length + ' کالا';
+  rows = data.rows
+    .filter(r => r && typeof r === 'object' && !Array.isArray(r))
+    .map(r => ({
+      code: String(r.c != null ? r.c : (r.code != null ? r.code : '')),
+      name: String(r.n != null ? r.n : (r.name != null ? r.name : '')),
+      size: String(r.s != null ? r.s : (r.size != null ? r.size : '')),
+      grade: String(r.g != null ? r.g : (r.grade != null ? r.grade : '')),
+      brand: String(r.b != null ? r.b : (r.brand != null ? r.brand : '')),
+      stock: Number(r.m != null ? r.m : r.stock) || 0
+    }));
+  const expStr = expTs ? new Date(expTs).toLocaleString('fa-IR') : 'بدون انقضا';
+  const titleStr = (typeof data.title === 'string' && data.title.trim()) ? data.title.trim() : 'موجودی عمومی';
+  $('meta').textContent = titleStr + ' — اعتبار تا ' + expStr + ' — ' + rows.length + ' کالا';
   $('filters').style.display = '';
   const sizes = [...new Set(rows.map(r => r.size).filter(Boolean))].sort((a, b) => (sizeKey(a) - sizeKey(b)) || a.localeCompare(b, 'fa'));
   sizes.forEach(s => {

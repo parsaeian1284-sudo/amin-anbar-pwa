@@ -1056,8 +1056,10 @@ html body .ai-kv > div.ai-tiny { background:none; border:0; padding:0; }
 
 /* ===== قفل خودکار و امنیت (lock.js) ===== */
 html body.app-locked { overflow:hidden; }
-html body #lockOverlay { position:fixed; inset:0; z-index:100000; display:none; align-items:center; justify-content:center; background:var(--ds-bg); padding:20px; }
+html body #lockOverlay { position:fixed; inset:0; z-index:100200; display:none; align-items:center; justify-content:center; background:var(--ds-bg); padding:20px; }
 html body.app-locked #lockOverlay { display:flex; }
+html body.app-locked #aiFab, html body.app-locked #aiSheet, html body.app-locked #dnToggle, html body.app-locked #pwaInstallBtn, html body.app-locked #unsavedBanner { display:none !important; }
+html body:not(.manager-authenticated):not(.inventory-viewer-mode) #dnToggle, html body:not(.manager-authenticated):not(.inventory-viewer-mode) #pwaInstallBtn, html body.inventory-viewer-mode #dnToggle, html body.inventory-viewer-mode #pwaInstallBtn { display:none !important; }
 html body #lockOverlay .lock-box { width:min(340px,92vw); background:var(--ds-surface); border:1px solid var(--ds-line); border-radius:18px; padding:24px 20px; text-align:center; box-shadow:0 18px 50px rgba(0,0,0,.35); }
 html body #lockOverlay .lock-emblem { width:64px; height:64px; object-fit:contain; margin:0 auto 8px; }
 html body #lockOverlay h2 { margin:0 0 6px; font-size:18px; color:var(--ds-text); }
