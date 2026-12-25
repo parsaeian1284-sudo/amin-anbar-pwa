@@ -1064,4 +1064,28 @@ html body #lockOverlay .lock-err { min-height:18px !important; font-size:12px !i
 html body #lockOverlay .btn { width:100% !important; margin-top:8px !important;}
 html body #lockOverlay .lock-forgot { background:none !important; border:0 !important; color:var(--ds-muted) !important; font-size:11px !important; margin-top:14px !important; cursor:pointer !important; text-decoration:underline !important; min-height:0 !important; padding:4px !important;}
 
-}}/* پایان @layer ds — پالت واحد */
+}}/* پایان @layer ds — پالت واحد *//* ===== v5.18.29: لوزی‌ها جمع‌وجورتر ===== */
+
+
+@layer ds { @layer ds { @media screen {
+html body .orbit2 {height:520px !important;}
+html body .orbit2-item.p-c {width:150px !important;height:150px !important;margin:-75px 0 0 -75px !important;}
+html body .orbit2-item.p-c .orbit2-ico svg {width:36px !important;height:36px !important;}
+html body .orbit2-item.p-c .orbit2-lbl {font-size:14px !important;max-width:126px !important;}
+html body .orbit2-item.p-tr, html body .orbit2-item.p-tl, html body .orbit2-item.p-br, html body .orbit2-item.p-bl {width:108px !important;height:108px !important;margin:-54px 0 0 -54px !important;}
+html body .orbit2-item.p-tr {transform:translate(92px,-122px) rotate(45deg) !important;}
+html body .orbit2-item.p-tl {transform:translate(-92px,-122px) rotate(45deg) !important;}
+html body .orbit2-item.p-br {transform:translate(92px,122px) rotate(45deg) !important;}
+html body .orbit2-item.p-bl {transform:translate(-92px,122px) rotate(45deg) !important;}
+html body .orbit2-item.p-st, html body .orbit2-item.p-sb {width:72px !important;height:72px !important;margin:-36px 0 0 -36px !important;}
+html body .orbit2-item.p-st {transform:translate(0,-196px) rotate(45deg) !important;}
+html body .orbit2-item.p-sb {transform:translate(0,196px) rotate(45deg) !important;}
+}}}
+@layer ds { @layer ds { @media screen {
+html body .orbit2-item > .orbit2-ico, html body .orbit2-item > .orbit2-lbl {position:absolute !important;left:50% !important;top:50% !important;width:max-content !important;margin:0 !important;}
+html body .orbit2-item > .orbit2-ico {display:flex !important;transform:translate(-50%,-50%) rotate(-45deg) translateY(-12px) !important;}
+html body .orbit2-item > .orbit2-lbl {transform:translate(-50%,-50%) rotate(-45deg) translateY(18px) !important;}
+html body .orbit2-item.p-st > .orbit2-ico, html body .orbit2-item.p-sb > .orbit2-ico {transform:translate(-50%,-50%) rotate(-45deg) translateY(-9px) !important;}
+html body .orbit2-item.p-st > .orbit2-lbl, html body .orbit2-item.p-sb > .orbit2-lbl {transform:translate(-50%,-50%) rotate(-45deg) translateY(12px) !important;}
+html body .orbit2-item > .orbit2-ico:empty + .orbit2-lbl {transform:translate(-50%,-50%) rotate(-45deg) !important;}
+}}}

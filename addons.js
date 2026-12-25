@@ -3531,6 +3531,7 @@ window.unitToCartons_ = unitToCartons_;
   });
 })();
 
+/* --- v5.18.29: لوزی‌ها جمع‌وجورتر (بازسازی از بستهٔ Drive؛ اندازه و جای لوزی‌ها در tools/design.src.css است و ساختار .orbit2-ico/.orbit2-lbl به‌عنوان فرزند مستقیم لوزی برای وسط‌چینی دقیق لازم است) --- */
 /* --- v5.18.10: چیدمان لوزی‌ها + MFS محو + تپ = MFS بزرگ و ورود + فوتر نسخه/گروه --- */
 (function () {
   function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }

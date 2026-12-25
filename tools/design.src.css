@@ -1067,4 +1067,28 @@ html body #lockOverlay .lock-err { min-height:18px; font-size:12px; color:var(--
 html body #lockOverlay .btn { width:100%; margin-top:8px; }
 html body #lockOverlay .lock-forgot { background:none; border:0; color:var(--ds-muted); font-size:11px; margin-top:14px; cursor:pointer; text-decoration:underline; min-height:0; padding:4px; }
 
-}}/* پایان @layer ds — پالت واحد */
+}}/* پایان @layer ds — پالت واحد *//* ===== v5.18.29: لوزی‌ها جمع‌وجورتر ===== */
+
+
+@layer ds { @layer ds { @media screen {
+html body .orbit2 {height:520px;}
+html body .orbit2-item.p-c {width:150px;height:150px;margin:-75px 0 0 -75px;}
+html body .orbit2-item.p-c .orbit2-ico svg {width:36px;height:36px;}
+html body .orbit2-item.p-c .orbit2-lbl {font-size:14px;max-width:126px;}
+html body .orbit2-item.p-tr, html body .orbit2-item.p-tl, html body .orbit2-item.p-br, html body .orbit2-item.p-bl {width:108px;height:108px;margin:-54px 0 0 -54px;}
+html body .orbit2-item.p-tr {transform:translate(92px,-122px) rotate(45deg);}
+html body .orbit2-item.p-tl {transform:translate(-92px,-122px) rotate(45deg);}
+html body .orbit2-item.p-br {transform:translate(92px,122px) rotate(45deg);}
+html body .orbit2-item.p-bl {transform:translate(-92px,122px) rotate(45deg);}
+html body .orbit2-item.p-st, html body .orbit2-item.p-sb {width:72px;height:72px;margin:-36px 0 0 -36px;}
+html body .orbit2-item.p-st {transform:translate(0,-196px) rotate(45deg);}
+html body .orbit2-item.p-sb {transform:translate(0,196px) rotate(45deg);}
+}}}
+@layer ds { @layer ds { @media screen {
+html body .orbit2-item > .orbit2-ico, html body .orbit2-item > .orbit2-lbl {position:absolute;left:50%;top:50%;width:max-content;margin:0;}
+html body .orbit2-item > .orbit2-ico {display:flex;transform:translate(-50%,-50%) rotate(-45deg) translateY(-12px);}
+html body .orbit2-item > .orbit2-lbl {transform:translate(-50%,-50%) rotate(-45deg) translateY(18px);}
+html body .orbit2-item.p-st > .orbit2-ico, html body .orbit2-item.p-sb > .orbit2-ico {transform:translate(-50%,-50%) rotate(-45deg) translateY(-9px);}
+html body .orbit2-item.p-st > .orbit2-lbl, html body .orbit2-item.p-sb > .orbit2-lbl {transform:translate(-50%,-50%) rotate(-45deg) translateY(12px);}
+html body .orbit2-item > .orbit2-ico:empty + .orbit2-lbl {transform:translate(-50%,-50%) rotate(-45deg);}
+}}}
