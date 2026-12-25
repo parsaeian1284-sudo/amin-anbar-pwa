@@ -1,4 +1,4 @@
-const CACHE = 'amin-anbar-v5.18.30-r1';
+const CACHE = 'amin-anbar-v5.18.31';
 const FILES = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const FILES = [
   './addons.js',
   './scanner.js',
   './assistant.js',
+  './mobo-face.svg',
   './logo.js',
   './amin-emblem.png',
   './splash-logo.webp',
@@ -30,7 +31,8 @@ const FILES = [
 
 const REQUIRED_FILES = [
   './', './index.html', './styles.css', './app.js', './addons.js', './fonts/vazirmatn.css', './fonts/Vazirmatn-Variable.woff2', './fonts/Vazirmatn-Variable.woff',
-  './scanner.js', './assistant.js', './logo.js', './lock.js', './cloud-config.js',
+  './scanner.js', './assistant.js',
+  './mobo-face.svg', './logo.js', './lock.js', './cloud-config.js',
   './lib/health.js', './lib/stock.js', './lib/assistant.js', './manifest.json'
 ];
 const OPTIONAL_FILES = FILES.filter(url => !REQUIRED_FILES.includes(url));

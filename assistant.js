@@ -31,6 +31,8 @@
     seq: 0,
     micRec: null,
     micActive: false,
+    speakOn: (function(){ try { return localStorage.getItem('amin_mobo_speak_v1') !== '0'; } catch(e){ return true; } })(),
+    lastVoice: false,
     initialized: false
   };
 
@@ -207,6 +209,26 @@
     return 0;
   }
 
+  // ---- صدای MOBO: خواندن پاسخ با صدای فارسی مرورگر (کاملاً محلی) ----
+  function speak_(text) {
+    try {
+      if (!ctx.speakOn || !('speechSynthesis' in window)) return;
+      var clean = String(text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
+      if (!clean) return;
+      var u = new SpeechSynthesisUtterance(clean);
+      u.lang = 'fa-IR';
+      var voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
+      var fa = voices.find(function (v) { return /^fa/i.test(v.lang || ''); });
+      if (fa) u.voice = fa;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function syncSpeakBtn_() {
+    var b = document.getElementById('aiSpeakBtn');
+    if (b) { b.textContent = ctx.speakOn ? '🔊' : '🔇'; b.setAttribute('aria-pressed', ctx.speakOn ? 'true' : 'false'); }
+  }
+
   // ---- ساخت DOM دستیار ----
   function ensureUI_() {
     if (ctx.initialized && document.getElementById('aiFab') && document.getElementById('aiSheet')) return;
@@ -218,13 +240,8 @@
       fab.id = 'aiFab';
       fab.type = 'button';
       fab.className = 'ai-fab no-print';
-      fab.setAttribute('aria-label', 'باز کردن دستیار هوشمند انبار');
-      fab.innerHTML =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-          '<path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/>' +
-          '<path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>' +
-        '</svg>' +
-        '<span>دستیار</span>';
+      fab.setAttribute('aria-label', 'باز کردن MOBO');
+      fab.innerHTML = '<img class="mobo-face" src="./mobo-face.svg" alt="" aria-hidden="true"><span dir="ltr">MOBO</span>';
       fab.addEventListener('click', function () { if (ctx.dragMoved) return; toggle(); });
       makeDraggable_(fab, fab, FAB_POS_KEY);
       var fp = loadPos_(FAB_POS_KEY);
@@ -240,15 +257,16 @@
       sheet.style.display = 'none';
       sheet.setAttribute('role', 'dialog');
       sheet.setAttribute('aria-modal', 'false');
-      sheet.setAttribute('aria-label', 'دستیار هوشمند انبار امین');
+      sheet.setAttribute('aria-label', 'MOBO — دستیار انبار امین');
       sheet.innerHTML =
         '<div class="ai-sheet">' +
           '<div class="ai-head">' +
             '<div class="ai-head-info">' +
-              '<div class="ai-title">دستیار هوشمند انبار</div>' +
+              '<div class="ai-title"><img class="mobo-face mobo-face-head" src="./mobo-face.svg" alt="" aria-hidden="true"> <span dir="ltr">MOBO</span></div>' +
               '<div class="ai-sub" id="aiSubText">Gemini · Groq · آفلاین (رایگان)</div>' +
             '</div>' +
             '<div class="ai-head-acts">' +
+              '<button type="button" class="ai-icon-btn" id="aiSpeakBtn" title="خواندن پاسخ با صدا" aria-label="خواندن پاسخ با صدا">🔊</button>' +
               '<button type="button" class="ai-icon-btn" id="aiClearBtn" title="پاک کردن گفتگو">پاک</button>' +
               '<button type="button" class="ai-icon-btn" id="aiMinBtn" title="کوچک کردن" aria-label="کوچک کردن">–</button>' +
               '<button type="button" class="ai-icon-btn ai-close-btn" id="aiCloseBtn" aria-label="بستن">×</button>' +
@@ -295,6 +313,14 @@
         panel.classList.toggle('collapsed');
       });
       sheet.querySelector('#aiCloseBtn').addEventListener('click', close);
+      sheet.querySelector('#aiSpeakBtn').addEventListener('click', function () {
+        ctx.speakOn = !ctx.speakOn;
+        try { localStorage.setItem('amin_mobo_speak_v1', ctx.speakOn ? '1' : '0'); } catch (e) {}
+        if (!ctx.speakOn && 'speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (e) {} }
+        syncSpeakBtn_();
+        if (ctx.speakOn) speak_('صدای موبو روشن شد عزیزم');
+      });
+      syncSpeakBtn_();
       sheet.querySelector('#aiClearBtn').addEventListener('click', function () {
         reset();
       });
@@ -421,6 +447,7 @@
     box.appendChild(div);
     scrollBottom_();
     refreshChips_(false);
+    if (ctx.lastVoice) { ctx.lastVoice = false; speak_(div.textContent); }
     return div;
   }
 
@@ -432,7 +459,7 @@
     var exNo = num_(8850, 0);
     var exM2 = num_(50, 0);
     appendBot_(
-      '<div class="ai-lead">سلام! من دستیار <b>رایگان و ترکیبی</b> انبار امین هستم (<b>Gemini + Groq + آفلاین</b>). تایپ کنید، روی 🎤 بزنید یا با 📷 عکس حواله بفرستید:</div>' +
+      '<div class="ai-lead">سلام پارسا عزیزم، من اینجام. کدوم قسمت بریم و چکار کنیم؟ تایپ کن، روی 🎤 بزن و باهام حرف بزن، یا با 📷 عکس حواله بفرست:</div>' +
       '<ul class="ai-help-list">' +
         '<li><b>استعلام کالا:</b> «آبادیس درجه ' + esc_(exNum) + ' چقدره؟» یا کد/سایز کالا</li>' +
         '<li><b>حواله خروجی:</b> «حواله جدید ' + esc_(exNo) + ' مشتری رضایی شهر یزد» و بعد «' + esc_(exQty) + ' کارتن آبادیس درجه ' + esc_(exNum) + '» و «ثبت کن»</li>' +
@@ -1903,7 +1930,7 @@
       ctx.micActive = false;
       if (micBtn) micBtn.classList.remove('listening');
       var transcript = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript || '').trim();
-      if (transcript) ask(transcript);
+      if (transcript) { ctx.lastVoice = true; ask(transcript); }
     };
     rec.onerror = function () {
       ctx.micActive = false;
@@ -2123,7 +2150,8 @@
     ensureUI_();
     syncProviderUI_();
     var msgs = document.getElementById('aiMsgs');
-    if (msgs && !msgs.children.length) renderWelcome_();
+    var firstOpen = msgs && !msgs.children.length;
+    if (firstOpen) renderWelcome_();
     var sheet = document.getElementById('aiSheet');
     if (sheet) sheet.style.display = 'flex';
     var panel = panelEl_();
@@ -2133,6 +2161,7 @@
     var inp = document.getElementById('aiInput');
     if (inp && !isNarrow_()) { try { inp.focus(); } catch (e) {} }
     refreshServerStatus_();
+    if (firstOpen) speak_('سلام پارسا عزیزم، من اینجام. کدوم قسمت بریم و چکار کنیم؟');
   }
 
   function close() {
@@ -2142,6 +2171,7 @@
       try { ctx.micRec.stop(); } catch (e) {}
       ctx.micActive = false;
     }
+    if ('speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (e) {} }
   }
 
   function toggle() {

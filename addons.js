@@ -3741,3 +3741,70 @@ window.unitToCartons_ = unitToCartons_;
   }
   ready(function () { apply(); ensureCard(); setInterval(ensureCard, 2000); });
 })();
+
+/* --- v5.18.31: کهکشان لوزی‌ها (آرام و لوکس) + عدد زنده روی هر لوزی --- */
+(function () {
+  function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
+  function fa(n) { try { return Number(n).toLocaleString('fa-IR'); } catch (e) { return String(n); } }
+  function readState() {
+    try { return JSON.parse(localStorage.getItem('amin_v4') || '{}') || {}; } catch (e) { return {}; }
+  }
+  function liveNumbers(st) {
+    var today = new Date().toISOString().slice(0, 10);
+    var wbs = (st.waybills || []).filter(function (w) { return w && w.kind !== 'return'; });
+    var pending = wbs.filter(function (w) {
+      return (w.lines || w.items || []).some(function (l) { return (Number(l.cartons || l.qty) || 0) > (Number(l.loaded) || 0); });
+    }).length;
+    var items = (st.items || []).filter(function (i) { return i && !i.archived && (Number(i.stockM2) || 0) > 0.0001; });
+    var mins = (st.settings && st.settings.minStock) || {};
+    var low = items.filter(function (i) {
+      var th = Number(mins[i.id] != null ? mins[i.id] : mins[i.code]);
+      return th > 0 ? (Number(i.stockM2) || 0) <= th : (Number(i.stockM2) || 0) < 50;
+    }).length;
+    var todayOut = wbs.filter(function (w) { return w.date === today; }).length;
+    var todayIn = (st.incomings || []).filter(function (r) { return r && r.date === today; }).length;
+    return {
+      'حواله خروجی': { text: todayOut ? fa(todayOut) + ' حواله امروز' : '', urgent: false },
+      'بارگیری': { text: pending ? fa(pending) + ' منتظر بارگیری' : 'همه بارگیری شده ✓', urgent: pending > 0 },
+      'حواله‌های ثبت‌شده': { text: wbs.length ? fa(wbs.length) + ' حواله' : '', urgent: false },
+      'موجودی': { text: low ? fa(low) + ' کم‌موجود' : fa(items.length) + ' کالا', urgent: low > 0 },
+      'گزارش روزانه': { text: 'امروز', urgent: false },
+      'حواله ورودی': { text: todayIn ? fa(todayIn) + ' ورودی امروز' : '', urgent: false },
+      'منو': { text: '', urgent: false }
+    };
+  }
+  function paint() {
+    var orbit = document.querySelector('.orbit2');
+    if (!orbit) return;
+    orbit.classList.add('galaxy');
+    var nums = liveNumbers(readState());
+    orbit.querySelectorAll('.orbit2-item').forEach(function (b) {
+      var lbl = ((b.querySelector('.orbit2-lbl') || {}).textContent || '').trim();
+      var info = nums[lbl];
+      var badge = b.querySelector('.orbit2-live');
+      if (!info || !info.text) { if (badge) badge.remove(); b.classList.remove('urgent'); return; }
+      if (!badge) { badge = document.createElement('span'); badge.className = 'orbit2-live'; b.appendChild(badge); }
+      if (badge.textContent !== info.text) badge.textContent = info.text;
+      b.classList.toggle('urgent', !!info.urgent);
+    });
+  }
+  ready(function () {
+    paint();
+    setInterval(paint, 4000);
+    document.addEventListener('click', function () { setTimeout(paint, 300); }, true);
+    // کشیدن روی فضای خالی مدار: تمرکز نور روی لوزی بعدی می‌چرخد (بدون جابه‌جایی چیدمان)
+    var orbit = document.querySelector('.orbit2');
+    if (!orbit) return;
+    var startX = null, focusIdx = -1;
+    orbit.addEventListener('pointerdown', function (e) { if (!e.target.closest('.orbit2-item')) startX = e.clientX; });
+    orbit.addEventListener('pointerup', function (e) {
+      if (startX === null) return;
+      var dx = e.clientX - startX; startX = null;
+      if (Math.abs(dx) < 36) return;
+      var items = [...orbit.querySelectorAll('.orbit2-item')];
+      focusIdx = (focusIdx + (dx < 0 ? 1 : -1) + items.length) % items.length;
+      items.forEach(function (b, i) { b.classList.toggle('galaxy-focus', i === focusIdx); });
+    });
+  });
+  window.__aminGalaxyLiveNumbers = liveNumbers;
+})();
