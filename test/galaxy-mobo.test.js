@@ -37,13 +37,15 @@ test('MOBO جلوست: زیرعنوان و برچسب موتورها جلوی ک
   assert.doesNotMatch(a, /formatEngineTag_[\s\S]{0,300}Gemini \(پشتیبان\)/);
 });
 
-test('صدای MOBO: سلام در هر بازشدن، پاسخ‌ها خوانده می‌شوند و fallback صدای فارسی روشن است', () => {
+test('صدای MOBO: سلام در هر بازشدن، پاسخ‌ها خوانده می‌شوند و fallback صدای سروری هست', () => {
   const a = read('assistant.js');
   assert.match(a, /speak_\('سلام پارسا عزیزم[^']*', true\);/);
   assert.doesNotMatch(a, /if \(firstOpen\) speak_/);
   assert.match(a, /voiceschanged/);
   assert.match(a, /u\.lang = 'fa-IR'/);
-  assert.match(a, /صدای فارسی روی این گوشی پیدا نشد/);
+  assert.match(a, /kind: 'tts'/);
+  assert.match(a, /speakServer_/);
+  assert.doesNotMatch(a, /صدای فارسی روی این گوشی پیدا نشد؛ پاسخ‌ها را متنی می‌بینی/);
   assert.match(a, /صدا روشن/);
   assert.match(a, /صدا خاموش/);
   assert.match(a, /if \(!ctx\.suppressSpeak\) speak_\(div\.textContent, false\);/);

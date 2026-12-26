@@ -5,6 +5,8 @@
        GEMINI_API_KEY   (اختیاری — برای متن + خواندن عکس حواله)
        GROQ_API_KEY     (اختیاری — سریع با سهمیه روزانه بالا)
        GEMINI_MODEL     (اختیاری — پیش‌فرض زنجیره خودکار)
+       GEMINI_TTS_MODEL (اختیاری — پیش‌فرض زنجیره صدای فارسی MOBO)
+       GEMINI_TTS_VOICE (اختیاری — پیش‌فرض Kore)
        GROQ_MODEL       (اختیاری — پیش‌فرض زنجیره خودکار)
        AI_PRIMARY       (اختیاری — 'gemini' یا 'groq'، پیش‌فرض 'gemini')
        SUPABASE_URL     (اختیاری — پیش‌فرض پروژه انبار امین)
@@ -28,10 +30,17 @@ const DEFAULT_GROQ_MODELS = [
   'llama-3.3-70b-versatile',
   'llama-3.1-8b-instant'
 ];
+// مدل‌های پیشین TTS در ۱۸ دسامبر ۲۰۲۶ خاموش شدند؛ زنجیره فعلی برای پاسخ صوتی کوتاه و کم‌تأخیر.
+const DEFAULT_GEMINI_TTS_MODELS = [
+  'gemini-3.8-flash-lite-tts',
+  'gemini-3.8-flash-tts'
+];
 
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_IMAGE_BASE64_CHARS = 5_500_000; // ~4 MB باینری
 const MAX_TEXT_CHARS = 1200;
+const MAX_TTS_CHARS = 240;
+const MAX_TTS_AUDIO_BASE64_CHARS = 4_000_000;
 const MAX_CATALOG_ITEMS = 160;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 30;
@@ -255,6 +264,34 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
+function pcmToWav(pcm, sampleRate) {
+  const rate = Number(sampleRate) > 0 ? Math.round(Number(sampleRate)) : 24000;
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write('WAVE', 8, 'ascii');
+  header.write('fmt ', 12, 'ascii');
+  header.writeUInt32LE(16, 16); // PCM fmt chunk
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // mono
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate * 2, 28); // byte rate: mono * 16-bit
+  header.writeUInt16LE(2, 32); // block align
+  header.writeUInt16LE(16, 34); // bits per sample
+  header.write('data', 36, 'ascii');
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
+
+function sendAudio(res, buffer, contentType) {
+  res.statusCode = 200;
+  res.setHeader('Content-Type', contentType || 'audio/wav');
+  res.setHeader('Content-Length', String(buffer.length));
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.end(buffer);
+}
+
 function createHandler(opts) {
   opts = opts || {};
   const getEnv = () => opts.env || process.env;
@@ -364,6 +401,82 @@ function createHandler(opts) {
     return { ok: false, provider: 'gemini', status: lastStatus, error: lastError };
   }
 
+  async function callGeminiTts({ apiKey, models, voice, text, timeoutMs }) {
+    let lastError = 'gemini_tts_unavailable';
+    let lastStatus = 502;
+    for (const model of models) {
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+      const body = {
+        contents: [{ role: 'user', parts: [{ text }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: voice || 'Kore' } },
+            languageCode: 'fa-IR'
+          }
+        }
+      };
+      try {
+        const r = await fetchWithTimeout(fetchImpl, url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify(body)
+        }, timeoutMs);
+
+        if (!r.ok) {
+          lastStatus = r.status;
+          lastError = 'gemini_tts_http_' + r.status;
+          if (r.status === 404 || r.status === 429 || r.status >= 500) continue;
+          break;
+        }
+        const data = await r.json().catch(() => null);
+        const parts = data && data.candidates && data.candidates[0] &&
+          data.candidates[0].content && Array.isArray(data.candidates[0].content.parts)
+          ? data.candidates[0].content.parts
+          : [];
+        const audioPart = parts.find((p) => p && (p.inlineData || p.inline_data));
+        const inline = audioPart ? (audioPart.inlineData || audioPart.inline_data) : null;
+        const b64 = inline ? String(inline.data || '').replace(/\s+/g, '') : '';
+        const mimeType = inline ? String(inline.mimeType || inline.mime_type || '').trim() : '';
+        if (!b64 || b64.length > MAX_TTS_AUDIO_BASE64_CHARS || !/^[A-Za-z0-9+/=]+$/.test(b64)) {
+          lastError = 'gemini_tts_bad_audio';
+          continue;
+        }
+        const raw = Buffer.from(b64, 'base64');
+        if (!raw.length) {
+          lastError = 'gemini_tts_bad_audio';
+          continue;
+        }
+        const lowerMime = mimeType.toLowerCase();
+        if (lowerMime.startsWith('audio/wav') || lowerMime.startsWith('audio/x-wav') ||
+            raw.subarray(0, 4).toString('ascii') === 'RIFF') {
+          return { ok: true, provider: 'gemini', model, buffer: raw, contentType: 'audio/wav' };
+        }
+        if (lowerMime.includes('l16') || lowerMime.includes('pcm')) {
+          const rateMatch = lowerMime.match(/rate\s*=\s*(\d+)/);
+          return {
+            ok: true,
+            provider: 'gemini',
+            model,
+            buffer: pcmToWav(raw, rateMatch ? Number(rateMatch[1]) : 24000),
+            contentType: 'audio/wav'
+          };
+        }
+        if (lowerMime.startsWith('audio/')) {
+          return { ok: true, provider: 'gemini', model, buffer: raw, contentType: mimeType };
+        }
+        lastError = 'gemini_tts_bad_audio';
+      } catch (e) {
+        lastError = (e && e.name === 'AbortError') ? 'gemini_tts_timeout' : 'gemini_tts_network';
+        lastStatus = 504;
+      }
+    }
+    return { ok: false, provider: 'gemini', status: lastStatus, error: lastError };
+  }
+
   async function callGroq({ apiKey, models, systemPrompt, userText, timeoutMs }) {
     let lastError = 'groq_unavailable';
     let lastStatus = 502;
@@ -437,6 +550,7 @@ function createHandler(opts) {
         ok: true,
         providers: { gemini: Boolean(geminiKey), groq: Boolean(groqKey) },
         vision: Boolean(geminiKey),
+        tts: Boolean(geminiKey),
         primary
       });
     }
@@ -457,10 +571,41 @@ function createHandler(opts) {
     if (!body) return sendJson(res, 400, { ok: false, error: 'بدنه درخواست JSON معتبر نیست.' });
     if (body.__tooLarge) return sendJson(res, 413, { ok: false, error: 'حجم تصویر بیش از حد مجاز است.' });
 
-    const kind = body.kind === 'image' ? 'image' : 'text';
+    const kind = body.kind === 'image' ? 'image' : (body.kind === 'tts' ? 'tts' : 'text');
     const catalogStr = formatCatalog(body.catalog);
     const geminiModels = uniqueModels(env.GEMINI_MODEL, DEFAULT_GEMINI_MODELS);
     const groqModels = uniqueModels(env.GROQ_MODEL, DEFAULT_GROQ_MODELS);
+
+    // ---- صدای فارسی سروری MOBO (fallback وقتی گوشی صدای فارسی ندارد) ----
+    if (kind === 'tts') {
+      const ttsText = String(body.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!ttsText) return sendJson(res, 400, { ok: false, error: 'متن صدا خالی است.' });
+      if (ttsText.length > MAX_TTS_CHARS) {
+        return sendJson(res, 400, { ok: false, error: 'متن صدا بیش از حد طولانی است.' });
+      }
+      if (!geminiKey) {
+        return sendJson(res, 503, {
+          ok: false,
+          notConfigured: true,
+          error: 'صدای سروری موبو هنوز فعال نیست؛ پاسخ را متنی می‌بینی.'
+        });
+      }
+      const ttsRes = await callGeminiTts({
+        apiKey: geminiKey,
+        models: uniqueModels(env.GEMINI_TTS_MODEL, DEFAULT_GEMINI_TTS_MODELS),
+        voice: String(env.GEMINI_TTS_VOICE || 'Kore').trim() || 'Kore',
+        text: ttsText,
+        timeoutMs: opts.ttsTimeoutMs || 18000
+      });
+      if (!ttsRes.ok) {
+        return sendJson(res, 503, {
+          ok: false,
+          reason: ttsRes.error,
+          error: 'صدای موبو الان ساخته نشد؛ پاسخ را متنی می‌بینی.'
+        });
+      }
+      return sendAudio(res, ttsRes.buffer, ttsRes.contentType);
+    }
 
     // ---- خواندن عکس حواله (Gemini Vision) ----
     if (kind === 'image') {
@@ -591,7 +736,10 @@ defaultHandler._internals = {
   sanitizeTextPlan,
   sanitizeImageResult,
   formatCatalog,
+  pcmToWav,
+  MAX_TTS_CHARS,
   DEFAULT_GEMINI_MODELS,
+  DEFAULT_GEMINI_TTS_MODELS,
   DEFAULT_GROQ_MODELS
 };
 

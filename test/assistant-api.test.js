@@ -20,13 +20,15 @@ function jsonRes(status, data) {
 
 function makeRes() {
   const headers = {};
-  let body = '';
+  const chunks = [];
   return {
     statusCode: 200,
     setHeader(k, v) { headers[k.toLowerCase()] = v; },
-    end(chunk) { body += chunk || ''; },
+    end(chunk) { if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk))); },
     headers,
-    get json() { return body ? JSON.parse(body) : null; }
+    get bodyBuffer() { return Buffer.concat(chunks); },
+    get body() { return this.bodyBuffer.toString('utf8'); },
+    get json() { const body = this.body; return body ? JSON.parse(body) : null; }
   };
 }
 
@@ -86,6 +88,7 @@ test('api/assistant: GET وضعیت کلیدها را بدون افشای خود
     ok: true,
     providers: { gemini: true, groq: false },
     vision: true,
+    tts: true,
     primary: 'gemini'
   });
   assert.ok(!JSON.stringify(res.json).includes('SUPER_SECRET'));
@@ -223,4 +226,124 @@ test('api/assistant: sanitizeTextPlan intent نامعتبر را رد می‌ک�
   const parsed = safeParseJson('```json\n{"intent":"low_stock","threshold":40}\n```');
   assert.deepStrictEqual(sanitizeTextPlan(parsed), { intent: 'low_stock', threshold: 40 });
   assert.strictEqual(sanitizeTextPlan({ intent: 'delete_everything' }), null);
+});
+
+test('api/assistant TTS: بدون احراز هویت 401 و بدون کلید Gemini خطای تمیز 503', async () => {
+  const sb = makeSupabaseMock('manager');
+  const hNoAuth = api.createHandler({ env: { GEMINI_API_KEY: 'g-secret' }, fetchImpl: async (u) => sb(u) });
+  const r401 = makeRes();
+  await hNoAuth({ method: 'POST', headers: {}, body: { kind: 'tts', text: 'سلام پارسا عزیزم' } }, r401);
+  assert.strictEqual(r401.statusCode, 401);
+
+  const hNoKey = api.createHandler({ env: {}, fetchImpl: async (u) => sb(u) });
+  const r503 = makeRes();
+  await hNoKey({
+    method: 'POST',
+    headers: { authorization: 'Bearer ok-tok' },
+    body: { kind: 'tts', text: 'سلام پارسا عزیزم' }
+  }, r503);
+  assert.strictEqual(r503.statusCode, 503);
+  assert.strictEqual(r503.json.notConfigured, true);
+  assert.match(r503.json.error, /صدای سروری موبو/);
+});
+
+test('api/assistant TTS: سقف ۲۴۰ نویسه و متن خالی رد می‌شود', async () => {
+  const sb = makeSupabaseMock('manager');
+  let geminiCalls = 0;
+  const h = api.createHandler({
+    env: { GEMINI_API_KEY: 'g-key' },
+    fetchImpl: async (u) => {
+      const m = sb(u); if (m) return m;
+      geminiCalls++;
+      return jsonRes(500, {});
+    }
+  });
+  const empty = makeRes();
+  await h({ method: 'POST', headers: { authorization: 'Bearer ok-tok' }, body: { kind: 'tts', text: '  ' } }, empty);
+  assert.strictEqual(empty.statusCode, 400);
+
+  const long = makeRes();
+  await h({
+    method: 'POST',
+    headers: { authorization: 'Bearer ok-tok' },
+    body: { kind: 'tts', text: 'س'.repeat(api._internals.MAX_TTS_CHARS + 1) }
+  }, long);
+  assert.strictEqual(long.statusCode, 400);
+  assert.strictEqual(geminiCalls, 0, 'برای متن نامعتبر نباید مدل صدا صدا زده شود');
+});
+
+test('api/assistant TTS: PCM مدل فعلی به WAV قابل پخش تبدیل و fa-IR ارسال می‌شود', async () => {
+  const sb = makeSupabaseMock('manager');
+  const pcm = Buffer.from([0, 0, 255, 127, 0, 128, 0, 0]);
+  let sentBody = null;
+  let sentUrl = '';
+  const h = api.createHandler({
+    env: { GEMINI_API_KEY: 'g-secret' },
+    fetchImpl: async (url, init) => {
+      const m = sb(url); if (m) return m;
+      sentUrl = url;
+      sentBody = JSON.parse(init.body);
+      assert.ok(!url.includes('g-secret'), 'کلید Gemini نباید در URL قرار گیرد');
+      assert.strictEqual(init.headers['x-goog-api-key'], 'g-secret');
+      return jsonRes(200, {
+        candidates: [{
+          content: {
+            parts: [{
+              inlineData: {
+                mimeType: 'audio/L16;codec=pcm;rate=24000',
+                data: pcm.toString('base64')
+              }
+            }]
+          }
+        }]
+      });
+    }
+  });
+  const res = makeRes();
+  await h({
+    method: 'POST',
+    headers: { authorization: 'Bearer ok-tok' },
+    body: { kind: 'tts', text: 'سلام پارسا عزیزم، من اینجام.' }
+  }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.headers['content-type'], 'audio/wav');
+  assert.ok(sentUrl.includes('gemini-3.8-flash-lite-tts'), 'مدل فعلی TTS استفاده نشد: ' + sentUrl);
+  assert.deepStrictEqual(sentBody.generationConfig.responseModalities, ['AUDIO']);
+  assert.strictEqual(sentBody.generationConfig.speechConfig.languageCode, 'fa-IR');
+  assert.strictEqual(sentBody.contents[0].parts[0].text, 'سلام پارسا عزیزم، من اینجام.');
+  const wav = res.bodyBuffer;
+  assert.strictEqual(wav.subarray(0, 4).toString('ascii'), 'RIFF');
+  assert.strictEqual(wav.subarray(8, 12).toString('ascii'), 'WAVE');
+  assert.strictEqual(wav.readUInt32LE(24), 24000);
+  assert.deepStrictEqual(wav.subarray(44), pcm);
+});
+
+test('api/assistant TTS: WAV آماده مدل بدون تغییر برمی‌گردد و خطای مدل پیام فارسی تمیز می‌دهد', async () => {
+  const sb = makeSupabaseMock('manager');
+  const wav = api._internals.pcmToWav(Buffer.from([1, 0, 2, 0]), 24000);
+  const hOk = api.createHandler({
+    env: { GEMINI_API_KEY: 'g-key', GEMINI_TTS_MODEL: 'gemini-tts-test' },
+    fetchImpl: async (url) => {
+      const m = sb(url); if (m) return m;
+      return jsonRes(200, {
+        candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: wav.toString('base64') } }] } }]
+      });
+    }
+  });
+  const ok = makeRes();
+  await hOk({ method: 'POST', headers: { authorization: 'Bearer ok-tok' }, body: { kind: 'tts', text: 'سلام' } }, ok);
+  assert.strictEqual(ok.statusCode, 200);
+  assert.deepStrictEqual(ok.bodyBuffer, wav);
+
+  const hErr = api.createHandler({
+    env: { GEMINI_API_KEY: 'g-key', GEMINI_TTS_MODEL: 'gemini-tts-test' },
+    fetchImpl: async (url) => {
+      const m = sb(url); if (m) return m;
+      return jsonRes(400, { error: 'bad request' });
+    }
+  });
+  const err = makeRes();
+  await hErr({ method: 'POST', headers: { authorization: 'Bearer ok-tok' }, body: { kind: 'tts', text: 'سلام' } }, err);
+  assert.strictEqual(err.statusCode, 503);
+  assert.match(err.json.error, /صدای موبو الان ساخته نشد/);
 });

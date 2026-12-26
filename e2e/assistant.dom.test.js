@@ -162,6 +162,13 @@ test('حالت آنلاین (Gemini + Groq failover): شماره تلفن ماس
     }
     if (url === '/api/assistant' && init.method === 'POST') {
       const b = JSON.parse(init.body);
+      if (b.kind === 'tts') {
+        return {
+          ok: true, status: 200,
+          async blob() { return new window.Blob(['RIFFfake-wav'], { type: 'audio/wav' }); },
+          async json() { return { ok: true }; }
+        };
+      }
       sentBodies.push(b);
       if (mode === 'groq-failover') {
         return {
@@ -233,4 +240,81 @@ test('حالت آنلاین (Gemini + Groq failover): شماره تلفن ماس
   doc.querySelector('#aiProvBar .ai-prov-btn[data-prov="offline"]').click();
   assert.strictEqual(window.AminAssistant.getProvider(), 'offline');
   assert.strictEqual(window.localStorage.getItem('amin_ai_provider_v1'), 'offline');
+});
+
+test('صدای سروری MOBO: گوشی بدون صدای فارسی، سلام و پاسخ را از سرور می‌خواند و پخش قبلی قطع می‌شود', async () => {
+  const { window } = await bootPage(richSeed());
+  const doc = window.document;
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  window.cloudClient = {
+    auth: { getSession: async () => ({ data: { session: { access_token: 'mgr-jwt' } } }) }
+  };
+  // گوشی سامسونگ پارسا: فقط صدای غیرفارسی دارد.
+  window.speechSynthesis = {
+    getVoices: () => [{ lang: 'en-US', name: 'English' }],
+    cancel() {},
+    resume() {},
+    addEventListener() {},
+    speak() { throw new Error('نباید با صدای غیرفارسی محلی بخواند'); }
+  };
+  window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+
+  const audios = [];
+  window.Audio = class {
+    constructor(url) {
+      this.url = url;
+      this.paused = false;
+      this.played = false;
+      this.listeners = {};
+      audios.push(this);
+    }
+    addEventListener(name, fn) { this.listeners[name] = fn; }
+    removeAttribute() {}
+    pause() { this.paused = true; }
+    async play() { this.played = true; }
+  };
+  let objectUrlSeq = 0;
+  window.URL.createObjectURL = () => 'blob:mobo-' + (++objectUrlSeq);
+  window.URL.revokeObjectURL = () => {};
+
+  const ttsBodies = [];
+  window.fetch = async (url, init) => {
+    if (url === '/api/assistant' && init.method === 'GET') {
+      return { ok: true, status: 200, async json() { return { ok: true, providers: { gemini: true, groq: true }, vision: true, tts: true, primary: 'gemini' }; } };
+    }
+    if (url === '/api/assistant' && init.method === 'POST') {
+      const body = JSON.parse(init.body);
+      assert.strictEqual(body.kind, 'tts');
+      assert.strictEqual(init.headers.Authorization, 'Bearer mgr-jwt');
+      assert.ok(body.text.length <= 240, 'متن صدا از سقف ۲۴۰ نویسه بیشتر شد');
+      ttsBodies.push(body);
+      return {
+        ok: true,
+        status: 200,
+        async blob() { return new window.Blob(['RIFFfake-wav'], { type: 'audio/wav' }); },
+        async json() { return { ok: true }; }
+      };
+    }
+    throw new Error('unexpected url: ' + url);
+  };
+
+  window.AminAssistant.open();
+  await sleep(30);
+  assert.strictEqual(ttsBodies.length, 1, 'سلام پنل با صدای سروری درخواست نشد');
+  assert.match(ttsBodies[0].text, /سلام پارسا عزیزم/);
+  assert.strictEqual(audios.length, 1);
+  assert.strictEqual(audios[0].played, true, 'صدای سلام پخش نشد');
+
+  window.AminAssistant.setProvider('offline');
+  await window.AminAssistant.ask('خلاصه امروز');
+  await sleep(30);
+  assert.strictEqual(ttsBodies.length, 2, 'پاسخ با صدای سروری درخواست نشد');
+  assert.strictEqual(audios.length, 2);
+  assert.strictEqual(audios[0].paused, true, 'پخش قبلی هنگام پاسخ تازه قطع نشد');
+  assert.strictEqual(audios[1].played, true, 'صدای پاسخ پخش نشد');
+
+  doc.getElementById('aiSpeakBtn').click();
+  assert.strictEqual(audios[1].paused, true, 'دکمه صدا خاموش پخش سروری را قطع نکرد');
+  assert.match(doc.getElementById('aiSpeakBtn').textContent, /صدا خاموش/);
 });

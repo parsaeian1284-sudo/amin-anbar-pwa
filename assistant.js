@@ -209,8 +209,7 @@
     return 0;
   }
 
-  // ---- صدای MOBO: خواندن سلام و پاسخ با صدای فارسی مرورگر (کاملاً محلی) ----
-  var speakNoteShown_ = false;
+  // ---- صدای MOBO: اول صدای فارسی گوشی؛ اگر نبود، صدای فارسی سروری ----
   function pickFaVoice_() {
     try {
       var voices = (window.speechSynthesis && speechSynthesis.getVoices) ? speechSynthesis.getVoices() : [];
@@ -218,52 +217,132 @@
         voices.find(function (v) { return /persian|farsi|فارسی/i.test(v.name || ''); }) || null;
     } catch (e) { return null; }
   }
-  function speakNow_(clean, interrupt) {
+  function speakError_(msg) {
+    var now = Date.now();
+    if (ctx.lastSpeakErrorAt && now - ctx.lastSpeakErrorAt < 10000) return;
+    ctx.lastSpeakErrorAt = now;
+    toast_(msg || 'موبو: صدایم الان پخش نشد؛ پاسخ را متنی می‌بینی.');
+  }
+  function stopSpeak_() {
+    ctx.speakSeq = (ctx.speakSeq || 0) + 1;
+    if (ctx.serverAudio) {
+      try { ctx.serverAudio.pause(); } catch (e) {}
+      try { ctx.serverAudio.removeAttribute('src'); } catch (e) {}
+      ctx.serverAudio = null;
+    }
+    if (ctx.serverAudioUrl) {
+      try { URL.revokeObjectURL(ctx.serverAudioUrl); } catch (e) {}
+      ctx.serverAudioUrl = '';
+    }
+    if ('speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (e) {} }
+  }
+  function speakLocal_(clean, seq) {
+    var fa = pickFaVoice_();
+    if (!fa) return false;
     var u = new SpeechSynthesisUtterance(clean);
     u.lang = 'fa-IR';
-    var fa = pickFaVoice_();
-    if (fa) u.voice = fa;
+    u.voice = fa;
     u.onerror = function (ev) {
       var err = ev && ev.error;
       if (err === 'interrupted' || err === 'canceled' || err === 'cancelled') return;
-      if (!speakNoteShown_) {
-        speakNoteShown_ = true;
-        toast_('موبو: صدای فارسی روی این گوشی پیدا نشد؛ پاسخ‌ها را متنی می‌بینی. از تنظیمات گوشی، موتور تبدیل متن به گفتار فارسی را فعال کن.');
-      }
+      if (seq === ctx.speakSeq && ctx.speakOn) speakServer_(clean, seq);
     };
     try { if (speechSynthesis.resume) speechSynthesis.resume(); } catch (e) {}
-    if (interrupt) {
-      speechSynthesis.cancel();
-      // روی اندروید cancel و speak پشت سر هم گاهی صدا را بی‌صدا می‌کند؛ مکث کوتاه لازم است.
-      setTimeout(function () { try { speechSynthesis.speak(u); } catch (e) {} }, 80);
-    } else {
-      speechSynthesis.speak(u);
+    speechSynthesis.cancel();
+    // روی اندروید cancel و speak پشت سر هم گاهی صدا را بی‌صدا می‌کند؛ مکث کوتاه لازم است.
+    setTimeout(function () {
+      if (seq !== ctx.speakSeq || !ctx.speakOn) return;
+      try { speechSynthesis.speak(u); } catch (e) { speakServer_(clean, seq); }
+    }, 80);
+    return true;
+  }
+  async function speakServer_(clean, seq) {
+    try {
+      if (typeof fetch !== 'function' || typeof Audio === 'undefined') {
+        speakError_('موبو: این مرورگر پخش صدا ندارد؛ پاسخ را متنی می‌بینی.');
+        return;
+      }
+      var token = await getAuthToken_();
+      if (seq !== ctx.speakSeq || !ctx.speakOn) return;
+      if (!token) {
+        speakError_('موبو: برای شنیدن صدایم با حساب مدیر وارد شو؛ پاسخ را متنی می‌بینی.');
+        return;
+      }
+      var res = await fetch('/api/assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ kind: 'tts', text: clean.slice(0, 240) })
+      });
+      if (seq !== ctx.speakSeq || !ctx.speakOn) return;
+      if (!res.ok) {
+        var j = await res.json().catch(function () { return null; });
+        speakError_((j && j.error) ? ('موبو: ' + j.error) : 'موبو: صدایم الان ساخته نشد؛ پاسخ را متنی می‌بینی.');
+        return;
+      }
+      var blob = await res.blob();
+      if (seq !== ctx.speakSeq || !ctx.speakOn) return;
+      if (!blob || !blob.size) {
+        speakError_('موبو: صدایم الان ساخته نشد؛ پاسخ را متنی می‌بینی.');
+        return;
+      }
+      var url = URL.createObjectURL(blob);
+      var audio = new Audio(url);
+      ctx.serverAudio = audio;
+      ctx.serverAudioUrl = url;
+      var cleanup = function () {
+        if (ctx.serverAudio === audio) ctx.serverAudio = null;
+        if (ctx.serverAudioUrl === url) ctx.serverAudioUrl = '';
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      };
+      audio.addEventListener('ended', cleanup);
+      audio.addEventListener('error', function () {
+        cleanup();
+        if (seq === ctx.speakSeq && ctx.speakOn) speakError_();
+      });
+      var playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(function () {
+          cleanup();
+          if (seq === ctx.speakSeq && ctx.speakOn) speakError_();
+        });
+      }
+    } catch (e) {
+      if (seq === ctx.speakSeq && ctx.speakOn) {
+        speakError_('موبو: صدایم به گوشی نرسید؛ پاسخ را متنی می‌بینی.');
+      }
     }
   }
   function speak_(text, interrupt) {
     try {
-      if (!ctx.speakOn || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-        if (ctx.speakOn && !speakNoteShown_) {
-          speakNoteShown_ = true;
-          toast_('موبو: این مرورگر صدای خواندن ندارد؛ پاسخ‌ها را متنی می‌بینی.');
-        }
-        return;
-      }
+      if (!ctx.speakOn) return;
       var clean = String(text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
       if (!clean) return;
+      // پاسخ تازه همیشه پخش قبلی (محلی یا سروری) را قطع می‌کند.
+      stopSpeak_();
+      var seq = ctx.speakSeq;
+      var hasLocal = ('speechSynthesis' in window) && typeof SpeechSynthesisUtterance !== 'undefined';
+      if (!hasLocal) { speakServer_(clean, seq); return; }
+      if (speakLocal_(clean, seq)) return;
       // فهرست صداها روی اندروید اغلب اول خالی است؛ یک بار منتظر voiceschanged بمان،
-      // و اگر صدای فارسی نیامد باز هم با lang=fa-IR تلاش کن تا موتور پیش‌فرض بخواند.
+      // و اگر صدای فارسی نیامد، به‌جای پیام «دستیار متنی» صدای سروری را پخش کن.
       var voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
       if (!voices.length && !ctx.voicesPrimed) {
         ctx.voicesPrimed = true;
         var done = false;
-        var go = function () { if (!done) { done = true; speakNow_(clean, interrupt); } };
+        var go = function () {
+          if (done) return;
+          done = true;
+          if (seq !== ctx.speakSeq || !ctx.speakOn) return;
+          if (!speakLocal_(clean, seq)) speakServer_(clean, seq);
+        };
         try { speechSynthesis.addEventListener('voiceschanged', go, { once: true }); } catch (e) {}
         setTimeout(go, 600);
         return;
       }
-      speakNow_(clean, interrupt);
-    } catch (e) {}
+      speakServer_(clean, seq);
+    } catch (e) {
+      speakError_();
+    }
   }
   function syncSpeakBtn_() {
     var b = document.getElementById('aiSpeakBtn');
@@ -363,7 +442,7 @@
       sheet.querySelector('#aiSpeakBtn').addEventListener('click', function () {
         ctx.speakOn = !ctx.speakOn;
         try { localStorage.setItem('amin_mobo_speak_v1', ctx.speakOn ? '1' : '0'); } catch (e) {}
-        if (!ctx.speakOn && 'speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (e) {} }
+        if (!ctx.speakOn) stopSpeak_();
         syncSpeakBtn_();
         if (ctx.speakOn) speak_('صدای موبو روشن شد عزیزم', true);
       });
@@ -2227,7 +2306,7 @@
       try { ctx.micRec.stop(); } catch (e) {}
       ctx.micActive = false;
     }
-    if ('speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (e) {} }
+    stopSpeak_();
   }
 
   function toggle() {
