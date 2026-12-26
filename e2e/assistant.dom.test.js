@@ -210,13 +210,14 @@ test('حالت آنلاین (Gemini + Groq failover): شماره تلفن ماس
   assert.strictEqual(sentBodies[0].catalog[0].valuePerM2, undefined);
   assert.strictEqual(doc.getElementById('wbNo').value, '7001');
   assert.strictEqual(doc.getElementById('wbPhone').value, '09135554433');
-  assert.ok(doc.getElementById('aiMsgs').textContent.includes('Groq (پشتیبان)'));
+  assert.ok(doc.getElementById('aiMsgs').textContent.includes('MOBO · هوشمند (پشتیبان)'));
+  assert.ok(!doc.getElementById('aiMsgs').textContent.includes('Groq'), 'نام موتور نباید جلوی کاربر باشد');
 
   // ۲) اگر سرور 503 داد، خودکار به موتور آفلاین برگردد و پاسخ بدهد
   mode = 'offline-fallback';
   await window.AminAssistant.ask('کویر طوسی چقدر هست؟');
   const txtAfter = doc.getElementById('aiMsgs').textContent;
-  assert.ok(txtAfter.includes('آفلاین (پشتیبان)'), 'نشانگر آفلاین پشتیبان دیده نشد');
+  assert.ok(txtAfter.includes('MOBO · آفلاین (پشتیبان)'), 'نشانگر آفلاین پشتیبان دیده نشد');
   assert.ok(/144|۱۴۴/.test(txtAfter), 'موجودی کویر طوسی در حالت پشتیبان آفلاین برنگشت');
 
   // ۳) خواندن عکس حواله با Gemini → فرم پر شود ولی خودکار ثبت نشود

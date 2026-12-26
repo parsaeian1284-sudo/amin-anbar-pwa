@@ -1114,4 +1114,12 @@ html body .ai-title .mobo-face-head {width:30px !important; height:30px !importa
 @media (prefers-reduced-motion: reduce) {
   html body .orbit2.galaxy .orbit2-item, html body .orbit2.galaxy .orbit2-item.urgent {animation:none !important;}
 }
+}}/* ===== v5.18.32: هویت MOBO جلو + تنظیمات موتور پنهان ===== */
+
+
+@layer ds { @media screen {
+html body .ai-prov-toggle-row {display:flex !important; justify-content:flex-end !important; padding:2px 12px 0 !important;}
+html body .ai-prov-toggle {font-size:11px !important; opacity:.75 !important; background:transparent !important; border:0 !important; cursor:pointer !important; padding:4px 6px !important;}
+html body .ai-speak-btn {width:auto !important; padding:0 8px !important; font-size:11px !important; font-weight:800 !important; white-space:nowrap !important;}
+html body .ai-speak-btn.active {outline:1.5px solid #C9A961 !important; outline-offset:1px !important;}
 }}

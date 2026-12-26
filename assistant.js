@@ -74,9 +74,9 @@
   }
 
   function formatEngineTag_(provider, failover) {
-    if (provider === 'gemini') return failover ? '✨ Gemini (پشتیبان)' : '✨ Gemini';
-    if (provider === 'groq') return failover ? '⚡ Groq (پشتیبان)' : '⚡ Groq';
-    return failover ? '🔒 آفلاین (پشتیبان)' : '🔒 آفلاین';
+    // هویت جلوی کاربر همیشه MOBO است؛ نام موتورهای پشت صحنه فقط در تنظیمات موتور دیده می‌شود.
+    if (provider === 'offline') return failover ? 'MOBO · آفلاین (پشتیبان)' : 'MOBO · آفلاین';
+    return failover ? 'MOBO · هوشمند (پشتیبان)' : 'MOBO · هوشمند';
   }
 
   function getState_() {
@@ -209,24 +209,70 @@
     return 0;
   }
 
-  // ---- صدای MOBO: خواندن پاسخ با صدای فارسی مرورگر (کاملاً محلی) ----
-  function speak_(text) {
+  // ---- صدای MOBO: خواندن سلام و پاسخ با صدای فارسی مرورگر (کاملاً محلی) ----
+  var speakNoteShown_ = false;
+  function pickFaVoice_() {
     try {
-      if (!ctx.speakOn || !('speechSynthesis' in window)) return;
+      var voices = (window.speechSynthesis && speechSynthesis.getVoices) ? speechSynthesis.getVoices() : [];
+      return voices.find(function (v) { return /^fa([_-]|$)/i.test(v.lang || ''); }) ||
+        voices.find(function (v) { return /persian|farsi|فارسی/i.test(v.name || ''); }) || null;
+    } catch (e) { return null; }
+  }
+  function speakNow_(clean, interrupt) {
+    var u = new SpeechSynthesisUtterance(clean);
+    u.lang = 'fa-IR';
+    var fa = pickFaVoice_();
+    if (fa) u.voice = fa;
+    u.onerror = function (ev) {
+      var err = ev && ev.error;
+      if (err === 'interrupted' || err === 'canceled' || err === 'cancelled') return;
+      if (!speakNoteShown_) {
+        speakNoteShown_ = true;
+        toast_('موبو: صدای فارسی روی این گوشی پیدا نشد؛ پاسخ‌ها را متنی می‌بینی. از تنظیمات گوشی، موتور تبدیل متن به گفتار فارسی را فعال کن.');
+      }
+    };
+    try { if (speechSynthesis.resume) speechSynthesis.resume(); } catch (e) {}
+    if (interrupt) {
+      speechSynthesis.cancel();
+      // روی اندروید cancel و speak پشت سر هم گاهی صدا را بی‌صدا می‌کند؛ مکث کوتاه لازم است.
+      setTimeout(function () { try { speechSynthesis.speak(u); } catch (e) {} }, 80);
+    } else {
+      speechSynthesis.speak(u);
+    }
+  }
+  function speak_(text, interrupt) {
+    try {
+      if (!ctx.speakOn || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+        if (ctx.speakOn && !speakNoteShown_) {
+          speakNoteShown_ = true;
+          toast_('موبو: این مرورگر صدای خواندن ندارد؛ پاسخ‌ها را متنی می‌بینی.');
+        }
+        return;
+      }
       var clean = String(text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
       if (!clean) return;
-      var u = new SpeechSynthesisUtterance(clean);
-      u.lang = 'fa-IR';
+      // فهرست صداها روی اندروید اغلب اول خالی است؛ یک بار منتظر voiceschanged بمان،
+      // و اگر صدای فارسی نیامد باز هم با lang=fa-IR تلاش کن تا موتور پیش‌فرض بخواند.
       var voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
-      var fa = voices.find(function (v) { return /^fa/i.test(v.lang || ''); });
-      if (fa) u.voice = fa;
-      speechSynthesis.cancel();
-      speechSynthesis.speak(u);
+      if (!voices.length && !ctx.voicesPrimed) {
+        ctx.voicesPrimed = true;
+        var done = false;
+        var go = function () { if (!done) { done = true; speakNow_(clean, interrupt); } };
+        try { speechSynthesis.addEventListener('voiceschanged', go, { once: true }); } catch (e) {}
+        setTimeout(go, 600);
+        return;
+      }
+      speakNow_(clean, interrupt);
     } catch (e) {}
   }
   function syncSpeakBtn_() {
     var b = document.getElementById('aiSpeakBtn');
-    if (b) { b.textContent = ctx.speakOn ? '🔊' : '🔇'; b.setAttribute('aria-pressed', ctx.speakOn ? 'true' : 'false'); }
+    if (!b) return;
+    b.textContent = ctx.speakOn ? '🔊 صدا روشن' : '🔇 صدا خاموش';
+    b.setAttribute('aria-pressed', ctx.speakOn ? 'true' : 'false');
+    b.setAttribute('title', ctx.speakOn ? 'صدای موبو روشن است؛ برای خاموش کردن بزن' : 'صدای موبو خاموش است؛ برای روشن کردن بزن');
+    b.setAttribute('aria-label', ctx.speakOn ? 'صدای موبو روشن' : 'صدای موبو خاموش');
+    b.classList.toggle('active', Boolean(ctx.speakOn));
   }
 
   // ---- ساخت DOM دستیار ----
@@ -263,17 +309,18 @@
           '<div class="ai-head">' +
             '<div class="ai-head-info">' +
               '<div class="ai-title"><img class="mobo-face mobo-face-head" src="./mobo-face.svg" alt="" aria-hidden="true"> <span dir="ltr">MOBO</span></div>' +
-              '<div class="ai-sub" id="aiSubText">Gemini · Groq · آفلاین (رایگان)</div>' +
+              '<div class="ai-sub" id="aiSubText">کنارتم عزیزم؛ با صدا یا تایپ باهام حرف بزن</div>' +
             '</div>' +
             '<div class="ai-head-acts">' +
-              '<button type="button" class="ai-icon-btn" id="aiSpeakBtn" title="خواندن پاسخ با صدا" aria-label="خواندن پاسخ با صدا">🔊</button>' +
+              '<button type="button" class="ai-icon-btn ai-speak-btn" id="aiSpeakBtn" title="صدای موبو" aria-label="صدای موبو">🔊 صدا روشن</button>' +
               '<button type="button" class="ai-icon-btn" id="aiClearBtn" title="پاک کردن گفتگو">پاک</button>' +
               '<button type="button" class="ai-icon-btn" id="aiMinBtn" title="کوچک کردن" aria-label="کوچک کردن">–</button>' +
               '<button type="button" class="ai-icon-btn ai-close-btn" id="aiCloseBtn" aria-label="بستن">×</button>' +
             '</div>' +
           '</div>' +
-          '<div class="ai-prov-bar" id="aiProvBar" role="group" aria-label="انتخاب موتور دستیار">' +
-            '<span class="ai-prov-lbl">موتور:</span>' +
+          '<div class="ai-prov-toggle-row"><button type="button" class="ai-prov-toggle" id="aiProvToggle" aria-expanded="false" aria-controls="aiProvBar">⚙️ تنظیمات موتور</button></div>' +
+          '<div class="ai-prov-bar" id="aiProvBar" role="group" aria-label="تنظیمات موتور MOBO" style="display:none">' +
+            '<span class="ai-prov-lbl">موتور MOBO:</span>' +
             '<button type="button" class="ai-prov-btn" data-prov="auto">خودکار</button>' +
             '<button type="button" class="ai-prov-btn" data-prov="gemini"><span class="ai-dot" data-dot="gemini"></span>Gemini</button>' +
             '<button type="button" class="ai-prov-btn" data-prov="groq"><span class="ai-dot" data-dot="groq"></span>Groq</button>' +
@@ -299,7 +346,7 @@
           '<div class="ai-msgs" id="aiMsgs"></div>' +
           '<form class="ai-bar" id="aiForm">' +
             '<button type="button" class="ai-mic-btn" id="aiMicBtn" title="دستور صوتی فارسی" aria-label="ورود صوتی"><svg class="ds-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></button>' +
-            '<button type="button" class="ai-mic-btn" id="aiImgBtn" title="خواندن عکس حواله با Gemini" aria-label="خواندن عکس حواله">📷</button>' +
+            '<button type="button" class="ai-mic-btn" id="aiImgBtn" title="خواندن عکس حواله با MOBO" aria-label="خواندن عکس حواله">📷</button>' +
             '<input type="file" id="aiImgInput" accept="image/jpeg,image/png,image/webp,image/*" style="display:none" />' +
             '<input id="aiInput" type="text" autocomplete="off" placeholder="مثلاً: آبادیس درجه 1 چقدره؟ یا حواله جدید..." />' +
             '<button type="submit" class="ai-send-btn" id="aiSendBtn">ارسال</button>' +
@@ -318,7 +365,7 @@
         try { localStorage.setItem('amin_mobo_speak_v1', ctx.speakOn ? '1' : '0'); } catch (e) {}
         if (!ctx.speakOn && 'speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (e) {} }
         syncSpeakBtn_();
-        if (ctx.speakOn) speak_('صدای موبو روشن شد عزیزم');
+        if (ctx.speakOn) speak_('صدای موبو روشن شد عزیزم', true);
       });
       syncSpeakBtn_();
       sheet.querySelector('#aiClearBtn').addEventListener('click', function () {
@@ -346,6 +393,12 @@
         if (!val) return;
         inp.value = '';
         ask(val);
+      });
+      sheet.querySelector('#aiProvToggle').addEventListener('click', function () {
+        var bar = sheet.querySelector('#aiProvBar');
+        var show = bar.style.display === 'none';
+        bar.style.display = show ? 'flex' : 'none';
+        this.setAttribute('aria-expanded', show ? 'true' : 'false');
       });
       sheet.querySelector('#aiProvBar').addEventListener('click', function (e) {
         var b = e.target.closest('.ai-prov-btn');
@@ -447,12 +500,14 @@
     box.appendChild(div);
     scrollBottom_();
     refreshChips_(false);
-    if (ctx.lastVoice) { ctx.lastVoice = false; speak_(div.textContent); }
+    ctx.lastVoice = false;
+    if (!ctx.suppressSpeak) speak_(div.textContent, false);
     return div;
   }
 
   function renderWelcome_() {
     var prevTag = ctx.activeEngineTag;
+    ctx.suppressSpeak = true;
     ctx.activeEngineTag = '';
     var exNum = num_(1, 0);
     var exQty = num_(20, 0);
@@ -469,6 +524,7 @@
       '</ul>'
     );
     ctx.activeEngineTag = prevTag;
+    ctx.suppressSpeak = false;
   }
 
   function renderHelp_() {
@@ -2008,12 +2064,12 @@
     if (!file) return null;
     if (ctx.provider === 'offline') {
       ctx.activeEngineTag = '';
-      appendBot_('<div class="ai-warn">برای خواندن عکس حواله، موتور را روی <b>خودکار</b> یا <b>Gemini</b> بگذارید.</div>');
+      appendBot_('<div class="ai-warn">برای خواندن عکس حواله، موتور MOBO را از «تنظیمات موتور» روی <b>خودکار</b> بگذارید.</div>');
       return null;
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       ctx.activeEngineTag = '';
-      appendBot_('<div class="ai-warn">اتصال اینترنت برقرار نیست؛ خواندن عکس حواله نیاز به اینترنت و کلید Gemini دارد.</div>');
+      appendBot_('<div class="ai-warn">اتصال اینترنت برقرار نیست؛ خواندن عکس حواله نیاز به اینترنت و موتور هوشمند MOBO دارد.</div>');
       return null;
     }
     var token = await getAuthToken_();
@@ -2024,7 +2080,7 @@
     }
     appendUser_('📷 عکس حواله: ' + (file.name || 'تصویر'));
     ctx.activeEngineTag = '';
-    var pending = appendBot_('<div class="ai-thinking">در حال خواندن تصویر حواله با Gemini...</div>');
+    var pending = appendBot_('<div class="ai-thinking">در حال خواندن تصویر حواله با MOBO...</div>');
     try {
       var imgData = await compressImageFile_(file);
       var res = await fetch('/api/assistant', {
@@ -2161,7 +2217,7 @@
     var inp = document.getElementById('aiInput');
     if (inp && !isNarrow_()) { try { inp.focus(); } catch (e) {} }
     refreshServerStatus_();
-    if (firstOpen) speak_('سلام پارسا عزیزم، من اینجام. کدوم قسمت بریم و چکار کنیم؟');
+    speak_('سلام پارسا عزیزم، من اینجام. کدوم قسمت بریم و چکار کنیم؟', true);
   }
 
   function close() {
@@ -2344,7 +2400,7 @@
       var hint = '';
       if (json && json.notConfigured && !ctx.notConfiguredHintShown) {
         ctx.notConfiguredHintShown = true;
-        hint = 'راهنما: برای فعال شدن موتور آنلاین، متغیرهای GEMINI_API_KEY و/یا GROQ_API_KEY را در تنظیمات Environment Variables پنل Vercel اضافه و دوباره دیپلوی کنید.';
+        hint = 'راهنما: موتور هوشمند آنلاین هنوز روی سرور فعال نشده است؛ MOBO فعلاً آفلاین جوابت را می‌دهد.';
       }
       return userLlmOrOffline_(clean, true, hint);
     } catch (err) {

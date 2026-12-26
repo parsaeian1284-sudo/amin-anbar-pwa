@@ -26,3 +26,25 @@ test('کهکشان لوزی‌ها: عدد زنده و درخشش کار فور�
   assert.match(css, /orbit2-live/);
   assert.match(css, /prefers-reduced-motion/);
 });
+
+test('MOBO جلوست: زیرعنوان و برچسب موتورها جلوی کاربر نیست و تنظیمات موتور پنهان است', () => {
+  const a = read('assistant.js');
+  assert.doesNotMatch(a, /Gemini · Groq/);
+  assert.match(a, /کنارتم عزیزم؛ با صدا یا تایپ باهام حرف بزن/);
+  assert.match(a, /id="aiProvBar"[^>]*style="display:none"/);
+  assert.match(a, /تنظیمات موتور/);
+  assert.match(a, /MOBO · هوشمند/);
+  assert.doesNotMatch(a, /formatEngineTag_[\s\S]{0,300}Gemini \(پشتیبان\)/);
+});
+
+test('صدای MOBO: سلام در هر بازشدن، پاسخ‌ها خوانده می‌شوند و fallback صدای فارسی روشن است', () => {
+  const a = read('assistant.js');
+  assert.match(a, /speak_\('سلام پارسا عزیزم[^']*', true\);/);
+  assert.doesNotMatch(a, /if \(firstOpen\) speak_/);
+  assert.match(a, /voiceschanged/);
+  assert.match(a, /u\.lang = 'fa-IR'/);
+  assert.match(a, /صدای فارسی روی این گوشی پیدا نشد/);
+  assert.match(a, /صدا روشن/);
+  assert.match(a, /صدا خاموش/);
+  assert.match(a, /if \(!ctx\.suppressSpeak\) speak_\(div\.textContent, false\);/);
+});
