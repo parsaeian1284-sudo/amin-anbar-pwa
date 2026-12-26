@@ -318,3 +318,81 @@ test('صدای سروری MOBO: گوشی بدون صدای فارسی، سلام
   assert.strictEqual(audios[1].paused, true, 'دکمه صدا خاموش پخش سروری را قطع نکرد');
   assert.match(doc.getElementById('aiSpeakBtn').textContent, /صدا خاموش/);
 });
+
+test('صدای MOBO آنلاین: حتی با صدای فارسی گوشی، صدای سروری مقدم است', async () => {
+  const { window } = await bootPage(richSeed());
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  window.cloudClient = {
+    auth: { getSession: async () => ({ data: { session: { access_token: 'mgr-jwt' } } }) }
+  };
+  let phoneSpoke = 0;
+  window.speechSynthesis = {
+    getVoices: () => [{ lang: 'fa-IR', name: 'Persian' }],
+    cancel() {},
+    resume() {},
+    addEventListener() {},
+    speak() { phoneSpoke++; }
+  };
+  window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  const audios = [];
+  window.Audio = class {
+    constructor(url) { this.url = url; this.played = false; audios.push(this); }
+    addEventListener() {}
+    removeAttribute() {}
+    pause() {}
+    async play() { this.played = true; }
+  };
+  window.URL.createObjectURL = () => 'blob:mobo-online';
+  window.URL.revokeObjectURL = () => {};
+  const ttsBodies = [];
+  window.fetch = async (url, init) => {
+    if (url === '/api/assistant' && init.method === 'GET') {
+      return { ok: true, status: 200, async json() { return { ok: true, providers: { gemini: true, groq: true }, vision: true, tts: true, primary: 'gemini' }; } };
+    }
+    if (url === '/api/assistant' && init.method === 'POST') {
+      ttsBodies.push(JSON.parse(init.body));
+      return {
+        ok: true, status: 200,
+        async blob() { return new window.Blob(['RIFFfake-wav'], { type: 'audio/wav' }); },
+        async json() { return { ok: true }; }
+      };
+    }
+    throw new Error('unexpected url: ' + url);
+  };
+  window.AminAssistant.open();
+  await sleep(30);
+  assert.strictEqual(ttsBodies.length, 1, 'آنلاین سلام باید از سرور بیاید');
+  assert.strictEqual(audios[0].played, true);
+  assert.strictEqual(phoneSpoke, 0, 'آنلاین نباید صدای گوشی مقدم شود');
+});
+
+test('صدای MOBO آفلاین: سلام بدون درخواست سرور خوانده می‌شود و دکمه صدا قطعش می‌کند', async () => {
+  const { window } = await bootPage(richSeed());
+  const doc = window.document;
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true });
+  let ttsFetches = 0;
+  window.fetch = async (url, init) => {
+    if (init && init.method === 'POST') ttsFetches++;
+    return { ok: false, status: 503, async json() { return { ok: false }; } };
+  };
+  const spoken = [];
+  let cancels = 0;
+  window.speechSynthesis = {
+    getVoices: () => [{ lang: 'fa-IR', name: 'Persian' }],
+    cancel() { cancels++; },
+    resume() {},
+    addEventListener() {},
+    speak(u) { spoken.push(u.text); }
+  };
+  window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  window.AminAssistant.open();
+  await sleep(150);
+  assert.strictEqual(ttsFetches, 0, 'آفلاین نباید صدا از سرور درخواست شود');
+  assert.strictEqual(spoken.length, 1, 'سلام آفلاین خوانده نشد');
+  assert.match(spoken[0], /سلام پارسا عزیزم/);
+  const cancelsBefore = cancels;
+  doc.getElementById('aiSpeakBtn').click();
+  assert.ok(cancels > cancelsBefore, 'دکمه صدا خاموش پخش آفلاین را قطع نکرد');
+  assert.match(doc.getElementById('aiSpeakBtn').textContent, /صدا خاموش/);
+});

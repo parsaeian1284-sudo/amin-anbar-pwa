@@ -1,4 +1,4 @@
-const CACHE = 'amin-anbar-v5.18.33';
+const CACHE = 'amin-anbar-v5.18.34';
 const FILES = [
   './',
   './index.html',
@@ -26,7 +26,17 @@ const FILES = [
   './screenshots/home-night.png',
   './screenshots/home-day.png',
   './vendor/supabase-2.45.4.js',
-  './vendor/591.supabase.js'
+  './vendor/591.supabase.js',
+  // صدای فارسی آفلاین MOBO (eSpeak NG/WASM): پیش‌کش پس‌زمینه تا بدون اینترنت هم حرف بزند؛
+  // خود موتور در صفحه تنبل بارگذاری می‌شود و اپ را کند نمی‌کند.
+  './vendor/spellophone/dist/browser.js',
+  './vendor/spellophone/dist/core-w4y-vCu9.js',
+  './vendor/spellophone/wasm/espeak-ng.js',
+  './vendor/spellophone/wasm/espeak-ng.wasm.b64.txt',
+  './vendor/spellophone/espeak-ng-data/manifest.json',
+  './vendor/spellophone/espeak-ng-data/core.bin.gz.b64.txt',
+  './vendor/spellophone/espeak-ng-data/fa_dict.gz.b64.txt',
+  './vendor/spellophone/espeak-ng-data/en_dict.gz.b64.txt'
 ];
 
 const REQUIRED_FILES = [

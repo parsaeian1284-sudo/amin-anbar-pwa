@@ -209,7 +209,33 @@
     return 0;
   }
 
-  // ---- صدای MOBO: اول صدای فارسی گوشی؛ اگر نبود، صدای فارسی سروری ----
+  // ---- صدای MOBO: آنلاین صدای سروری قشنگ مقدم است؛ آفلاین/خطای سرور، صدای فارسی داخل خود اپ ----
+  // صدای آفلاین داخل اپ: eSpeak NG (WASM) با فقط دادهٔ فارسی+انگلیسی در vendor/spellophone
+  // تنبل بارگذاری می‌شود و سرویس‌ورکر فایل‌هایش را برای آفلاین پیش‌کش می‌کند؛
+  // پس به صدای فارسی نصب‌شده روی گوشی نیازی نیست. کیفیتش رباتیک است، برای همین آنلاین سرور مقدم است.
+  // فایل‌های باینری (wasm و داده‌های gz) به فرم متنی base64 در مخزن‌اند چون مسیر انتشار
+  // باینری قبول نمی‌کند؛ هنگام بارگذاری داخل اپ به بایت برگردانده می‌شوند.
+  var OFFLINE_TTS_FILES_ = [
+    'vendor/spellophone/dist/browser.js',
+    'vendor/spellophone/dist/core-w4y-vCu9.js',
+    'vendor/spellophone/wasm/espeak-ng.js',
+    'vendor/spellophone/wasm/espeak-ng.wasm.b64.txt',
+    'vendor/spellophone/espeak-ng-data/manifest.json',
+    'vendor/spellophone/espeak-ng-data/core.bin.gz.b64.txt',
+    'vendor/spellophone/espeak-ng-data/fa_dict.gz.b64.txt',
+    'vendor/spellophone/espeak-ng-data/en_dict.gz.b64.txt'
+  ];
+  function fetchB64Bytes_(url) {
+    return fetch(url).then(function (res) {
+      if (!res.ok) throw new Error('offline tts asset ' + res.status);
+      return res.text();
+    }).then(function (text) {
+      var bin = atob(String(text).replace(/\s+/g, ''));
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    });
+  }
   function pickFaVoice_() {
     try {
       var voices = (window.speechSynthesis && speechSynthesis.getVoices) ? speechSynthesis.getVoices() : [];
@@ -225,91 +251,147 @@
   }
   function stopSpeak_() {
     ctx.speakSeq = (ctx.speakSeq || 0) + 1;
-    if (ctx.serverAudio) {
-      try { ctx.serverAudio.pause(); } catch (e) {}
-      try { ctx.serverAudio.removeAttribute('src'); } catch (e) {}
-      ctx.serverAudio = null;
+    if (ctx.speakAudio) {
+      try { ctx.speakAudio.pause(); } catch (e) {}
+      try { ctx.speakAudio.removeAttribute('src'); } catch (e) {}
+      ctx.speakAudio = null;
     }
-    if (ctx.serverAudioUrl) {
-      try { URL.revokeObjectURL(ctx.serverAudioUrl); } catch (e) {}
-      ctx.serverAudioUrl = '';
+    if (ctx.speakAudioUrl) {
+      try { URL.revokeObjectURL(ctx.speakAudioUrl); } catch (e) {}
+      ctx.speakAudioUrl = '';
     }
     if ('speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (e) {} }
   }
-  function speakLocal_(clean, seq) {
+  // پخش یک Blob صوتی (سروری یا آفلاین) با همان مسیر قطع/خاموش مشترک.
+  function playSpeakBlob_(blob, seq, onFail) {
+    var fail = function () {
+      if (seq === ctx.speakSeq && ctx.speakOn && onFail) onFail();
+    };
+    try {
+      var url = URL.createObjectURL(blob);
+      var audio = new Audio(url);
+      ctx.speakAudio = audio;
+      ctx.speakAudioUrl = url;
+      var cleanup = function () {
+        if (ctx.speakAudio === audio) ctx.speakAudio = null;
+        if (ctx.speakAudioUrl === url) ctx.speakAudioUrl = '';
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      };
+      audio.addEventListener('ended', cleanup);
+      audio.addEventListener('error', function () { cleanup(); fail(); });
+      var playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(function () { cleanup(); fail(); });
+      }
+      return true;
+    } catch (e) { fail(); return false; }
+  }
+  function speakPhoneVoice_(clean, seq, onFail) {
     var fa = pickFaVoice_();
-    if (!fa) return false;
+    if (!fa || typeof SpeechSynthesisUtterance === 'undefined') return false;
     var u = new SpeechSynthesisUtterance(clean);
     u.lang = 'fa-IR';
     u.voice = fa;
     u.onerror = function (ev) {
       var err = ev && ev.error;
       if (err === 'interrupted' || err === 'canceled' || err === 'cancelled') return;
-      if (seq === ctx.speakSeq && ctx.speakOn) speakServer_(clean, seq);
+      if (seq === ctx.speakSeq && ctx.speakOn && onFail) onFail();
     };
     try { if (speechSynthesis.resume) speechSynthesis.resume(); } catch (e) {}
     speechSynthesis.cancel();
     // روی اندروید cancel و speak پشت سر هم گاهی صدا را بی‌صدا می‌کند؛ مکث کوتاه لازم است.
     setTimeout(function () {
       if (seq !== ctx.speakSeq || !ctx.speakOn) return;
-      try { speechSynthesis.speak(u); } catch (e) { speakServer_(clean, seq); }
+      try { speechSynthesis.speak(u); } catch (e) { if (onFail) onFail(); }
     }, 80);
     return true;
   }
-  async function speakServer_(clean, seq) {
-    try {
-      if (typeof fetch !== 'function' || typeof Audio === 'undefined') {
-        speakError_('موبو: این مرورگر پخش صدا ندارد؛ پاسخ را متنی می‌بینی.');
-        return;
+  function offlineTtsText_(clean) {
+    return String(clean || '')
+      .replace(/MOBO/g, 'موبو')
+      .replace(/\u066C/g, '')
+      .replace(/\u066B/g, ' ممیز ')
+      .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ' ')
+      .replace(/[_#*`~|<>]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function loadOfflineTts_() {
+    if (ctx.offlineTts) return Promise.resolve(ctx.offlineTts);
+    if (ctx.offlineTtsPromise) return ctx.offlineTtsPromise;
+    var base = window.location.href;
+    var moduleUrl = new URL('vendor/spellophone/dist/browser.js', base).href;
+    var dataUrl = new URL('vendor/spellophone/espeak-ng-data/', base).href;
+    var wasmB64Url = new URL('vendor/spellophone/wasm/espeak-ng.wasm.b64.txt', base).href;
+    // داده‌های .gz در مخزن base64 متنی‌اند؛ درخواستشان را به فایل متنی برگردان و بایت تحویل بده.
+    var dataFetch = function (url) {
+      var href = String(url);
+      if (/\.gz$/.test(href)) {
+        return fetchB64Bytes_(href + '.b64.txt').then(function (bytes) {
+          return new Response(bytes, { status: 200, headers: { 'Content-Type': 'application/gzip' } });
+        });
       }
+      return fetch(url);
+    };
+    ctx.offlineTtsPromise = Promise.all([import(moduleUrl), fetchB64Bytes_(wasmB64Url)]).then(function (parts) {
+      var mod = parts[0];
+      var wasmUrl = URL.createObjectURL(new Blob([parts[1]], { type: 'application/wasm' }));
+      return mod.createEspeak({ dataUrl: dataUrl, languages: ['fa'], wasmUrl: wasmUrl, fetch: dataFetch }).then(function (espeak) {
+        return espeak.loadVoice('fa+f2').then(function () {
+          ctx.offlineTts = { espeak: espeak, encodeWav: mod.encodeWav };
+          return ctx.offlineTts;
+        });
+      });
+    }).catch(function (e) {
+      ctx.offlineTtsPromise = null;
+      throw e;
+    });
+    return ctx.offlineTtsPromise;
+  }
+  // آفلاین: اگر گوشی صدای فارسی آماده دارد همان، وگرنه موتور فارسی داخل خود اپ.
+  async function speakOffline_(clean, seq) {
+    if (seq !== ctx.speakSeq || !ctx.speakOn) return;
+    var wasmFail = function () {
+      if (seq !== ctx.speakSeq || !ctx.speakOn) return;
+      if (!speakPhoneVoice_(clean, seq, null)) speakError_();
+    };
+    if (speakPhoneVoice_(clean, seq, function () { speakWasm_(clean, seq, wasmFail); })) return;
+    speakWasm_(clean, seq, wasmFail);
+  }
+  async function speakWasm_(clean, seq, onFail) {
+    try {
+      var tts = await loadOfflineTts_();
+      if (seq !== ctx.speakSeq || !ctx.speakOn) return;
+      var result = tts.espeak.synthesize(offlineTtsText_(clean), { voice: 'fa+f2', rate: 160, pitch: 58 });
+      if (seq !== ctx.speakSeq || !ctx.speakOn) return;
+      if (!result || !result.samples || !result.samples.length) throw new Error('empty offline tts');
+      var wav = tts.encodeWav(result.samples, result.sampleRate);
+      var blob = new Blob([wav], { type: 'audio/wav' });
+      playSpeakBlob_(blob, seq, onFail);
+    } catch (e) {
+      if (seq === ctx.speakSeq && ctx.speakOn && onFail) onFail();
+    }
+  }
+  async function speakServer_(clean, seq) {
+    var fallback = function () { speakOffline_(clean, seq); };
+    try {
+      if (typeof fetch !== 'function' || typeof Audio === 'undefined') { fallback(); return; }
       var token = await getAuthToken_();
       if (seq !== ctx.speakSeq || !ctx.speakOn) return;
-      if (!token) {
-        speakError_('موبو: برای شنیدن صدایم با حساب مدیر وارد شو؛ پاسخ را متنی می‌بینی.');
-        return;
-      }
+      if (!token) { fallback(); return; }
       var res = await fetch('/api/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
         body: JSON.stringify({ kind: 'tts', text: clean.slice(0, 240) })
       });
       if (seq !== ctx.speakSeq || !ctx.speakOn) return;
-      if (!res.ok) {
-        var j = await res.json().catch(function () { return null; });
-        speakError_((j && j.error) ? ('موبو: ' + j.error) : 'موبو: صدایم الان ساخته نشد؛ پاسخ را متنی می‌بینی.');
-        return;
-      }
+      if (!res.ok) { fallback(); return; }
       var blob = await res.blob();
       if (seq !== ctx.speakSeq || !ctx.speakOn) return;
-      if (!blob || !blob.size) {
-        speakError_('موبو: صدایم الان ساخته نشد؛ پاسخ را متنی می‌بینی.');
-        return;
-      }
-      var url = URL.createObjectURL(blob);
-      var audio = new Audio(url);
-      ctx.serverAudio = audio;
-      ctx.serverAudioUrl = url;
-      var cleanup = function () {
-        if (ctx.serverAudio === audio) ctx.serverAudio = null;
-        if (ctx.serverAudioUrl === url) ctx.serverAudioUrl = '';
-        try { URL.revokeObjectURL(url); } catch (e) {}
-      };
-      audio.addEventListener('ended', cleanup);
-      audio.addEventListener('error', function () {
-        cleanup();
-        if (seq === ctx.speakSeq && ctx.speakOn) speakError_();
-      });
-      var playPromise = audio.play();
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(function () {
-          cleanup();
-          if (seq === ctx.speakSeq && ctx.speakOn) speakError_();
-        });
-      }
+      if (!blob || !blob.size) { fallback(); return; }
+      playSpeakBlob_(blob, seq, fallback);
     } catch (e) {
-      if (seq === ctx.speakSeq && ctx.speakOn) {
-        speakError_('موبو: صدایم به گوشی نرسید؛ پاسخ را متنی می‌بینی.');
-      }
+      if (seq === ctx.speakSeq && ctx.speakOn) fallback();
     }
   }
   function speak_(text, interrupt) {
@@ -317,29 +399,13 @@
       if (!ctx.speakOn) return;
       var clean = String(text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
       if (!clean) return;
-      // پاسخ تازه همیشه پخش قبلی (محلی یا سروری) را قطع می‌کند.
+      // پاسخ تازه همیشه پخش قبلی (سروری، آفلاین یا گوشی) را قطع می‌کند.
       stopSpeak_();
       var seq = ctx.speakSeq;
-      var hasLocal = ('speechSynthesis' in window) && typeof SpeechSynthesisUtterance !== 'undefined';
-      if (!hasLocal) { speakServer_(clean, seq); return; }
-      if (speakLocal_(clean, seq)) return;
-      // فهرست صداها روی اندروید اغلب اول خالی است؛ یک بار منتظر voiceschanged بمان،
-      // و اگر صدای فارسی نیامد، به‌جای پیام «دستیار متنی» صدای سروری را پخش کن.
-      var voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
-      if (!voices.length && !ctx.voicesPrimed) {
-        ctx.voicesPrimed = true;
-        var done = false;
-        var go = function () {
-          if (done) return;
-          done = true;
-          if (seq !== ctx.speakSeq || !ctx.speakOn) return;
-          if (!speakLocal_(clean, seq)) speakServer_(clean, seq);
-        };
-        try { speechSynthesis.addEventListener('voiceschanged', go, { once: true }); } catch (e) {}
-        setTimeout(go, 600);
-        return;
-      }
-      speakServer_(clean, seq);
+      // آنلاین: صدای سروری قشنگ مقدم است، حتی اگر گوشی صدای فارسی (رباتیک) داشته باشد.
+      // آفلاین یا خطای سرور: صدای فارسی داخل خود اپ.
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) speakOffline_(clean, seq);
+      else speakServer_(clean, seq);
     } catch (e) {
       speakError_();
     }

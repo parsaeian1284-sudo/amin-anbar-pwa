@@ -41,7 +41,8 @@ test('صدای MOBO: سلام در هر بازشدن، پاسخ‌ها خوان�
   const a = read('assistant.js');
   assert.match(a, /speak_\('سلام پارسا عزیزم[^']*', true\);/);
   assert.doesNotMatch(a, /if \(firstOpen\) speak_/);
-  assert.match(a, /voiceschanged/);
+  assert.match(a, /speakOffline_/);
+  assert.match(a, /navigator\.onLine === false/);
   assert.match(a, /u\.lang = 'fa-IR'/);
   assert.match(a, /kind: 'tts'/);
   assert.match(a, /speakServer_/);
