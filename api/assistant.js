@@ -8,6 +8,13 @@
        GEMINI_TTS_MODEL (اختیاری — پیش‌فرض زنجیره صدای فارسی MOBO)
        GEMINI_TTS_VOICE (اختیاری — پیش‌فرض Kore)
        GROQ_MODEL       (اختیاری — پیش‌فرض زنجیره خودکار)
+       ELEVENLABS_API_KEY (اختیاری — پشتیبان رایگان صدای فارسی، پلن رایگان بدون کارت؛
+                         فارسی در eleven_v3. ELEVENLABS_VOICE_ID / ELEVENLABS_TTS_MODEL اختیاری)
+       AZURE_SPEECH_KEY + AZURE_SPEECH_REGION (اختیاری — پشتیبان رایگان صدای فارسی
+                         Azure F0 با صدای fa-IR-DilaraNeural؛ AZURE_TTS_VOICE اختیاری)
+       OPENAI_API_KEY   (اختیاری — پشتیبان صدای فارسی اگر سهمیه Gemini تمام شد؛
+                         Groq صدای فارسی ندارد، پس زنجیره صدا:
+                         Gemini ← ElevenLabs ← Azure ← OpenAI ← آفلاین)
        AI_PRIMARY       (اختیاری — 'gemini' یا 'groq'، پیش‌فرض 'gemini')
        SUPABASE_URL     (اختیاری — پیش‌فرض پروژه انبار امین)
        SUPABASE_ANON_KEY (اختیاری — کلید عمومی پروژه)
@@ -524,6 +531,91 @@ function createHandler(opts) {
     return { ok: false, provider: 'groq', status: lastStatus, error: lastError };
   }
 
+  function escapeXml(value) {
+    return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  }
+
+  async function callElevenLabsTts({ apiKey, voiceId, model, text, timeoutMs }) {
+    // پلن رایگان ElevenLabs: API فعال است، فارسی در مدل eleven_v3 پشتیبانی می‌شود.
+    try {
+      const r = await fetchWithTimeout(fetchImpl,
+        'https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId) +
+          '?output_format=mp3_44100_128', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'xi-api-key': apiKey },
+          body: JSON.stringify({ text, model_id: model, language_code: 'fa' })
+        }, timeoutMs);
+      if (!r.ok) return { ok: false, provider: 'elevenlabs', status: r.status, error: 'elevenlabs_tts_http_' + r.status };
+      const audio = Buffer.from(await r.arrayBuffer());
+      if (!audio.length) return { ok: false, provider: 'elevenlabs', status: 502, error: 'elevenlabs_tts_bad_audio' };
+      return { ok: true, provider: 'elevenlabs', model, buffer: audio, contentType: 'audio/mpeg' };
+    } catch (e) {
+      return { ok: false, provider: 'elevenlabs', status: 504,
+        error: (e && e.name === 'AbortError') ? 'elevenlabs_tts_timeout' : 'elevenlabs_tts_network' };
+    }
+  }
+
+  async function callAzureTts({ apiKey, region, voice, text, timeoutMs }) {
+    // Azure AI Speech رایگان F0: صدای فارسی fa-IR-DilaraNeural / fa-IR-FaridNeural.
+    const ssml = "<speak version='1.0' xml:lang='fa-IR'><voice name='" +
+      escapeXml(voice) + "'>" + escapeXml(text) + '</voice></speak>';
+    try {
+      const r = await fetchWithTimeout(fetchImpl,
+        'https://' + region + '.tts.speech.microsoft.com/cognitiveservices/v1', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/ssml+xml',
+            'Ocp-Apim-Subscription-Key': apiKey,
+            'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3'
+          },
+          body: ssml
+        }, timeoutMs);
+      if (!r.ok) return { ok: false, provider: 'azure', status: r.status, error: 'azure_tts_http_' + r.status };
+      const audio = Buffer.from(await r.arrayBuffer());
+      if (!audio.length) return { ok: false, provider: 'azure', status: 502, error: 'azure_tts_bad_audio' };
+      return { ok: true, provider: 'azure', model: voice, buffer: audio, contentType: 'audio/mpeg' };
+    } catch (e) {
+      return { ok: false, provider: 'azure', status: 504,
+        error: (e && e.name === 'AbortError') ? 'azure_tts_timeout' : 'azure_tts_network' };
+    }
+  }
+
+  async function callOpenAiTts({ apiKey, text, timeoutMs }) {
+    // پشتیبان صدا وقتی سهمیه Gemini تمام شود؛ فقط اگر کلیدش در Vercel باشد.
+    let lastError = 'openai_tts_unavailable';
+    let lastStatus = 502;
+    for (const attempt of [
+      { model: 'gpt-4o-mini-tts', voice: 'coral', instructions: true },
+      { model: 'tts-1', voice: 'coral', instructions: false }
+    ]) {
+      const body = { model: attempt.model, input: text, voice: attempt.voice, response_format: 'mp3' };
+      if (attempt.instructions) {
+        body.instructions = 'Speak in Persian (Farsi) with a warm, friendly, cheerful tone, clear and natural, at a comfortable pace.';
+      }
+      try {
+        const r = await fetchWithTimeout(fetchImpl, 'https://api.openai.com/v1/audio/speech', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+          body: JSON.stringify(body)
+        }, timeoutMs);
+        if (!r.ok) {
+          lastStatus = r.status;
+          lastError = 'openai_tts_http_' + r.status;
+          if (r.status === 400 || r.status === 403 || r.status === 404 || r.status === 429 || r.status >= 500) continue;
+          break;
+        }
+        const audio = Buffer.from(await r.arrayBuffer());
+        if (!audio.length) { lastError = 'openai_tts_bad_audio'; continue; }
+        return { ok: true, provider: 'openai', model: attempt.model, buffer: audio, contentType: 'audio/mpeg' };
+      } catch (e) {
+        lastError = (e && e.name === 'AbortError') ? 'openai_tts_timeout' : 'openai_tts_network';
+        lastStatus = 504;
+      }
+    }
+    return { ok: false, provider: 'openai', status: lastStatus, error: lastError };
+  }
+
   async function handler(req, res) {
     if (req.method === 'OPTIONS') {
       res.statusCode = 204;
@@ -535,6 +627,11 @@ function createHandler(opts) {
     const env = getEnv();
     const geminiKey = String(env.GEMINI_API_KEY || '').trim();
     const groqKey = String(env.GROQ_API_KEY || '').trim();
+    const openAiKey = String(env.OPENAI_API_KEY || env.MOBO_AI_API_KEY || '').trim();
+    const elevenLabsKey = String(env.ELEVENLABS_API_KEY || '').trim();
+    const azureSpeechKey = String(env.AZURE_SPEECH_KEY || '').trim();
+    const azureSpeechRegion = String(env.AZURE_SPEECH_REGION || '').trim().toLowerCase();
+    const azureReady = Boolean(azureSpeechKey && /^[a-z0-9-]+$/.test(azureSpeechRegion));
     const primary = String(env.AI_PRIMARY || 'gemini').toLowerCase() === 'groq' ? 'groq' : 'gemini';
 
     const authHeader = String((req.headers && (req.headers.authorization || req.headers.Authorization)) || '');
@@ -550,7 +647,7 @@ function createHandler(opts) {
         ok: true,
         providers: { gemini: Boolean(geminiKey), groq: Boolean(groqKey) },
         vision: Boolean(geminiKey),
-        tts: Boolean(geminiKey),
+        tts: Boolean(geminiKey || elevenLabsKey || azureReady || openAiKey),
         primary
       });
     }
@@ -583,20 +680,40 @@ function createHandler(opts) {
       if (ttsText.length > MAX_TTS_CHARS) {
         return sendJson(res, 400, { ok: false, error: 'متن صدا بیش از حد طولانی است.' });
       }
-      if (!geminiKey) {
+      if (!geminiKey && !elevenLabsKey && !azureReady && !openAiKey) {
         return sendJson(res, 503, {
           ok: false,
           notConfigured: true,
           error: 'صدای سروری موبو هنوز فعال نیست؛ پاسخ را متنی می‌بینی.'
         });
       }
-      const ttsRes = await callGeminiTts({
+      // زنجیره صدا: Gemini ← ElevenLabs رایگان ← Azure رایگان ← OpenAI ← آفلاین.
+      // فقط ارائه‌دهنده‌ای که کلیدش در env هست امتحان می‌شود؛ نام موتور جلو نمی‌آید.
+      let ttsRes = geminiKey ? await callGeminiTts({
         apiKey: geminiKey,
         models: uniqueModels(env.GEMINI_TTS_MODEL, DEFAULT_GEMINI_TTS_MODELS),
         voice: String(env.GEMINI_TTS_VOICE || 'Kore').trim() || 'Kore',
         text: ttsText,
         timeoutMs: opts.ttsTimeoutMs || 18000
-      });
+      }) : { ok: false, error: 'gemini_not_configured' };
+      if (!ttsRes.ok && elevenLabsKey) {
+        ttsRes = await callElevenLabsTts({
+          apiKey: elevenLabsKey,
+          voiceId: String(env.ELEVENLABS_VOICE_ID || '21m00Tcm4TlvDq8ikWAM').trim(),
+          model: String(env.ELEVENLABS_TTS_MODEL || 'eleven_v3').trim(),
+          text: ttsText, timeoutMs: opts.ttsTimeoutMs || 20000
+        });
+      }
+      if (!ttsRes.ok && azureReady) {
+        ttsRes = await callAzureTts({
+          apiKey: azureSpeechKey, region: azureSpeechRegion,
+          voice: String(env.AZURE_TTS_VOICE || 'fa-IR-DilaraNeural').trim(),
+          text: ttsText, timeoutMs: opts.ttsTimeoutMs || 20000
+        });
+      }
+      if (!ttsRes.ok && openAiKey) {
+        ttsRes = await callOpenAiTts({ apiKey: openAiKey, text: ttsText, timeoutMs: opts.ttsTimeoutMs || 20000 });
+      }
       if (!ttsRes.ok) {
         return sendJson(res, 503, {
           ok: false,
@@ -657,8 +774,10 @@ function createHandler(opts) {
 
     const reqProv = String(body.provider || 'auto').toLowerCase().trim();
     let order = [];
-    if (reqProv === 'gemini') order = ['gemini'];
-    else if (reqProv === 'groq') order = ['groq'];
+    // انتخاب دستی موتور فقط ترتیب را عوض می‌کند؛ اگر سهمیه‌اش تمام شود
+    // خودکار به موتور رایگان دیگر می‌رود تا MOBO بی‌جواب نماند.
+    if (reqProv === 'gemini') order = ['gemini', 'groq'];
+    else if (reqProv === 'groq') order = ['groq', 'gemini'];
     else order = primary === 'groq' ? ['groq', 'gemini'] : ['gemini', 'groq'];
 
     const availableOrder = order.filter((p) => (p === 'gemini' ? Boolean(geminiKey) : Boolean(groqKey)));

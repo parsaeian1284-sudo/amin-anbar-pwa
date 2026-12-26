@@ -347,3 +347,97 @@ test('api/assistant TTS: WAV آماده مدل بدون تغییر برمی‌گ
   assert.strictEqual(err.statusCode, 503);
   assert.match(err.json.error, /صدای موبو الان ساخته نشد/);
 });
+
+test('api/assistant: انتخاب دستی Gemini هم اگر سهمیه تمام شود به Groq failover می‌کند', async () => {
+  const sb = makeSupabaseMock('manager');
+  const h = api.createHandler({
+    env: { GEMINI_API_KEY: 'g-key', GROQ_API_KEY: 'q-key', GEMINI_MODEL: 'gemini-test' },
+    fetchImpl: async (url) => {
+      const m = sb(url); if (m) return m;
+      if (url.includes('generativelanguage.googleapis.com')) return jsonRes(429, { error: 'quota' });
+      if (url.includes('api.groq.com')) {
+        return jsonRes(200, { choices: [{ message: { content: JSON.stringify({ intent: 'summary' }) } }] });
+      }
+      return jsonRes(500, {});
+    }
+  });
+  const res = makeRes();
+  await h({
+    method: 'POST',
+    headers: { authorization: 'Bearer <redacted>' },
+    body: { kind: 'text', provider: 'gemini', text: 'خلاصه امروز' }
+  }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.json.provider, 'groq');
+  assert.strictEqual(res.json.failover, true);
+});
+
+test('api/assistant: صدا اگر سهمیه Gemini تمام شود و کلید OpenAI باشد از آن می‌خواند', async () => {
+  const sb = makeSupabaseMock('manager');
+  const calls = [];
+  const h = api.createHandler({
+    env: { GEMINI_API_KEY: 'g-key', GEMINI_TTS_MODEL: 'gemini-tts-test', OPENAI_API_KEY: 'o-key' },
+    fetchImpl: async (url, init) => {
+      const m = sb(url); if (m) return m;
+      calls.push(String(url));
+      if (url.includes('generativelanguage.googleapis.com')) return jsonRes(429, { error: 'quota' });
+      if (url.includes('api.openai.com/v1/audio/speech')) {
+        assert.strictEqual(init.headers.Authorization, 'Bearer ' + 'o-key');
+        return { ok: true, status: 200, async arrayBuffer() { return new Uint8Array([1, 2, 3]).buffer; } };
+      }
+      return jsonRes(500, {});
+    }
+  });
+  const res = makeRes();
+  await h({
+    method: 'POST',
+    headers: { authorization: 'Bearer <redacted>' },
+    body: { kind: 'tts', text: 'سلام پارسا عزیزم' }
+  }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.headers['content-type'], 'audio/mpeg');
+  assert.strictEqual(res.bodyBuffer.length, 3);
+  assert.ok(calls.some((u) => u.includes('api.openai.com')));
+});
+
+test('api/assistant: صدا اگر سهمیه Gemini تمام شود به ElevenLabs رایگان و بعد Azure می‌رود', async () => {
+  const sb = makeSupabaseMock('manager');
+  const calls = [];
+  const h = api.createHandler({
+    env: {
+      GEMINI_API_KEY: 'g-key', GEMINI_TTS_MODEL: 'gemini-tts-test',
+      ELEVENLABS_API_KEY: 'e-key', AZURE_SPEECH_KEY: 'a-key', AZURE_SPEECH_REGION: 'westeurope',
+      OPENAI_API_KEY: 'o-key'
+    },
+    fetchImpl: async (url, init) => {
+      const m = sb(url); if (m) return m;
+      calls.push(String(url));
+      if (url.includes('generativelanguage.googleapis.com')) return jsonRes(429, { error: 'quota' });
+      if (url.includes('api.elevenlabs.io')) {
+        assert.strictEqual(init.headers['xi-api-key'], 'e-key');
+        const body = JSON.parse(init.body);
+        assert.strictEqual(body.model_id, 'eleven_v3');
+        assert.strictEqual(body.language_code, 'fa');
+        return jsonRes(429, { error: 'quota' });
+      }
+      if (url.includes('westeurope.tts.speech.microsoft.com')) {
+        assert.strictEqual(init.headers['Ocp-Apim-Subscription-Key'], 'a-key');
+        assert.match(init.body, /fa-IR-DilaraNeural/);
+        assert.match(init.body, /xml:lang='fa-IR'/);
+        return { ok: true, status: 200, async arrayBuffer() { return new Uint8Array([4, 5]).buffer; } };
+      }
+      return jsonRes(500, {});
+    }
+  });
+  const res = makeRes();
+  await h({
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + 'tok' },
+    body: { kind: 'tts', text: 'سلام پارسا عزیزم' }
+  }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.headers['content-type'], 'audio/mpeg');
+  assert.ok(calls.some((u) => u.includes('api.elevenlabs.io')));
+  assert.ok(calls.some((u) => u.includes('tts.speech.microsoft.com')));
+  assert.ok(!calls.some((u) => u.includes('api.openai.com')), 'نباید به OpenAI برسد');
+});
