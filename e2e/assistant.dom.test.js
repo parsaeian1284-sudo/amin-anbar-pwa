@@ -36,7 +36,7 @@ test('استعلام سریع طرح و درجه دقیقاً موجودی هم�
   assert.strictEqual(errors.length, 0, errors.join('; '));
 });
 
-test('پر کردن فرم حواله خروجی (یک‌جا + رفع ابهام درجه + ثبت تنها پس از تأیید دستی)', async () => {
+test('پر کردن فرم حواله خروجی (دیکتهٔ ساکت + بهترین حدس بدون سؤال + ثبت تنها پس از تأیید دستی)', async () => {
   const { window } = await bootPage(richSeed());
   const doc = window.document;
 
@@ -49,17 +49,19 @@ test('پر کردن فرم حواله خروجی (یک‌جا + رفع ابها�
   assert.strictEqual(doc.getElementById('wbPhone').value, '09137778899');
   assert.strictEqual(window.AminAssistant.getMode(), 'waybill');
 
-  // ۲) افزودن کالای مبهم (دو درجه دارد) → باید دکمه انتخاب بیاورد و مستقیم اضافه نکند
+  // ۲) کالای مبهم (دو درجه دارد) → سؤال نمی‌پرسد؛ بهترین حدس همان لحظه در فرم می‌نشیند
   window.AminAssistant.ask('2 کارتن آبادیس');
   const choices = doc.querySelectorAll('#aiMsgs button[data-action="wb-pick-item"]');
-  assert.strictEqual(choices.length, 2, 'باید دو گزینه برای درجه ۱ و ۲ نمایش داده شود');
-  // انتخاب درجه ۱ (i1)
-  doc.querySelector('#aiMsgs button[data-action="wb-pick-item"][data-id="i1"]').click();
+  assert.strictEqual(choices.length, 0, 'وسط دیکته نباید سؤال/دکمهٔ انتخاب بیاید');
+  const filledRow = Array.from(doc.querySelectorAll('#wbItems .item-row')).find((r) =>
+    (r.querySelector('.wb-item-select') || {}).value && (r.querySelector('.wb-item-cartons') || {}).value === '2');
+  assert.ok(filledRow, 'بهترین حدس کالا در فرم ننشست');
 
-  // ۳) گفتن «ثبت کن» نباید بی‌تأیید حواله را ثبت کند
+  // ۳) گفتن «تمام شد» فقط خلاصه می‌دهد و نباید بی‌تأیید حواله را ثبت کند
   const beforeCount = window.eval('state.waybills.length');
-  window.AminAssistant.ask('ثبت کن');
+  window.AminAssistant.ask('تمام شد');
   assert.strictEqual(window.eval('state.waybills.length'), beforeCount, 'نباید بدون کلیک تأیید ذخیره شود');
+  assert.ok(doc.getElementById('aiMsgs').textContent.includes('ثبت با خودته'), 'خلاصهٔ پایانی دیده نشد');
 
   // ۴) کلیک روی دکمه تأیید و ثبت حواله
   const saveBtns = doc.querySelectorAll('#aiMsgs button[data-action="wb-confirm-save"]');
@@ -242,7 +244,7 @@ test('حالت آنلاین (Gemini + Groq failover): شماره تلفن ماس
   assert.strictEqual(window.localStorage.getItem('amin_ai_provider_v1'), 'offline');
 });
 
-test('صدای سروری MOBO: گوشی بدون صدای فارسی، سلام و پاسخ را از سرور می‌خواند و پخش قبلی قطع می‌شود', async () => {
+test('صدای سروری MOBO: باز شدن پنل ساکت است و پاسخ را از سرور می‌خواند و دکمه صدا قطعش می‌کند', async () => {
   const { window } = await bootPage(richSeed());
   const doc = window.document;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -301,15 +303,12 @@ test('صدای سروری MOBO: گوشی بدون صدای فارسی، سلام
 
   window.AminAssistant.open();
   await sleep(30);
-  assert.strictEqual(ttsBodies.length, 1, 'سلام پنل با صدای سروری درخواست نشد');
-  assert.match(ttsBodies[0].text, /سلام پارسا عزیزم/);
-  assert.strictEqual(audios.length, 1);
-  assert.strictEqual(audios[0].played, true, 'صدای سلام پخش نشد');
+  assert.strictEqual(ttsBodies.length, 0, 'باز شدن MOBO باید ساکت باشد و میکروفن را باز کند، نه سلام صوتی بفرستد');
 
   window.AminAssistant.setProvider('offline');
   await window.AminAssistant.ask('خلاصه امروز');
   await sleep(30);
-  assert.strictEqual(ttsBodies.length, 2, 'پاسخ با صدای سروری درخواست نشد');
+  assert.strictEqual(ttsBodies.length, 1, 'پاسخ با صدای سروری درخواست نشد');
   // عنصر صوتی ثابت است تا اجازه پخش گوشی حفظ شود؛ پاسخ روی همان عنصر پخش می‌شود.
   assert.strictEqual(audios.length, 1);
   assert.strictEqual(audios[0].played, true, 'صدای پاسخ پخش نشد');
@@ -361,12 +360,18 @@ test('صدای MOBO آنلاین: حتی با صدای فارسی گوشی، ص�
   };
   window.AminAssistant.open();
   await sleep(30);
-  assert.strictEqual(ttsBodies.length, 1, 'آنلاین سلام باید از سرور بیاید');
+  assert.strictEqual(ttsBodies.length, 0, 'باز شدن MOBO باید ساکت باشد');
+  // روشن کردن صدا با دکمه، جملهٔ تأیید را از سرور می‌خواند
+  const doc = window.document;
+  doc.getElementById('aiSpeakBtn').click();
+  doc.getElementById('aiSpeakBtn').click();
+  await sleep(30);
+  assert.strictEqual(ttsBodies.length, 1, 'آنلاین صدا باید از سرور بیاید');
   assert.strictEqual(audios[0].played, true);
   assert.strictEqual(phoneSpoke, 0, 'آنلاین نباید صدای گوشی مقدم شود');
 });
 
-test('صدای MOBO آفلاین: سلام بدون درخواست سرور خوانده می‌شود و دکمه صدا قطعش می‌کند', async () => {
+test('صدای MOBO آفلاین: باز شدن ساکت است، پاسخ بدون درخواست سرور خوانده می‌شود و دکمه صدا قطعش می‌کند', async () => {
   const { window } = await bootPage(richSeed());
   const doc = window.document;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -388,9 +393,12 @@ test('صدای MOBO آفلاین: سلام بدون درخواست سرور خو
   window.SpeechSynthesisUtterance = function (text) { this.text = text; };
   window.AminAssistant.open();
   await sleep(150);
+  assert.strictEqual(spoken.length, 0, 'باز شدن MOBO باید ساکت باشد');
+  window.AminAssistant.setProvider('offline');
+  await window.AminAssistant.ask('خلاصه امروز');
+  await sleep(150);
   assert.strictEqual(ttsFetches, 0, 'آفلاین نباید صدا از سرور درخواست شود');
-  assert.strictEqual(spoken.length, 1, 'سلام آفلاین خوانده نشد');
-  assert.match(spoken[0], /سلام پارسا عزیزم/);
+  assert.strictEqual(spoken.length, 1, 'پاسخ آفلاین خوانده نشد');
   const cancelsBefore = cancels;
   doc.getElementById('aiSpeakBtn').click();
   assert.ok(cancels > cancelsBefore, 'دکمه صدا خاموش پخش آفلاین را قطع نکرد');

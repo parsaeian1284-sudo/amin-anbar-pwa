@@ -10,7 +10,7 @@
       });
     }
     const STORAGE_KEY = 'amin_v4';
-    const APP_VERSION = '5.18.37';
+    const APP_VERSION = '5.18.39';
     window.APP_VERSION = APP_VERSION;
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
@@ -1447,7 +1447,107 @@
     }
 
 // ==================== WAYBILL ====================
-    function addWaybillItemRow(itemId = '', cartons = '') {
+    // جایگاه خروج هر ردیف: موجودی هر جایگاه از location + cellStock خوانده می‌شود
+    // (همان منطق syncCells، بدون تغییر داده) تا معلوم باشد از کدام جایگاه کم می‌شود.
+    function wbLocationCells_(loc) {
+      const raw = String(loc || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).toUpperCase().split(/[\s+,،\/;|]+/).filter(Boolean);
+      const out = [];
+      for (let i = 0; i < raw.length; i++) {
+        const tok = raw[i].replace(/[-_]/g, '');
+        if (/^(BR|BL|CR|CL|A|D)$/.test(tok) && i + 1 < raw.length && /^(10|[1-9])$/.test(raw[i + 1])) { out.push(tok + raw[i + 1]); i++; }
+        else if (/^(BR|BL|CR|CL|A|D)(10|[1-9])$/.test(tok)) out.push(tok);
+      }
+      return Array.from(new Set(out));
+    }
+    function wbNormalizeLocation_(v) { return wbLocationCells_(v)[0] || ''; }
+    function wbLocationStocks_(item) {
+      if (!item) return [];
+      const cells = wbLocationCells_(item.location || item.place || '');
+      if (!cells.length) return [];
+      const total = Math.max(0, Number(item.stockM2) || 0);
+      const raw = (item.cellStock && typeof item.cellStock === 'object') ? item.cellStock : {};
+      const hasCellStock = cells.some(code => Number.isFinite(Number(raw[code])));
+      const map = {};
+      cells.forEach(code => { map[code] = hasCellStock ? Math.max(0, Number(raw[code]) || 0) : total / cells.length; });
+      const delta = total - cells.reduce((s, code) => s + map[code], 0);
+      if (Math.abs(delta) > 0.0001) {
+        if (delta > 0) map[cells[0]] += delta;
+        else {
+          let need = -delta;
+          cells.slice().sort((a, b) => map[b] - map[a]).forEach(code => {
+            if (need <= 0.0001) return;
+            const take = Math.min(need, map[code]);
+            map[code] -= take; need -= take;
+          });
+        }
+      }
+      return cells.map(code => {
+        const m2 = Math.round(Math.max(0, map[code]) * 10000) / 10000;
+        return { code, m2, inStock: m2 > ITEM_STOCK_ZERO_EPSILON };
+      });
+    }
+    // تغییر موجودی کل + جایگاه(ها) با هم، تا syncCells هنگام ذخیره از جایگاه دیگری کم نکند.
+    function applyItemStockDelta_(item, totalDelta, locationDeltas) {
+      if (!item) return;
+      const deltas = locationDeltas || {};
+      const codes = Object.keys(deltas).filter(code => Math.abs(Number(deltas[code]) || 0) > 0.000001);
+      if (codes.length) {
+        const stocks = wbLocationStocks_(item);
+        item.cellStock = {};
+        stocks.forEach(s => { item.cellStock[s.code] = s.m2; });
+        codes.forEach(code => {
+          if (!(code in item.cellStock)) {
+            item.cellStock[code] = 0;
+            const cells = wbLocationCells_(item.location || item.place || '');
+            if (!cells.includes(code)) item.location = cells.length ? cells.join(' + ') + ' + ' + code : code;
+          }
+          const next = (Number(item.cellStock[code]) || 0) + (Number(deltas[code]) || 0);
+          item.cellStock[code] = Math.abs(next) <= ITEM_STOCK_ZERO_EPSILON ? 0 : +next.toFixed(4);
+        });
+      }
+      const nextTotal = (Number(item.stockM2) || 0) + (Number(totalDelta) || 0);
+      item.stockM2 = Math.abs(nextTotal) <= ITEM_STOCK_ZERO_EPSILON ? 0 : +nextTotal.toFixed(4);
+      item._lastTotal = item.stockM2;
+    }
+    function syncWbRowLocation_(row, item) {
+      const sel = row.querySelector('.wb-item-location');
+      if (!sel) return '';
+      const hint = row.querySelector('.wb-location-hint');
+      const stocks = wbLocationStocks_(item);
+      const stocked = stocks.filter(s => s.inStock);
+      let current = wbNormalizeLocation_(sel.value);
+      if (row.dataset.wbLocation && row.dataset.wbLocationItem === String(item && item.id || '')) {
+        current = wbNormalizeLocation_(row.dataset.wbLocation);
+        delete row.dataset.wbLocation; delete row.dataset.wbLocationItem;
+      }
+      if (!stocks.some(s => s.code === current)) current = '';
+      if (stocked.length === 1) current = stocked[0].code; // فقط یک جایگاه موجود است؛ خودش همان را می‌گذارد
+      const sig = String(item && item.id || '') + '|' + stocks.map(s => s.code + ':' + s.m2).join(',');
+      if (sel.dataset.sig !== sig) {
+        sel.dataset.sig = sig;
+        if (!item) sel.innerHTML = '<option value="">اول کالا را انتخاب کنید</option>';
+        else if (!stocks.length) sel.innerHTML = '<option value="">⚠ جایگاه ثبت نشده</option>';
+        else {
+          sel.innerHTML = (stocked.length > 1 ? '<option value="">انتخاب جایگاه خروج…</option>' : '') +
+            stocks.map(s => '<option value="' + esc(s.code) + '"' + (s.inStock ? '' : ' disabled') + '>' +
+              esc(s.code) + ' — موجودی ' + esc(faNum(s.m2)) + ' متر' + (s.inStock ? '' : ' (خالی)') + '</option>').join('');
+        }
+      }
+      sel.value = current;
+      sel.disabled = !item || !stocks.length || stocked.length <= 1;
+      if (hint) {
+        if (!item) hint.textContent = '';
+        else if (!stocks.length) hint.textContent = '⚠ برای این طرح جایگاه معتبری ثبت نشده است.';
+        else if (!stocked.length) hint.textContent = '⚠ این طرح در هیچ جایگاهی موجودی ندارد.';
+        else if (stocked.length > 1 && !current) hint.textContent = 'این طرح در چند جایگاه موجود است؛ جایگاه خروج را انتخاب کنید.';
+        else {
+          const chosen = stocks.find(s => s.code === current);
+          hint.textContent = chosen ? ('از جایگاه ' + chosen.code + ' کم می‌شود (موجودی آنجا ' + faNum(chosen.m2) + ' متر).') : '';
+        }
+      }
+      return current;
+    }
+    function addWaybillItemRow(itemId = '', cartons = '', location = '') {
       const div = document.getElementById('wbItems');
       const row = document.createElement('div');
       row.className = 'item-row';
@@ -1470,9 +1570,13 @@
             '<button type="button" class="wb-unit-chip" data-u="sheet">برگ</button>' +
           '</div>' +
           '<select class="wb-unit" onchange="updateWbTotals()" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true"><option value="carton">کارتن</option><option value="m2">متراژ</option><option value="sheet">برگ</option></select>' +
+          '<div style="flex:1;min-width:170px"><label style="margin-bottom:2px">جایگاه خروج</label>' +
+            '<select class="wb-item-location" onchange="updateWbTotals()" aria-label="جایگاه خروج این ردیف"><option value="">اول کالا را انتخاب کنید</option></select></div>' +
         '</div>';
       const lineSum = document.createElement('div'); lineSum.className = 'wb-line-sum'; row.appendChild(lineSum);
       const palHint = document.createElement('div'); palHint.className = 'wb-pal-hint'; palHint.style.cssText = 'font-size:11px;color:var(--muted);margin:2px 0 6px;flex:1 1 100%;'; row.appendChild(palHint);
+      const locHint = document.createElement('div'); locHint.className = 'wb-location-hint'; locHint.style.cssText = 'font-size:11px;color:var(--muted);margin:2px 0 6px;flex:1 1 100%;'; row.appendChild(locHint);
+      if (location) { row.dataset.wbLocation = wbNormalizeLocation_(location); row.dataset.wbLocationItem = String(itemId || ''); }
       div.appendChild(row);
       updateWbTotals();
     }
@@ -1510,18 +1614,24 @@
         const id = itemIdFromLabel(row.querySelector('.wb-item-select').value);
         const c = lineCartons(row);
         const item = state.items.find(i => i.id === id);
+        syncWbRowLocation_(row, item || null);
         const hint = row.querySelector('.wb-pal-hint');
         const lineSum = row.querySelector('.wb-line-sum');
         if (lineSum) {
           const m2pc = item ? (Number(item.m2PerCarton) || 0) : 0;
-          if (item && c > 0) {
-            lineSum.innerHTML = '<span class="k">جمع این ردیف</span> <b>' + fmtC(c) + '</b> کارتن' +
-              (m2pc > 0 ? ' × ' + faNum(m2pc) + ' = <b>' + faNum(c * m2pc) + '</b> متر مربع' : '');
-          } else if (item && m2pc > 0) {
-            lineSum.innerHTML = '<span class="k">متراژ هر کارتن</span> <b>' + faNum(m2pc) + '</b> متر مربع';
+          const cpp = item ? (Number(item.cartonsPerPallet) || 0) : 0;
+          if (item) {
+            const specs = [];
+            specs.push(item.size ? ('سایز ' + esc(item.size)) : '⚠ سایز ثبت نشده');
+            specs.push(m2pc > 0 ? ('هر کارتن ' + faNum(m2pc) + ' متر') : '⚠ متراژ کارتن ثبت نشده');
+            specs.push(cpp > 0 ? ('هر پالت ' + faNum(cpp, 0) + ' کارتن' + (m2pc > 0 ? ' (' + faNum(cpp * m2pc) + ' متر)' : '')) : '⚠ کارتن در پالت ثبت نشده');
+            if (Number(item.sheetsPerCarton) > 0) specs.push('هر کارتن ' + faNum(item.sheetsPerCarton, 0) + ' برگ');
+            lineSum.innerHTML = '<span class="k">مشخصات طرح</span> ' + specs.join(' · ') +
+              (c > 0 ? ('<br><span class="k">جمع این ردیف</span> <b>' + fmtC(c) + '</b> کارتن' +
+                (m2pc > 0 ? ' × ' + faNum(m2pc) + ' = <b>' + faNum(c * m2pc) + '</b> متر مربع' : '')) : '');
           } else { lineSum.textContent = ''; }
         }
-        if (hint) { const cpp = item ? Number(item.cartonsPerPallet || 0) : 0; const fullPallets = cpp > 0 ? Math.floor(c / cpp) : 0; hint.textContent = (item && c > 0 && cpp > 0) ? ('= ' + faNum(fullPallets, 0) + ' پالت و ' + fmtC(c - fullPallets * cpp) + ' کارتن (هر پالت ' + faNum(cpp, 0) + ' کارتن)') : ''; }
+        if (hint) { const cpp = item ? Number(item.cartonsPerPallet || 0) : 0; const fullPallets = cpp > 0 ? Math.floor(c / cpp) : 0; hint.textContent = (item && c > 0 && cpp > 0) ? ('= ' + faNum(fullPallets, 0) + ' پالت کامل و ' + fmtC(c - fullPallets * cpp) + ' کارتن اضافه (هر پالت ' + faNum(cpp, 0) + ' کارتن)') : ''; }
         if (item && c > 0) {
           totalCartons += c;
           totalM2 += c * (item.m2PerCarton || 0);
@@ -1581,6 +1691,7 @@
 
       const lines = [];
       const requiredM2ByItem = new Map();
+      const requiredM2ByItemCell = new Map();
       const itemById = new Map((state.items || []).map(item => [item.id, item]));
       let hasError = false;
       document.querySelectorAll('#wbItems .item-row').forEach(row => {
@@ -1598,8 +1709,21 @@
         const cartons = lineCartons(row);
         if (!(cartons > 0)) { toast('واحد یا تعداد واردشده برای «' + item.name + '» معتبر نیست'); hasError = true; return; }
         const neededM2 = cartons * Number(item.m2PerCarton);
+        const location = syncWbRowLocation_(row, item);
+        const stocks = wbLocationStocks_(item);
+        const stocked = stocks.filter(s => s.inStock);
+        if (stocked.length > 1 && !location) {
+          toast('«' + item.name + '» در چند جایگاه موجود است؛ جایگاه خروج این ردیف را انتخاب کنید'); hasError = true; return;
+        }
+        if (location && !stocks.some(s => s.code === location)) {
+          toast('جایگاه انتخاب‌شده برای «' + item.name + '» معتبر نیست'); hasError = true; return;
+        }
         requiredM2ByItem.set(id, (requiredM2ByItem.get(id) || 0) + neededM2);
-        lines.push({ itemId: id, cartons, loaded: 0, size: String(item.size || ''), m2PerCarton: Number(item.m2PerCarton), valuePerM2: Number(item.valuePerM2) || 0, value: cartons * Number(item.m2PerCarton) * (Number(item.valuePerM2) || 0) });
+        if (location) {
+          const key = id + '|' + location;
+          requiredM2ByItemCell.set(key, (requiredM2ByItemCell.get(key) || 0) + neededM2);
+        }
+        lines.push({ itemId: id, cartons, loaded: 0, location, size: String(item.size || ''), m2PerCarton: Number(item.m2PerCarton), cartonsPerPallet: Number(item.cartonsPerPallet) || 0, valuePerM2: Number(item.valuePerM2) || 0, value: cartons * Number(item.m2PerCarton) * (Number(item.valuePerM2) || 0) });
       });
       if (hasError) return;
       if (!lines.length) { toast('حداقل یک کالا اضافه کنید'); return; }
@@ -1613,11 +1737,26 @@
         }
       }
 
+      for (const [key, neededM2] of requiredM2ByItemCell) {
+        const sep = key.lastIndexOf('|');
+        const item = itemById.get(key.slice(0, sep));
+        const code = key.slice(sep + 1);
+        const cell = wbLocationStocks_(item).find(s => s.code === code);
+        if (!cell || neededM2 > cell.m2 + ITEM_STOCK_ZERO_EPSILON) {
+          toast('موجودی جایگاه ' + code + ' برای «' + item.name + '» کافی نیست (نیاز: ' + faNum(neededM2) + ' متر، موجود در این جایگاه: ' + faNum(cell ? cell.m2 : 0) + ' متر)');
+          return;
+        }
+      }
+
       // Apply the validated, aggregated deduction only after every line passes.
       for (const [id, neededM2] of requiredM2ByItem) {
         const item = itemById.get(id);
-        const remaining = (Number(item.stockM2) || 0) - neededM2;
-        item.stockM2 = remaining <= ITEM_STOCK_ZERO_EPSILON ? 0 : +remaining.toFixed(4);
+        const locationDeltas = {};
+        requiredM2ByItemCell.forEach((cellM2, key) => {
+          const sep = key.lastIndexOf('|');
+          if (key.slice(0, sep) === id) locationDeltas[key.slice(sep + 1)] = -cellM2;
+        });
+        applyItemStockDelta_(item, -neededM2, locationDeltas);
       }
 
       const wb = {
@@ -1714,6 +1853,7 @@
       }
       const itemById = new Map((state.items || []).map(item => [item.id, item]));
       const quantitiesM2 = new Map();
+      const quantitiesByCell = new Map();
       for (const line of (wb.items || [])) {
         const item = itemById.get(line.itemId);
         if (!item || (!(Number(line.m2PerCarton) > 0) && !(Number(line.m2) > 0) && !(Number(item.m2PerCarton) > 0)) || !(Number(line.cartons) >= 0)) {
@@ -1723,6 +1863,11 @@
         const amount = recordedWaybillM2_(line, item);
         if (!Number.isFinite(amount)) { toast('حذف رد شد؛ متراژ سند معتبر نیست'); return false; }
         quantitiesM2.set(line.itemId, (quantitiesM2.get(line.itemId) || 0) + amount);
+        const code = wbNormalizeLocation_(line.location);
+        if (code) {
+          const key = line.itemId + '|' + code;
+          quantitiesByCell.set(key, (quantitiesByCell.get(key) || 0) + amount);
+        }
       }
       if (isReturn) {
         for (const [itemId, amount] of quantitiesM2) {
@@ -1733,14 +1878,27 @@
             return false;
           }
         }
+        for (const [key, amount] of quantitiesByCell) {
+          const sep = key.lastIndexOf('|');
+          const item = itemById.get(key.slice(0, sep));
+          const code = key.slice(sep + 1);
+          const cell = wbLocationStocks_(item).find(s => s.code === code);
+          if (!cell || cell.m2 + ITEM_STOCK_ZERO_EPSILON < amount) {
+            toast('حذف برگشتی ممکن نیست؛ موجودی جایگاه ' + code + ' برای «' + item.name + '» کافی نیست');
+            return false;
+          }
+        }
       }
       if ((wb.items || []).some(missingWaybillRate_) && !confirm('هشدار: نرخ تاریخی بعضی ردیف‌ها ثبت نشده است. برگشت موجودی با نرخ فعلی کالا محاسبه می‌شود و ممکن است نادرست باشد. فقط پس از بررسی سند کاغذی ادامه دهید.')) return false;
       if (!confirm(isReturn ? 'حذف رکورد برگشتی و کسر مقدار برگشتی از موجودی؟' : 'حذف حواله؟ متراژ به موجودی برمی‌گردد.')) return false;
       quantitiesM2.forEach((amount, itemId) => {
         const item = itemById.get(itemId);
-        const current = Number(item.stockM2) || 0;
-        const next = current + (isReturn ? -amount : amount);
-        item.stockM2 = Math.abs(next) <= ITEM_STOCK_ZERO_EPSILON ? 0 : +next.toFixed(4);
+        const locationDeltas = {};
+        quantitiesByCell.forEach((cellM2, key) => {
+          const sep = key.lastIndexOf('|');
+          if (key.slice(0, sep) === itemId) locationDeltas[key.slice(sep + 1)] = isReturn ? -cellM2 : cellM2;
+        });
+        applyItemStockDelta_(item, isReturn ? -amount : amount, locationDeltas);
       });
       state.waybills = state.waybills.filter(w => w.id !== id);
       if (!saveStateWithAudit_({ type: isReturn ? 'return-reversal' : 'waybill-cancel', reason: isReturn ? 'حذف برگشتی و معکوس‌کردن اثر آن' : 'حذف حواله و بازگشت موجودی', reference: wb.no })) return false;
@@ -1758,24 +1916,68 @@
       }
       const ov = document.createElement('div');
       ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100005;display:flex;align-items:flex-end;justify-content:center';
+      const wlLocationOptions = (item, selected) => {
+        const stocks = wbLocationStocks_(item);
+        const codes = stocks.map(s => s.code);
+        if (selected && !codes.includes(selected)) codes.push(selected);
+        if (!codes.length) return '<option value="">⚠ جایگاه ثبت نشده</option>';
+        const stocked = stocks.filter(s => s.inStock);
+        return ((stocked.length > 1 && !selected) ? '<option value="">انتخاب جایگاه…</option>' : '') +
+          codes.map(code => {
+            const s = stocks.find(x => x.code === code);
+            return '<option value="' + esc(code) + '"' + (code === selected ? ' selected' : '') + '>' + esc(code) +
+              (s ? ' — موجودی فعلی ' + esc(faNum(s.m2)) + ' متر' : ' — جایگاه قبلی حواله') + '</option>';
+          }).join('');
+      };
       const rowsHtml = (wb.items || []).map((l, idx) => {
         const it = state.items.find(i => i.id === l.itemId) || {};
-        return '<div class="wl" data-idx="' + idx + '" style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input class="wl-item" list="wlItems" value="' + esc(it.code ? itemLabel(it) : '') + '" style="flex:2" /><input class="wl-c" type="number" min="0" step="0.01" value="' + l.cartons + '" style="width:90px" /></div>';
+        const loc = wbNormalizeLocation_(l.location);
+        return '<div class="wl" data-idx="' + idx + '" style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap"><input class="wl-item" list="wlItems" value="' + esc(it.code ? itemLabel(it) : '') + '" style="flex:2;min-width:180px" /><input class="wl-c" type="number" min="0" step="0.01" value="' + l.cartons + '" style="width:90px" /><select class="wl-location" aria-label="جایگاه خروج" style="flex:1;min-width:150px">' + wlLocationOptions(it, loc) + '</select></div>';
       }).join('');
       const opts = state.items.filter(i => !i.archived).map(i => '<option value="' + esc(itemLabel(i)) + '"></option>').join('');
       ov.innerHTML = '<div style="background:var(--ds-surface);border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:560px;max-height:90vh;overflow:auto;direction:rtl"><div style="font-weight:700;color:var(--text);font-size:16px">ویرایش کالاهای حواله ' + esc(wb.no) + '</div><div style="font-size:12px;color:#373737;margin:4px 0 8px">کالا یا تعداد را تغییر دهید. موجودی فقط پس از اعتبارسنجی کامل اصلاح می‌شود.</div>' + rowsHtml + '<button id="wlAdd" class="btn btn-outline" style="width:100%;margin-bottom:8px">+ افزودن ردیف کالا</button><datalist id="wlItems">' + opts + '</datalist><div style="display:flex;gap:8px;margin-top:10px"><button id="wlSave" class="btn btn-primary" style="flex:1">ذخیره</button><button id="wlCancel" class="btn btn-outline" style="flex:1">انصراف</button></div></div>';
       document.body.appendChild(ov);
       ov.querySelector('#wlCancel').onclick = () => ov.remove();
+      ov.addEventListener('input', e => {
+        if (!e.target.classList || !e.target.classList.contains('wl-item')) return;
+        const row = e.target.closest('.wl');
+        const item = state.items.find(i => i.id === itemIdFromLabel(e.target.value));
+        const sel = row && row.querySelector('.wl-location');
+        if (!sel) return;
+        const current = wbNormalizeLocation_(sel.value);
+        const stocks = wbLocationStocks_(item);
+        const stocked = stocks.filter(s => s.inStock);
+        const selected = stocks.some(s => s.code === current) ? current : (stocked.length === 1 ? stocked[0].code : '');
+        sel.innerHTML = wlLocationOptions(item, selected);
+        sel.value = selected;
+      });
       ov.querySelector('#wlAdd').onclick = () => {
-        const row = document.createElement('div'); row.className = 'wl'; row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:6px';
-        row.innerHTML = '<input class="wl-item" list="wlItems" placeholder="کد یا نام کالا" style="flex:2" /><input class="wl-c" type="number" min="0" step="0.01" value="" placeholder="کارتن" style="width:90px" />';
+        const row = document.createElement('div'); row.className = 'wl'; row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap';
+        row.innerHTML = '<input class="wl-item" list="wlItems" placeholder="کد یا نام کالا" style="flex:2;min-width:180px" /><input class="wl-c" type="number" min="0" step="0.01" value="" placeholder="کارتن" style="width:90px" /><select class="wl-location" aria-label="جایگاه خروج" style="flex:1;min-width:150px"><option value="">اول کالا را انتخاب کنید</option></select>';
         ov.querySelector('#wlAdd').parentElement.insertBefore(row, ov.querySelector('#wlAdd')); row.querySelector('.wl-item').focus();
       };
       ov.querySelector('#wlSave').onclick = () => {
         if (waybillHasReturns_(wb) || (wb.trips || []).length || (wb.items || []).some(line => (Number(line.loaded) || 0) > ITEM_STOCK_ZERO_EPSILON)) {
           toast('ویرایش رد شد؛ حواله از زمان بازشدن پنجره به سند وابسته یا بارگیری‌شده تبدیل شده است'); return;
         }
-        const newLines = [], itemById = new Map((state.items || []).map(item => [item.id, item])), newCartons = new Map(), requiredM2 = new Map();
+        const newLines = [], itemById = new Map((state.items || []).map(item => [item.id, item])), newCartons = new Map(), requiredM2 = new Map(), requiredByCell = new Map();
+        const stockAfterRestore = new Map(), cellAfterRestore = new Map();
+        for (const line of (wb.items || [])) {
+          const item = itemById.get(line.itemId);
+          const hasRate = (Number(line.m2PerCarton) > 0) || (Number(line.m2) > 0) || (item && Number(item.m2PerCarton) > 0);
+          if (!item || !hasRate || !(Number(line.cartons) >= 0)) { toast('ویرایش رد شد؛ کالای قبلی یا مقدار آن نامعتبر است'); return; }
+          const amount = recordedWaybillM2_(line, item);
+          stockAfterRestore.set(line.itemId, (stockAfterRestore.get(line.itemId) || (Number(item.stockM2) || 0)) + amount);
+          const code = wbNormalizeLocation_(line.location);
+          if (code) {
+            const key = line.itemId + '|' + code;
+            if (!cellAfterRestore.has(key)) {
+              const cell = wbLocationStocks_(item).find(s => s.code === code);
+              cellAfterRestore.set(key, cell ? cell.m2 : 0);
+            }
+            cellAfterRestore.set(key, cellAfterRestore.get(key) + amount);
+          }
+        }
         let invalid = false;
         ov.querySelectorAll('.wl').forEach(row => {
           const raw = String(row.querySelector('.wl-c')?.value || '').trim();
@@ -1786,31 +1988,72 @@
           const itemId = itemIdFromLabel(row.querySelector('.wl-item')?.value || ''), item = itemById.get(itemId);
           if (!item || !(Number(item.m2PerCarton) > 0)) { toast('برای هر تعداد واردشده، یک کالای معتبر با متراژ کارتن وارد کنید'); invalid = true; return; }
           const cartons = +qty.toFixed(4);
+          const neededM2 = cartons * Number(item.m2PerCarton);
+          let location = wbNormalizeLocation_(row.querySelector('.wl-location')?.value || '');
+          const stocks = wbLocationStocks_(item);
+          const availableCells = stocks.map(s => {
+            const key = itemId + '|' + s.code;
+            return { code: s.code, m2: cellAfterRestore.has(key) ? cellAfterRestore.get(key) : s.m2 };
+          });
+          cellAfterRestore.forEach((m2, key) => {
+            const sep = key.lastIndexOf('|');
+            if (key.slice(0, sep) === itemId && !availableCells.some(s => s.code === key.slice(sep + 1))) {
+              availableCells.push({ code: key.slice(sep + 1), m2 });
+            }
+          });
+          const stockedCells = availableCells.filter(s => s.m2 > ITEM_STOCK_ZERO_EPSILON);
+          if (!location && stockedCells.length === 1) location = stockedCells[0].code;
+          if (stockedCells.length > 1 && !location) { toast('«' + item.name + '» در چند جایگاه موجود است؛ جایگاه خروج را انتخاب کنید'); invalid = true; return; }
+          if (location && !availableCells.some(s => s.code === location)) { toast('جایگاه انتخاب‌شده برای «' + item.name + '» معتبر نیست'); invalid = true; return; }
           newCartons.set(itemId, (newCartons.get(itemId) || 0) + cartons);
-          requiredM2.set(itemId, (requiredM2.get(itemId) || 0) + cartons * Number(item.m2PerCarton));
+          requiredM2.set(itemId, (requiredM2.get(itemId) || 0) + neededM2);
+          if (location) {
+            const key = itemId + '|' + location;
+            requiredByCell.set(key, (requiredByCell.get(key) || 0) + neededM2);
+          }
           if (item.archived && !(wb.items || []).some(l => l.itemId === itemId)) { toast('کالای بایگانی‌شده قابل افزودن نیست: ' + item.name); invalid = true; return; }
-          newLines.push({ itemId, cartons, loaded: 0, size: String(item.size || ''), m2PerCarton: Number(item.m2PerCarton), valuePerM2: Number(item.valuePerM2) || 0, value: cartons * Number(item.m2PerCarton) * (Number(item.valuePerM2) || 0) });
+          newLines.push({ itemId, cartons, loaded: 0, location, size: String(item.size || ''), m2PerCarton: Number(item.m2PerCarton), cartonsPerPallet: Number(item.cartonsPerPallet) || 0, valuePerM2: Number(item.valuePerM2) || 0, value: cartons * Number(item.m2PerCarton) * (Number(item.valuePerM2) || 0) });
         });
         if (invalid) return;
         if (!newLines.length) { toast('حداقل یک کالا با تعداد لازم است'); return; }
         if ((wb.items || []).some(missingWaybillRate_) && !confirm('هشدار: نرخ تاریخی بعضی ردیف‌ها ثبت نشده است. بازگردانی با نرخ فعلی محاسبه می‌شود و ممکن است نادرست باشد. فقط پس از بررسی سند ادامه دهید.')) return;
-        const stockAfterRestore = new Map();
-        for (const line of (wb.items || [])) {
-          const item = itemById.get(line.itemId);
-          const hasRate = (Number(line.m2PerCarton) > 0) || (Number(line.m2) > 0) || (item && Number(item.m2PerCarton) > 0);
-          if (!item || !hasRate || !(Number(line.cartons) >= 0)) { toast('ویرایش رد شد؛ کالای قبلی یا مقدار آن نامعتبر است'); return; }
-          stockAfterRestore.set(line.itemId, (stockAfterRestore.get(line.itemId) || (Number(item.stockM2) || 0)) + recordedWaybillM2_(line, item));
-        }
         for (const [itemId, amount] of requiredM2) {
           const item = itemById.get(itemId), available = stockAfterRestore.has(itemId) ? stockAfterRestore.get(itemId) : (Number(item.stockM2) || 0);
           if (amount > available + ITEM_STOCK_ZERO_EPSILON) { toast('ویرایش رد شد؛ موجودی کافی برای «' + item.name + '» نیست (نیاز: ' + faNum(amount) + '، پس از بازگردانی حواله: ' + faNum(available) + ')'); return; }
+        }
+        for (const [key, amount] of requiredByCell) {
+          const sep = key.lastIndexOf('|');
+          const item = itemById.get(key.slice(0, sep));
+          const code = key.slice(sep + 1);
+          let available;
+          if (cellAfterRestore.has(key)) available = cellAfterRestore.get(key);
+          else {
+            const cell = wbLocationStocks_(item).find(s => s.code === code);
+            available = cell ? cell.m2 : 0;
+          }
+          if (amount > available + ITEM_STOCK_ZERO_EPSILON) {
+            toast('ویرایش رد شد؛ موجودی جایگاه ' + code + ' برای «' + item.name + '» کافی نیست (نیاز: ' + faNum(amount) + ' متر، موجود پس از بازگردانی: ' + faNum(available) + ' متر)');
+            return;
+          }
         }
         const touched = new Set([...stockAfterRestore.keys(), ...requiredM2.keys()]);
         touched.forEach(itemId => {
           const item = itemById.get(itemId); if (!item) return;
           const restored = stockAfterRestore.has(itemId) ? stockAfterRestore.get(itemId) : (Number(item.stockM2) || 0);
-          const next = restored - (requiredM2.get(itemId) || 0);
-          item.stockM2 = next <= ITEM_STOCK_ZERO_EPSILON ? 0 : +next.toFixed(4);
+          const totalDelta = (restored - (Number(item.stockM2) || 0)) - (requiredM2.get(itemId) || 0);
+          const locationDeltas = {};
+          (wb.items || []).filter(line => line.itemId === itemId).forEach(line => {
+            const code = wbNormalizeLocation_(line.location);
+            if (code) locationDeltas[code] = (locationDeltas[code] || 0) + recordedWaybillM2_(line, item);
+          });
+          requiredByCell.forEach((amount, key) => {
+            const sep = key.lastIndexOf('|');
+            if (key.slice(0, sep) === itemId) {
+              const code = key.slice(sep + 1);
+              locationDeltas[code] = (locationDeltas[code] || 0) - amount;
+            }
+          });
+          applyItemStockDelta_(item, totalDelta, locationDeltas);
         });
         wb.items = newLines;
         if (!saveStateWithAudit_({ type: 'waybill-edit', reason: 'ویرایش اقلام حواله', reference: wb.no })) return false;
@@ -1823,7 +2066,7 @@
       if (!wb) return;
       const ov = document.createElement('div');
       ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100003;display:flex;align-items:flex-end;justify-content:center';
-      const lines = (wb.items || []).map(l => { const it = state.items.find(i => i.id === l.itemId) || {}; return '<div style="padding:6px 0;border-bottom:1px solid #EEF1EE">' + esc(it.code || '') + ' · ' + esc(it.name || '') + ' · ' + esc(it.size || '') + ' — ' + fmtC(l.cartons) + ' کارتن</div>'; }).join('');
+      const lines = (wb.items || []).map(l => { const it = state.items.find(i => i.id === l.itemId) || {}; const loc = wbNormalizeLocation_(l.location); const m2pc = Number(l.m2PerCarton || it.m2PerCarton) || 0; const cpp = Number(l.cartonsPerPallet || it.cartonsPerPallet) || 0; return '<div style="padding:6px 0;border-bottom:1px solid #EEF1EE">' + esc(it.code || '') + ' · ' + esc(it.name || '') + ' · ' + esc(l.size || it.size || '') + ' — ' + fmtC(l.cartons) + ' کارتن' + (m2pc > 0 ? ' (' + faNum(l.cartons * m2pc) + ' متر؛ هر کارتن ' + faNum(m2pc) + ' متر' + (cpp > 0 ? '؛ هر پالت ' + faNum(cpp, 0) + ' کارتن' : '') + ')' : '') + (loc ? ' · جایگاه خروج: <b>' + esc(loc) + '</b>' : ' · جایگاه خروج ثبت نشده') + '</div>'; }).join('');
       ov.innerHTML = '<div style="background:var(--ds-surface);border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:560px;max-height:90vh;overflow:auto;direction:rtl">' +
         '<div style="font-weight:700;color:var(--text);font-size:16px;margin-bottom:8px">حواله ' + esc(wb.no) + '</div>' +
         '<div style="font-size:13px;line-height:1.9">تاریخ: ' + dateTextOf(wb.date) + (wb.time ? ' · ساعت ' + esc(wb.time) : '') + '<br>مشتری: <b>' + esc(wb.customer || '') + '</b> · ' + esc(wb.phone || '') + '<br>شهر: ' + esc(wb.city || '-') + ' · همکار: ' + esc(wb.colleague || '-') + '<br>راننده: ' + esc(wb.driverInfo || '-') + '</div>' +
@@ -1873,8 +2116,10 @@
           if (cartons > remaining + ITEM_STOCK_ZERO_EPSILON) { toast('برگشتی از مقدار فروش باقی‌مانده بیشتر است: ' + item.name + ' (قابل برگشت: ' + faNum(Math.max(0, remaining), 2) + ')'); return; }
           const m2 = +(cartons * rate).toFixed(4);
           if (!Number.isFinite(m2) || m2 < 0) { toast('متراژ برگشتی معتبر نیست'); return; }
+          const soldLocations = Array.from(new Set((wb.items || []).filter(line => line.itemId === itemId).map(line => wbNormalizeLocation_(line.location)).filter(Boolean)));
+          const location = soldLocations.length === 1 ? soldLocations[0] : '';
           stockDelta.set(itemId, (stockDelta.get(itemId) || 0) + m2);
-          items.push({ itemId, cartons: +cartons.toFixed(4), loaded: 0, size: waybillHistoricalSize_(wb, itemId, item), m2PerCarton: rate, m2, value: 0 });
+          items.push({ itemId, cartons: +cartons.toFixed(4), loaded: 0, location, size: waybillHistoricalSize_(wb, itemId, item), m2PerCarton: rate, cartonsPerPallet: Number(item.cartonsPerPallet) || 0, m2, value: 0 });
         }
         const existingNos = new Set((state.waybills || []).map(w => String(w && w.no || '')));
         let maxSeq = 0;
@@ -1888,7 +2133,14 @@
         let seq = Math.max(maxSeq + 1, (state.returns || []).filter(r => String(r.refNo) === String(wb.no)).length + 1);
         while (existingNos.has(prefix + seq)) seq++;
         const ret = { id: uid(), no: prefix + seq, date: todayISO(), time: nowTime(), customer: wb.customer, phone: wb.phone, city: wb.city, colleague: wb.colleague, driverName: '', driverPhone: '', driverInfo: '', kind: 'return', returnOf: wb.id, reason, items, pickups: [], signCustomer: '', signatures: {} };
-        stockDelta.forEach((m2, itemId) => { const item = itemById.get(itemId); item.stockM2 = +((Number(item.stockM2) || 0) + m2).toFixed(4); });
+        stockDelta.forEach((m2, itemId) => {
+          const item = itemById.get(itemId);
+          const locationDeltas = {};
+          items.filter(line => line.itemId === itemId && line.location).forEach(line => {
+            locationDeltas[line.location] = (locationDeltas[line.location] || 0) + line.m2;
+          });
+          applyItemStockDelta_(item, m2, locationDeltas);
+        });
         state.waybills.unshift(ret);
         if (!saveStateWithAudit_({ type: 'return', reason: reason || 'ثبت برگشتی از مشتری', reference: ret.no })) { ov.remove(); renderAll(); return; }
         ov.remove(); renderAll(); toast('برگشتی ثبت شد و به موجودی برگشت');
@@ -1907,7 +2159,7 @@
       document.getElementById('wbDriverPhone').value = wb.driverPhone || '';
       document.getElementById('wbDriver').value = wb.driverInfo || '';
       document.getElementById('wbItems').innerHTML = '';
-      (wb.items || []).forEach(l => addWaybillItemRow(l.itemId, l.cartons));
+      (wb.items || []).forEach(l => addWaybillItemRow(l.itemId, l.cartons, l.location || ''));
       if (!(wb.items || []).length) addWaybillItemRow();
       updateWbTotals();
       toast('حواله تکراری آماده شد؛ شماره و تعداد را تنظیم و ثبت کنید');

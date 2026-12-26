@@ -140,9 +140,19 @@ function formatCatalog(catalog) {
     if (it.size) parts.push(String(it.size).slice(0, 16));
     if (it.grade) parts.push('د' + String(it.grade).replace(/^درجه\s*/, '').slice(0, 12));
     if (it.brand) parts.push(String(it.brand).slice(0, 16));
+    if (Number(it.m2PerCarton) > 0) parts.push('هرکارتن=' + Number(it.m2PerCarton) + 'متر');
+    if (Number(it.cartonsPerPallet) > 0) parts.push('هرپالت=' + Number(it.cartonsPerPallet) + 'کارتن');
+    if (Number(it.sheetsPerCarton) > 0) parts.push('هرکارتن=' + Number(it.sheetsPerCarton) + 'برگ');
+    if (Number.isFinite(Number(it.stockM2))) parts.push('موجودی=' + Number(it.stockM2) + 'متر');
+    if (Array.isArray(it.locations) && it.locations.length) {
+      parts.push('جایگاه‌ها=' + it.locations.slice(0, 8).map((s) => {
+        if (!s || typeof s !== 'object') return '';
+        return String(s.code || '').slice(0, 8) + ':' + (Number(s.m2) || 0) + 'متر';
+      }).filter(Boolean).join('،'));
+    }
     return parts.join('|');
   }).filter(Boolean);
-  return rows.length ? ('کاتالوگ کالاها (کد|نام|سایز|درجه|برند):\n' + rows.join('\n')) : '';
+  return rows.length ? ('کاتالوگ کالاها (کد|نام|سایز|درجه|برند|مشخصات طرح و جایگاه‌ها):\n' + rows.join('\n')) : '';
 }
 
 function sanitizeLine(l) {

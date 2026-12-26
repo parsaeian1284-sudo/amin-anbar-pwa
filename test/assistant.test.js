@@ -103,8 +103,10 @@ test('parseCommand + extractWaybillFields: پر کردن یک‌جا و چندم
   assert.strictEqual(stepLine.lines[0].unit, 'carton');
   assert.strictEqual(stepLine.lines[1].unit, 'm2');
 
+  // وسط دیکته «ثبت کن» و «تمام شد» فقط خلاصه می‌دهند؛ ثبت نهایی با خود کاربر است
   const stepSubmit = A.parseCommand('ثبت کن', { mode: 'waybill' });
-  assert.strictEqual(stepSubmit.intent, 'wb_submit');
+  assert.strictEqual(stepSubmit.intent, 'dictation_finish');
+  assert.strictEqual(A.parseCommand('تمام شد', { mode: 'waybill' }).intent, 'dictation_finish');
 });
 
 test('parseCommand: بارگیری (لیست، باز کردن و پیش‌پر کردن تعداد با غلط تایپی)', () => {

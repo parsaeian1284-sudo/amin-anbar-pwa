@@ -929,6 +929,10 @@ html body img.bot-ico { filter:none; }
 html body .ai-sheet { background:var(--ds-surface); color:var(--ds-text); border:1px solid var(--ds-line-2); }
 html body .ai-head { background:var(--ds-surface-2); color:var(--ds-text); border-bottom:1px solid var(--ds-line); }
 html body .ai-panel, html body .ai-body, html body .ai-msg { color:var(--ds-text); }
+html body .ai-listen-dot { color:var(--ds-danger); }
+html body .ai-sheet .ai-mic-btn.listening { background:var(--ds-danger-soft); color:var(--ds-danger); border:1px solid var(--ds-danger); }
+html body .ai-sheet .ai-mic-stop { background:var(--ds-danger); color:#FFFFFF; border:1px solid var(--ds-danger); }
+html body .ai-dict-filled { outline-color:var(--ds-ok); box-shadow:0 0 0 3px var(--ds-ok-soft); }
 html body #pwaInstallBtn, html body #installBtn, html body .install-btn, html body button[data-install] { background:var(--ds-surface); color:var(--ds-acc); border:1px solid var(--ds-acc); }
 /* دکمه‌های روی نوار نقشهٔ تمام‌صفحه (خود نوار با رنگ اکسنت است) */
 html body #whFullBar .btn, html body #whFullBar .btn.btn-outline { background:var(--ds-on-acc); color:var(--ds-acc); border:1px solid var(--ds-on-acc); }

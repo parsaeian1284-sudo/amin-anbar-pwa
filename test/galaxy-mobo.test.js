@@ -9,7 +9,7 @@ test('MOBO: چهره و نام روی دکمه شناور و پنل، صدای �
   const a = read('assistant.js');
   assert.match(a, /mobo-face\.svg/);
   assert.match(a, /dir="ltr">MOBO</);
-  assert.match(a, /سلام پارسا عزیزم، من اینجام\. کدوم قسمت بریم و چکار کنیم؟/);
+  assert.match(a, /سلام پارسا عزیزم، من اینجام و ساکت گوش می‌دم/);
   assert.match(a, /SpeechSynthesisUtterance/);
   assert.match(a, /rec\.lang = 'fa-IR'/);
   assert.ok(fs.existsSync(path.join(root, 'mobo-face.svg')));
@@ -30,17 +30,20 @@ test('کهکشان لوزی‌ها: عدد زنده و درخشش کار فور�
 test('MOBO جلوست: زیرعنوان و برچسب موتورها جلوی کاربر نیست و تنظیمات موتور پنهان است', () => {
   const a = read('assistant.js');
   assert.doesNotMatch(a, /Gemini · Groq/);
-  assert.match(a, /کنارتم عزیزم؛ با صدا یا تایپ باهام حرف بزن/);
+  assert.match(a, /کنارتم عزیزم؛ میکروفن خودکار باز می‌شود و ساکت گوش می‌دهم/);
   assert.match(a, /id="aiProvBar"[^>]*style="display:none"/);
   assert.match(a, /تنظیمات موتور/);
   assert.match(a, /MOBO · هوشمند/);
   assert.doesNotMatch(a, /formatEngineTag_[\s\S]{0,300}Gemini \(پشتیبان\)/);
 });
 
-test('صدای MOBO: سلام در هر بازشدن، پاسخ‌ها خوانده می‌شوند و fallback صدای سروری هست', () => {
+test('صدای MOBO: بازشدن ساکت و میکروفن پیوسته، پاسخ‌ها خوانده می‌شوند و fallback صدای سروری هست', () => {
   const a = read('assistant.js');
-  assert.match(a, /speak_\('سلام پارسا عزیزم[^']*', true\);/);
-  assert.doesNotMatch(a, /if \(firstOpen\) speak_/);
+  assert.doesNotMatch(a, /speak_\('سلام پارسا عزیزم/);
+  assert.match(a, /function open\(\) \{[\s\S]*?startListening_\(\);/);
+  assert.match(a, /rec\.continuous = true/);
+  assert.match(a, /rec\.interimResults = true/);
+  assert.match(a, /if \(ctx\.micWanted\) return;/);
   assert.match(a, /speakOffline_/);
   assert.match(a, /navigator\.onLine === false/);
   assert.match(a, /u\.lang = 'fa-IR'/);
@@ -49,5 +52,5 @@ test('صدای MOBO: سلام در هر بازشدن، پاسخ‌ها خوان�
   assert.doesNotMatch(a, /صدای فارسی روی این گوشی پیدا نشد؛ پاسخ‌ها را متنی می‌بینی/);
   assert.match(a, /صدا روشن/);
   assert.match(a, /صدا خاموش/);
-  assert.match(a, /if \(!ctx\.suppressSpeak\) speak_\(div\.textContent, false\);/);
+  assert.match(a, /if \(!ctx\.suppressSpeak\) speak_\(\(opts && opts\.speakText\) \|\| div\.textContent, false, opts && opts\.speakDone\);/);
 });

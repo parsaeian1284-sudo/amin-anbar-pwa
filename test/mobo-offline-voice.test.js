@@ -39,7 +39,8 @@ test('صدای MOBO: آنلاین سرور مقدم است و آفلاین/خط�
   // دکمه صدا و بستن پنل همهٔ مسیرها را از یک نقطه قطع می‌کنند
   assert.match(a, /if \(!ctx\.speakOn\) stopSpeak_\(\);/);
   assert.match(a, /function close\(\) \{[\s\S]*?stopSpeak_\(\);/);
-  assert.match(a, /speak_\('سلام پارسا عزیزم، من اینجام\. کدوم قسمت بریم و چکار کنیم؟', true\);/);
+  assert.doesNotMatch(a, /speak_\('سلام پارسا عزیزم/);
+  assert.match(a, /function open\(\) \{[\s\S]*?startListening_\(\);/);
 });
 
 test('فایل‌های صدای آفلاین: در assistant و کش سرویس‌ورکر یکسان و روی دیسک‌اند، حجم معقول است', () => {

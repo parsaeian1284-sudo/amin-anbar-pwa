@@ -30,7 +30,15 @@
     shareBoxes: Object.create(null),
     seq: 0,
     micRec: null,
-    micActive: false,
+    micActive: false,       // تشخیص گفتار همین حالا در حال اجراست
+    micWanted: false,       // کاربر می‌خواهد میکروفن باز بماند (شنیدن پیوسته)
+    micRestartTimer: null,
+    micErrorCount: 0,
+    micLastFinal: '',
+    micLastFinalAt: 0,
+    dictation: null,        // { kind:'waybill'|'incoming', notes:[], pendingQuery:'', pendingQty:null }
+    wbLocationAsk: null,    // بعد از «تمام شد»: صف ردیف‌هایی که طرحشان در چند جایگاه موجود است
+    speakDone: null,
     speakOn: (function(){ try { return localStorage.getItem('amin_mobo_speak_v1') !== '0'; } catch(e){ return true; } })(),
     lastVoice: false,
     initialized: false
@@ -63,7 +71,12 @@
           name: String(i.name || ''),
           size: String(i.size || ''),
           grade: String(i.grade || ''),
-          brand: String(i.brand || '')
+          brand: String(i.brand || ''),
+          m2PerCarton: Number(i.m2PerCarton) || 0,
+          cartonsPerPallet: Number(i.cartonsPerPallet) || 0,
+          sheetsPerCarton: Number(i.sheetsPerCarton) || 0,
+          stockM2: Number(i.stockM2) || 0,
+          locations: Core.itemLocationStocks(i)
         };
       });
   }
@@ -261,8 +274,15 @@
       if (pr && typeof pr.catch === 'function') pr.catch(function () { ctx.speakUnlocked = false; });
     } catch (e) {}
   }
+  function finishSpeak_(seq) {
+    if (seq !== ctx.speakSeq || !ctx.speakDone) return;
+    var done = ctx.speakDone;
+    ctx.speakDone = null;
+    try { done(); } catch (e) {}
+  }
   function stopSpeak_() {
     ctx.speakSeq = (ctx.speakSeq || 0) + 1;
+    ctx.speakDone = null;
     ctx.speakPlaying = false;
     if (ctx.speakAudio) {
       try { ctx.speakAudio.pause(); } catch (e) {}
@@ -290,12 +310,12 @@
         if (ctx.speakAudioUrl === url) ctx.speakAudioUrl = '';
         try { URL.revokeObjectURL(url); } catch (e) {}
       };
-      audio.onended = cleanup;
-      audio.onerror = function () { cleanup(); fail(); };
+      audio.onended = function () { cleanup(); finishSpeak_(seq); };
+      audio.onerror = function () { cleanup(); if (onFail) fail(); else finishSpeak_(seq); };
       audio.src = url;
       var playPromise = audio.play();
       if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(function () { cleanup(); fail(); });
+        playPromise.catch(function () { cleanup(); if (onFail) fail(); else finishSpeak_(seq); });
       }
       return true;
     } catch (e) { fail(); return false; }
@@ -306,10 +326,12 @@
     var u = new SpeechSynthesisUtterance(clean);
     u.lang = 'fa-IR';
     u.voice = fa;
+    u.onend = function () { finishSpeak_(seq); };
     u.onerror = function (ev) {
       var err = ev && ev.error;
       if (err === 'interrupted' || err === 'canceled' || err === 'cancelled') return;
       if (seq === ctx.speakSeq && ctx.speakOn && onFail) onFail();
+      else finishSpeak_(seq);
     };
     try { if (speechSynthesis.resume) speechSynthesis.resume(); } catch (e) {}
     speechSynthesis.cancel();
@@ -366,7 +388,10 @@
       }
       return fetch(url);
     };
-    ctx.offlineTtsPromise = Promise.all([import(moduleUrl), fetchB64Bytes_(wasmB64Url)]).then(function (parts) {
+    ctx.offlineTtsPromise = Promise.all([
+      Promise.resolve().then(function () { return import(moduleUrl); }),
+      fetchB64Bytes_(wasmB64Url)
+    ]).then(function (parts) {
       var mod = parts[0];
       var wasmUrl = URL.createObjectURL(new Blob([parts[1]], { type: 'application/wasm' }));
       return mod.createEspeak({ dataUrl: dataUrl, languages: ['fa'], wasmUrl: wasmUrl, fetch: dataFetch }).then(function (espeak) {
@@ -386,7 +411,7 @@
     if (seq !== ctx.speakSeq || !ctx.speakOn) return;
     var wasmFail = function () {
       if (seq !== ctx.speakSeq || !ctx.speakOn) return;
-      if (!speakPhoneVoice_(clean, seq, null)) speakError_();
+      if (!speakPhoneVoice_(clean, seq, null)) { speakError_(); finishSpeak_(seq); }
     };
     if (speakPhoneVoice_(clean, seq, function () { speakWasm_(clean, seq, wasmFail); })) return;
     speakWasm_(clean, seq, wasmFail);
@@ -446,20 +471,31 @@
       if (seq === ctx.speakSeq && ctx.speakOn) fallback();
     }
   }
-  function speak_(text, interrupt) {
+  function speak_(text, interrupt, onDone) {
     try {
-      if (!ctx.speakOn) return;
+      if (!ctx.speakOn) {
+        if (onDone) setTimeout(onDone, 0);
+        return;
+      }
+      // وقتی میکروفن باز است MOBO ساکت می‌ماند تا صدای خودش را نشنود و وسط حرف پارسا نپرد؛
+      // فقط خلاصهٔ پایانیِ «تمام شد» و سؤال جایگاه بعد از بستن میکروفن خوانده می‌شود.
+      if (ctx.micWanted) return;
       var clean = String(text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
-      if (!clean) return;
+      if (!clean) {
+        if (onDone) setTimeout(onDone, 0);
+        return;
+      }
       // پاسخ تازه همیشه پخش قبلی (سروری، آفلاین یا گوشی) را قطع می‌کند.
       stopSpeak_();
       var seq = ctx.speakSeq;
+      ctx.speakDone = onDone || null;
       // آنلاین: صدای سروری قشنگ مقدم است، حتی اگر گوشی صدای فارسی (رباتیک) داشته باشد.
       // آفلاین یا خطای سرور: صدای فارسی داخل خود اپ.
       if (typeof navigator !== 'undefined' && navigator.onLine === false) speakOffline_(clean, seq);
       else speakServer_(clean, seq);
     } catch (e) {
       speakError_();
+      if (onDone) setTimeout(onDone, 0);
     }
   }
   function syncSpeakBtn_() {
@@ -484,7 +520,7 @@
       fab.type = 'button';
       fab.className = 'ai-fab no-print';
       fab.setAttribute('aria-label', 'باز کردن MOBO');
-      fab.innerHTML = '<img class="mobo-face" src="./mobo-face.svg" alt="" aria-hidden="true"><span dir="ltr">MOBO</span>';
+      fab.innerHTML = '<img class="mobo-face" src="./mobo-face.svg" alt="" aria-hidden="true"><span dir="ltr">MOBO</span><span class="ai-listen-dot" id="aiFabListenDot" aria-hidden="true" style="display:none">●</span>';
       fab.addEventListener('click', function () { if (ctx.dragMoved) return; toggle(); });
       makeDraggable_(fab, fab, FAB_POS_KEY);
       var fp = loadPos_(FAB_POS_KEY);
@@ -506,9 +542,10 @@
           '<div class="ai-head">' +
             '<div class="ai-head-info">' +
               '<div class="ai-title"><img class="mobo-face mobo-face-head" src="./mobo-face.svg" alt="" aria-hidden="true"> <span dir="ltr">MOBO</span></div>' +
-              '<div class="ai-sub" id="aiSubText">کنارتم عزیزم؛ با صدا یا تایپ باهام حرف بزن</div>' +
+              '<div class="ai-sub" id="aiSubText">کنارتم عزیزم؛ میکروفن خودکار باز می‌شود و ساکت گوش می‌دهم</div>' +
             '</div>' +
             '<div class="ai-head-acts">' +
+              '<button type="button" class="ai-icon-btn ai-mic-stop" id="aiMicStopBtn" title="توقف شنیدن" aria-label="توقف شنیدن" style="display:none">■ توقف</button>' +
               '<button type="button" class="ai-icon-btn ai-speak-btn" id="aiSpeakBtn" title="صدای موبو" aria-label="صدای موبو">🔊 صدا روشن</button>' +
               '<button type="button" class="ai-icon-btn" id="aiClearBtn" title="پاک کردن گفتگو">پاک</button>' +
               '<button type="button" class="ai-icon-btn" id="aiMinBtn" title="کوچک کردن" aria-label="کوچک کردن">–</button>' +
@@ -524,17 +561,18 @@
             '<button type="button" class="ai-prov-btn" data-prov="offline">آفلاین</button>' +
           '</div>' +
           '<div class="ai-mode-bar" id="aiModeBar" style="display:none">' +
-            '<span id="aiModeText">حالت پر کردن حواله فعال است</span>' +
+            '<span id="aiModeText">🔴 دیکته فعال است؛ ساکتم، قسمت‌قسمت بگو</span>' +
             '<div class="ai-mode-btns">' +
               '<button type="button" class="ai-mini-btn" id="aiGoWbBtn">مشاهده فرم</button>' +
-              '<button type="button" class="ai-mini-btn" id="aiExitModeBtn">پایان</button>' +
+              '<button type="button" class="ai-mini-btn" id="aiExitModeBtn">تمام شد</button>' +
             '</div>' +
           '</div>' +
           '<div class="ai-chips" id="aiChips">' +
             '<button type="button" class="ai-chip" data-cmd="خلاصه امروز">خلاصه امروز</button>' +
             '<button type="button" class="ai-chip" data-cmd="کم موجودها">کم‌موجودها</button>' +
             '<button type="button" class="ai-chip" data-cmd="بارگیری مانده">بارگیری مانده</button>' +
-            '<button type="button" class="ai-chip" data-cmd="حواله جدید">حواله جدید</button>' +
+            '<button type="button" class="ai-chip" data-cmd="حواله خروجی جدید بیار">حواله خروجی جدید</button>' +
+            '<button type="button" class="ai-chip" data-cmd="حواله ورودی جدید بیار">حواله ورودی جدید</button>' +
             '<button type="button" class="ai-chip" data-cmd="لیست حواله ها">حواله‌های خروجی</button>' +
             '<button type="button" class="ai-chip" data-cmd="رسیدهای ورودی">حواله‌های ورودی</button>' +
             '<button type="button" class="ai-chip" data-cmd="گزارش روزانه">گزارش روزانه</button>' +
@@ -542,10 +580,10 @@
           '</div>' +
           '<div class="ai-msgs" id="aiMsgs"></div>' +
           '<form class="ai-bar" id="aiForm">' +
-            '<button type="button" class="ai-mic-btn" id="aiMicBtn" title="دستور صوتی فارسی" aria-label="ورود صوتی"><svg class="ds-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></button>' +
+            '<button type="button" class="ai-mic-btn" id="aiMicBtn" title="میکروفن پیوسته: روشن/خاموش" aria-label="میکروفن پیوسته" aria-pressed="false"><svg class="ds-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></button>' +
             '<button type="button" class="ai-mic-btn" id="aiImgBtn" title="خواندن عکس حواله با MOBO" aria-label="خواندن عکس حواله">📷</button>' +
             '<input type="file" id="aiImgInput" accept="image/jpeg,image/png,image/webp,image/*" style="display:none" />' +
-            '<input id="aiInput" type="text" autocomplete="off" placeholder="مثلاً: آبادیس درجه 1 چقدره؟ یا حواله جدید..." />' +
+            '<input id="aiInput" type="text" autocomplete="off" placeholder="بگو یا بنویس: حواله خروجی جدید بیار…" />' +
             '<button type="submit" class="ai-send-btn" id="aiSendBtn">ارسال</button>' +
           '</form>' +
         '</div>';
@@ -569,12 +607,15 @@
         reset();
       });
       sheet.querySelector('#aiGoWbBtn').addEventListener('click', function () {
-        if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
+        showDictationForm_(ctx.dictation ? ctx.dictation.kind : (ctx.mode === 'incoming' ? 'incoming' : 'waybill'));
         dock_();
       });
       sheet.querySelector('#aiExitModeBtn').addEventListener('click', function () {
-        setMode_('idle');
-        appendBot_('<div class="ai-note">از حالت پر کردن حواله خارج شدید. اطلاعات واردشده در فرم باقی ماند.</div>');
+        finishDictation_();
+      });
+      sheet.querySelector('#aiMicStopBtn').addEventListener('click', function () {
+        stopListening_('manual');
+        toast_('میکروفن بسته شد');
       });
       sheet.querySelector('#aiChips').addEventListener('click', function (e) {
         var btn = e.target.closest('.ai-chip');
@@ -602,7 +643,7 @@
         if (!b) return;
         setProvider(b.getAttribute('data-prov'));
       });
-      sheet.querySelector('#aiMicBtn').addEventListener('click', startMic_);
+      sheet.querySelector('#aiMicBtn').addEventListener('click', toggleMic_);
       sheet.querySelector('#aiImgBtn').addEventListener('click', function () {
         var fi = document.getElementById('aiImgInput');
         if (fi) { fi.value = ''; fi.click(); }
@@ -670,7 +711,13 @@
   function setMode_(m) {
     ctx.mode = m;
     var bar = document.getElementById('aiModeBar');
-    if (bar) bar.style.display = (m === 'waybill') ? 'flex' : 'none';
+    if (bar) bar.style.display = (m === 'waybill' || m === 'incoming') ? 'flex' : 'none';
+    var txt = document.getElementById('aiModeText');
+    if (txt) {
+      txt.textContent = m === 'incoming'
+        ? '🔴 دیکتهٔ حواله ورودی؛ ساکتم، قسمت‌قسمت بگو، آخرش «تمام شد»'
+        : '🔴 دیکتهٔ حواله خروجی؛ ساکتم، قسمت‌قسمت بگو، آخرش «تمام شد»';
+    }
   }
 
   function scrollBottom_() {
@@ -688,7 +735,7 @@
     scrollBottom_();
   }
 
-  function appendBot_(html) {
+  function appendBot_(html, opts) {
     var box = document.getElementById('aiMsgs');
     if (!box) return null;
     var div = document.createElement('div');
@@ -698,7 +745,8 @@
     scrollBottom_();
     refreshChips_(false);
     ctx.lastVoice = false;
-    if (!ctx.suppressSpeak) speak_(div.textContent, false);
+    if (!ctx.suppressSpeak) speak_((opts && opts.speakText) || div.textContent, false, opts && opts.speakDone);
+    else if (opts && opts.speakDone) setTimeout(opts.speakDone, 0);
     return div;
   }
 
@@ -711,10 +759,11 @@
     var exNo = num_(8850, 0);
     var exM2 = num_(50, 0);
     appendBot_(
-      '<div class="ai-lead">سلام پارسا عزیزم، من اینجام. کدوم قسمت بریم و چکار کنیم؟ تایپ کن، روی 🎤 بزن و باهام حرف بزن، یا با 📷 عکس حواله بفرست:</div>' +
+      '<div class="ai-lead">سلام پارسا عزیزم، من اینجام و ساکت گوش می‌دم؛ میکروفن بازه، لازم نیست هی روش بزنی. بگو «حواله خروجی جدید بیار» تا کل فرم جلوت بیاد، قسمت‌قسمت تندتند بگو تا پر بشه، آخرش بگو «تمام شد» تا فقط خلاصه بدم و خودت تأیید بزنی:</div>' +
       '<ul class="ai-help-list">' +
         '<li><b>استعلام کالا:</b> «آبادیس درجه ' + esc_(exNum) + ' چقدره؟» یا کد/سایز کالا</li>' +
-        '<li><b>حواله خروجی:</b> «حواله جدید ' + esc_(exNo) + ' مشتری رضایی شهر یزد» و بعد «' + esc_(exQty) + ' کارتن آبادیس درجه ' + esc_(exNum) + '» و «ثبت کن»</li>' +
+        '<li><b>حواله خروجی:</b> «حواله خروجی جدید بیار» بعد «شماره حواله ' + esc_(exNo) + '»، «مشتری رضایی»، «شهر یزد»، «' + esc_(exQty) + ' کارتن آبادیس درجه ' + esc_(exNum) + '»، آخرش «تمام شد»</li>' +
+        '<li><b>حواله ورودی:</b> «حواله ورودی جدید بیار» بعد شماره رسید، شرکت، راننده و کالاها را قسمت‌قسمت بگو و «تمام شد»</li>' +
         '<li><b>بارگیری:</b> «بارگیری مانده» یا «بارگیری حواله ' + esc_(exNo) + '»</li>' +
         '<li><b>جستجو:</b> «حواله رضایی» یا «حواله ورودی امین»</li>' +
         '<li><b>همه قسمت‌ها:</b> «برو به صندوق»، «دفترچه تلفن»، «نقشه انبار»، «تنظیمات» یا «اسکنر رو باز کن»</li>' +
@@ -737,8 +786,8 @@
         '<div class="ai-muted">• طرح آبادیس درجه ' + esc_(n1) + ' چقدر هست؟<br>• کد AM1<br>• سایز ' + esc_(num_(60, 0)) + '×' + esc_(num_(60, 0)) + ' چیا داریم؟<br>• کم‌موجودها / زیر ' + esc_(n50) + ' متر</div>' +
       '</div>' +
       '<div class="ai-card">' +
-        '<div class="ai-card-title">پر کردن و ثبت حواله خروجی</div>' +
-        '<div class="ai-muted">• حواله جدید ' + esc_(num_(8850, 0)) + ' مشتری علی رضایی شهر یزد همکار کریمی<br>• تک‌به‌تک: «شماره حواله ...»، «مشتری ...»، «تلفن ...»، «شهر ...»، «راننده ...»، «ماشین ...»، «تاریخ ...»<br>• افزودن کالا: «' + esc_(n10) + ' کارتن آبادیس درجه ' + esc_(n1) + '» یا «' + esc_(n50) + ' متر AM1» یا «' + esc_(n2) + ' برگ آبادیس»<br>• «کادرهای خالی چیه؟» · «ثبت کن» (با تأیید نهایی شما)</div>' +
+        '<div class="ai-card-title">دیکتهٔ حواله (میکروفن پیوسته و ساکت)</div>' +
+        '<div class="ai-muted">• «حواله خروجی جدید بیار» یا «حواله ورودی جدید بیار»؛ کل فرم جلوت می‌آید و پنل کوچک می‌شود<br>• قسمت‌قسمت و تندتند بگو: «شماره حواله ' + esc_(num_(8850, 0)) + '»، «مشتری علی رضایی»، «شهر یزد»، «تلفن ...»، «راننده ...»، «ماشین ...»؛ بدون برچسب هم به ترتیب پر می‌شود<br>• کالا: «' + esc_(n10) + ' کارتن آبادیس درجه ' + esc_(n1) + '» یا اول اسم/کد کالا بعد «' + esc_(n10) + ' کارتن»؛ سایز، متراژ کارتن/پالت و جایگاه طرح از موجودی خوانده و در فرم نشان داده می‌شود<br>• وسط دیکته سؤال نمی‌پرسم و حرف نمی‌زنم. آخرش بگو «تمام شد»؛ اگر طرحی فقط در یک جایگاه موجود باشد خودش همان را می‌گذارد، اگر در چند جایگاه باشد همان آخر می‌پرسم از کدام جایگاه کم شود (با صدا، نوشته یا دکمه جواب بده) و اگر موجودی/جایگاه یا مشخصات طرح ناقص باشد در خلاصه هشدار می‌دهم. ثبت فقط با دکمهٔ خودت است. توقف میکروفن: دکمهٔ «■ توقف»</div>' +
       '</div>' +
       '<div class="ai-card">' +
         '<div class="ai-card-title">بارگیری و جستجو</div>' +
@@ -750,7 +799,7 @@
       '</div>' +
       '<div class="ai-card">' +
         '<div class="ai-card-title">همه قسمت‌ها و جایگاه‌ها</div>' +
-        '<div class="ai-muted">• برو به صندوق / دفتر حساب / دفترچه تلفن / نقشه انبار / تنظیمات<br>• صندوق امروز چقدره؟ · شماره مشتری رضایی چیه؟<br>• جایگاه‌های خالی کدومان؟<br>• آبادیس رو کجا بذارم؟ · آبادیس رو بذار جایگاه BR3 (ثبت فقط با تأیید تو)</div>' +
+        '<div class="ai-muted">• برو به صندوق / دفتر حساب / دفترچه تلفن / نقشه انبار / تنظیمات / کالای دستی / فایل Base / پشتیبان / قفل / اتصال ابری<br>• صندوق امروز چقدره؟ · گزارش ماهانه چقدره؟ · سلامت داده چطوره؟ · دفتر حساب رضایی چقدره؟<br>• جایگاه‌های خالی کدومان؟<br>• آبادیس رو کجا بذارم؟ · آبادیس رو بذار جایگاه BR3 (ثبت فقط با تأیید تو)</div>' +
       '</div>' +
       '<div class="ai-card">' +
         '<div class="ai-card-title">گزارش روزانه و ارسال برای مشتری</div>' +
@@ -779,12 +828,15 @@
       if (p.pallets > 0) detail += ' · ' + esc_(num_(p.pallets, 0)) + ' پالت' + (p.remCartons > 0 ? (' و ' + esc_(num_(p.remCartons, 0)) + ' کارتن') : '');
     }
 
+    var specs = Core.itemSpecs(it, p.cartons);
+    var locStocks = Core.itemLocationStocks(it);
     var metaParts = [];
     if (it.code) metaParts.push('کد ' + it.code);
-    if (it.size) metaParts.push('سایز ' + it.size);
+    metaParts.push(it.size ? ('سایز ' + it.size) : '⚠ سایز ثبت نشده');
     if (g) metaParts.push('درجه ' + g);
     if (it.brand) metaParts.push(it.brand);
-    if (loc) metaParts.push('جایگاه ' + loc);
+    if (locStocks.length) metaParts.push('جایگاه‌ها: ' + locStocks.map(function (s) { return s.code + ' (' + num_(s.m2) + ' متر)'; }).join('، '));
+    else metaParts.push('⚠ جایگاه معتبر ثبت نشده');
 
     var quickAdd = (!it.archived && p.m2 > 0.0001 && p.rate > 0)
       ? '<button type="button" class="ai-btn ai-btn-gold" data-action="item-add-wb" data-id="' + esc_(it.id) + '">+ به حواله</button>'
@@ -798,7 +850,12 @@
         '</div>' +
         '<div class="ai-muted">' + esc_(metaParts.join(' · ')) + '</div>' +
         '<div class="ai-stock-val">' + detail + '</div>' +
-        (p.rate > 0 ? '<div class="ai-tiny">هر کارتن: ' + esc_(num_(p.rate)) + ' متر' + (it.weightPerCarton > 0 ? (' · وزن: ' + esc_(num_(it.weightPerCarton)) + ' کیلو') : '') + '</div>' : '') +
+        '<div class="ai-tiny">مشخصات طرح: ' +
+          (specs.m2PerCarton > 0 ? ('هر کارتن ' + esc_(num_(specs.m2PerCarton)) + ' متر') : '⚠ متراژ کارتن ثبت نشده') +
+          (specs.cartonsPerPallet > 0 ? (' · هر پالت ' + esc_(num_(specs.cartonsPerPallet, 0)) + ' کارتن' + (specs.m2PerPallet > 0 ? ' (' + esc_(num_(specs.m2PerPallet)) + ' متر)' : '')) : ' · ⚠ کارتن در پالت ثبت نشده') +
+          (specs.sheetsPerCarton > 0 ? (' · هر کارتن ' + esc_(num_(specs.sheetsPerCarton, 0)) + ' برگ') : '') +
+          (it.weightPerCarton > 0 ? (' · وزن هر کارتن ' + esc_(num_(it.weightPerCarton)) + ' کیلو') : '') +
+        '</div>' +
         '<div class="ai-acts">' +
           quickAdd +
           '<button type="button" class="ai-btn" data-action="item-kardex" data-id="' + esc_(it.id) + '">کارتکس</button>' +
@@ -831,6 +888,27 @@
     if (wb.colleague) meta.push('همکار: ' + wb.colleague);
     if (wb.phone) meta.push(wb.phone);
     if (wb.isBreak) meta.push('شکستگی/ضایعات');
+    var stWb = getState_();
+    var byIdWb = Object.create(null);
+    (stWb.items || []).forEach(function (i) { if (i && i.id) byIdWb[i.id] = i; });
+    var wbLinesHtml = (wb.items || []).length
+      ? '<div class="ai-wb-lines">' + (wb.items || []).map(function (l) {
+          var it = byIdWb[l.itemId] || {};
+          var specs = Core.itemSpecs(Object.assign({}, it, {
+            size: l.size || it.size,
+            m2PerCarton: Number(l.m2PerCarton) || it.m2PerCarton,
+            cartonsPerPallet: Number(l.cartonsPerPallet) || it.cartonsPerPallet
+          }), Number(l.cartons) || 0);
+          var loc = Core.parseLocationCells(l.location || '')[0] || '';
+          return '<div>• ' + esc_(it.name || l.name || it.code || 'کالا') +
+            (specs.size ? ' · سایز ' + esc_(specs.size) : ' · ⚠ سایز ثبت نشده') +
+            ': <b>' + esc_(ctn_(l.cartons)) + ' کارتن</b>' +
+            (specs.m2PerCarton > 0 ? ' × ' + esc_(num_(specs.m2PerCarton)) + ' = <b>' + esc_(num_(specs.totalM2)) + ' متر</b>' : ' · ⚠ متراژ کارتن ثبت نشده') +
+            (specs.cartonsPerPallet > 0 ? ' · هر پالت ' + esc_(num_(specs.cartonsPerPallet, 0)) + ' کارتن (' + esc_(num_(specs.m2PerPallet)) + ' متر)' : ' · ⚠ کارتن در پالت ثبت نشده') +
+            (loc ? ' · جایگاه خروج: <b>' + esc_(loc) + '</b>' : ' · ⚠ جایگاه خروج ثبت نشده') +
+          '</div>';
+        }).join('') + '</div>'
+      : '';
 
     return (
       '<div class="ai-card">' +
@@ -840,6 +918,7 @@
         '</div>' +
         '<div class="ai-muted">' + esc_(meta.join(' · ')) + '</div>' +
         '<div class="ai-tiny">' + esc_(num_((wb.items || []).length, 0)) + ' ردیف · ' + esc_(ctn_(t.cartons)) + ' کارتن · ' + esc_(num_(t.m2)) + ' متر مربع</div>' +
+        wbLinesHtml +
         '<div class="ai-acts">' +
           '<button type="button" class="ai-btn" data-action="wb-view" data-id="' + esc_(wb.id) + '">مشاهده</button>' +
           (!isRet && t.remaining > 0.001 ? '<button type="button" class="ai-btn ai-btn-gold" data-action="wb-load" data-id="' + esc_(wb.id) + '">ثبت بارگیری</button>' : '') +
@@ -921,7 +1000,7 @@
     var rows = Array.from(document.querySelectorAll('#wbItems .item-row'));
     var validLines = [];
     var st = getState_();
-    rows.forEach(function (r) {
+    rows.forEach(function (r, rowIndex) {
       var lbl = (r.querySelector('.wb-item-select') || {}).value || '';
       var qty = parseFloat(Core.toEnDigits((r.querySelector('.wb-item-cartons') || {}).value || '')) || 0;
       var unit = (r.querySelector('.wb-unit') || {}).value || 'carton';
@@ -929,9 +1008,41 @@
         var id = typeof window.itemIdFromLabel === 'function' ? window.itemIdFromLabel(lbl) : '';
         var it = (st.items || []).find(function (i) { return i.id === id; });
         var c = typeof window.lineCartons === 'function' ? window.lineCartons(r) : qty;
-        var m2 = it ? c * (Number(it.m2PerCarton) || 0) : 0;
-        validLines.push({ label: lbl.trim(), qty: qty, unit: unit, cartons: c, m2: m2, item: it });
+        var specs = Core.itemSpecs(it, c);
+        var m2 = specs.totalM2;
+        var location = Core.parseLocationCells((r.querySelector('.wb-item-location') || {}).value || '')[0] || '';
+        var locationStocks = Core.itemLocationStocks(it);
+        var stockedLocations = locationStocks.filter(function (s) { return s.inStock; });
+        var warnings = [];
+        var name = it ? it.name : lbl.trim();
+        if (!it) warnings.push('طرح «' + name + '» در موجودی پیدا نشد.');
+        else {
+          if (specs.missing.length) warnings.push('مشخصات طرح «' + name + '» ناقص است: ' + specs.missing.join('، ') + ' ثبت نشده.');
+          if (!locationStocks.length) warnings.push('برای طرح «' + name + '» جایگاه معتبری ثبت نشده است.');
+          else if (!stockedLocations.length) warnings.push('طرح «' + name + '» در هیچ جایگاهی موجودی ندارد.');
+          else if (stockedLocations.length > 1 && !location) warnings.push('جایگاه خروج «' + name + '» انتخاب نشده؛ در چند جایگاه موجود است: ' + stockedLocations.map(function (s) { return s.code; }).join('، ') + '.');
+          if (m2 > (Number(it.stockM2) || 0) + 0.0001) warnings.push('موجودی کل «' + name + '» کافی نیست: نیاز ' + num_(m2) + ' متر، موجود ' + num_(it.stockM2 || 0) + ' متر.');
+        }
+        validLines.push({
+          rowIndex: rowIndex, label: lbl.trim(), qty: qty, unit: unit, cartons: c, m2: m2, item: it,
+          specs: specs, location: location, locationStocks: locationStocks,
+          stockedLocations: stockedLocations, warnings: warnings
+        });
       }
+    });
+    // موجودی یک جایگاه بین چند ردیف همان طرح جمع می‌شود تا کمبود پنهان نماند
+    var byCell = Object.create(null);
+    validLines.forEach(function (l) {
+      if (!l.item || !l.location) return;
+      var key = l.item.id + '|' + l.location;
+      byCell[key] = (byCell[key] || 0) + l.m2;
+    });
+    validLines.forEach(function (l) {
+      if (!l.item || !l.location) return;
+      var cell = l.locationStocks.find(function (s) { return s.code === l.location; });
+      var need = byCell[l.item.id + '|' + l.location] || 0;
+      if (!cell) l.warnings.push('جایگاه ' + l.location + ' برای طرح «' + l.item.name + '» معتبر نیست.');
+      else if (need > cell.m2 + 0.0001) l.warnings.push('موجودی جایگاه ' + l.location + ' برای «' + l.item.name + '» کافی نیست: نیاز ' + num_(need) + ' متر، موجود در این جایگاه ' + num_(cell.m2) + ' متر.');
     });
     var defs = [
       { key: 'no', label: 'شماره حواله *', req: true, val: get('wbNo') },
@@ -967,18 +1078,41 @@
     var emptyNames = st.empty.map(function (d) { return d.label; });
     var linesHtml = st.lines.length
       ? '<div class="ai-wb-lines">' + st.lines.map(function (l) {
+          var specs = l.specs || Core.itemSpecs(l.item, l.cartons);
+          var cell = l.location ? l.locationStocks.find(function (s) { return s.code === l.location; }) : null;
+          var specText = (specs.size ? ('سایز ' + specs.size) : '⚠ سایز ثبت نشده') +
+            (specs.m2PerCarton > 0 ? (' · هر کارتن ' + num_(specs.m2PerCarton) + ' متر') : ' · ⚠ متراژ کارتن ثبت نشده') +
+            (specs.cartonsPerPallet > 0
+              ? (' · هر پالت ' + num_(specs.cartonsPerPallet, 0) + ' کارتن (' + num_(specs.m2PerPallet) + ' متر) = ' + num_(specs.fullPallets, 0) + ' پالت کامل و ' + ctn_(specs.remainderCartons) + ' کارتن اضافه')
+              : ' · ⚠ کارتن در پالت ثبت نشده') +
+            (specs.sheetsPerCarton > 0 ? (' · هر کارتن ' + num_(specs.sheetsPerCarton, 0) + ' برگ') : '');
+          var locText = l.location
+            ? ('جایگاه خروج: <b>' + esc_(l.location) + '</b>' + (cell ? ' (موجودی آنجا ' + esc_(num_(cell.m2)) + ' متر)' : ''))
+            : (l.stockedLocations.length > 1
+              ? ('⚠ جایگاه خروج انتخاب نشده (' + esc_(l.stockedLocations.map(function (s) { return s.code; }).join('، ')) + ')')
+              : '⚠ جایگاه خروج مشخص نیست');
           return '<div>• ' + esc_(l.item ? (l.item.name + (l.item.grade ? ' (درجه ' + gradeLbl_(l.item.grade) + ')' : '')) : l.label) +
             ': <b>' + esc_(num_(l.qty)) + ' ' + esc_(unitFa_(l.unit)) + '</b>' +
-            (l.m2 > 0 ? (' — ' + esc_(num_(l.m2)) + ' متر') : '') + '</div>';
+            (l.unit !== 'carton' ? (' = <b>' + esc_(ctn_(l.cartons)) + ' کارتن</b>') : '') +
+            (l.m2 > 0 ? (' — <b>' + esc_(num_(l.m2)) + ' متر</b>') : '') +
+            '<div class="ai-tiny">مشخصات طرح: ' + esc_(specText) + '</div>' +
+            '<div class="ai-tiny">' + locText + '</div>' +
+            (l.warnings.length ? '<div class="ai-warn">⚠ ' + esc_(l.warnings.join(' ')) + '</div>' : '') +
+          '</div>';
         }).join('') +
         '<div class="ai-tiny" style="margin-top:4px">جمع کل: <b>' + esc_(ctn_(st.totalCartons)) + ' کارتن</b> · <b>' + esc_(num_(st.totalM2)) + ' متر مربع</b></div></div>'
       : '<div class="ai-muted" style="margin-top:4px">ردیف کالا: هنوز کالایی اضافه نشده است.</div>';
 
-    var canSubmit = st.missingReq.length === 0 && st.lines.length > 0;
+    var locationBlocked = st.lines.some(function (l) {
+      return (l.stockedLocations.length > 1 && !l.location) ||
+        l.warnings.some(function (w) { return w.indexOf('موجودی جایگاه') === 0 || w.indexOf('معتبر نیست') !== -1; });
+    });
+    var canSubmit = st.missingReq.length === 0 && st.lines.length > 0 && !locationBlocked && !ctx.wbLocationAsk;
     var warnHtml = '';
     if (showSubmit && !canSubmit) {
       var miss = st.missingReq.map(function (d) { return d.label.replace(' *', ''); });
       if (!st.lines.length) miss.push('حداقل یک ردیف کالا');
+      if (locationBlocked || ctx.wbLocationAsk) miss.push('انتخاب جایگاه خروج ردیف‌های چندجایگاهی');
       warnHtml = '<div class="ai-warn">برای ثبت حواله این موارد لازم است: <b>' + esc_(miss.join('، ')) + '</b></div>';
     }
 
@@ -992,11 +1126,31 @@
         '<div class="ai-acts">' +
           '<button type="button" class="ai-btn" data-action="wb-goto-form">مشاهده فرم</button>' +
           (canSubmit ? '<button type="button" class="ai-btn ai-btn-primary" data-action="wb-confirm-save">تأیید و ثبت حواله</button>' : '') +
-          (!showSubmit && st.empty.length ? '<button type="button" class="ai-btn ai-btn-gold" data-action="wiz-continue">پر کردن یکی‌یکی</button>' : '') +
+          (!showSubmit && st.empty.length ? '<button type="button" class="ai-btn ai-btn-gold" data-action="wb-dictate">ادامه با دیکتهٔ ساکت</button>' : '') +
           '<button type="button" class="ai-btn" data-action="wb-clear-form">پاک کردن فرم</button>' +
         '</div>' +
       '</div>'
     );
+  }
+
+  function flashEl_(el) {
+    if (!el || !el.classList) return;
+    try {
+      el.classList.add('ai-dict-filled');
+      setTimeout(function () { try { el.classList.remove('ai-dict-filled'); } catch (e) {} }, 1400);
+      var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+      if (r && (r.bottom < 0 || r.top > window.innerHeight) && el.scrollIntoView) {
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    } catch (e) {}
+  }
+  function setFieldValue_(el, value) {
+    if (!el) return false;
+    el.value = value;
+    try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+    try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+    flashEl_(el);
+    return true;
   }
 
   function applyWbFields_(fields) {
@@ -1018,7 +1172,7 @@
       if (!fields[k]) return;
       var el = document.getElementById(map[k]);
       if (!el) return;
-      el.value = fields[k];
+      setFieldValue_(el, fields[k]);
       changed.push(k);
     });
     if (fields.dateShamsi) {
@@ -1117,11 +1271,13 @@
     if (typeof window.updateWbTotals === 'function') window.updateWbTotals();
   }
 
-  function processLinesForWb_(lines) {
+  function processLinesForWb_(lines, opts) {
+    var dictation = Boolean(opts && opts.dictation);
     var st = getState_();
     var addedHtml = [];
     var choiceHtml = [];
     var errHtml = [];
+    var notes = [];
 
     lines.forEach(function (ln) {
       var found = Core.findItems(st.items || [], ln.query, { inStockOnly: true });
@@ -1130,7 +1286,16 @@
         var any = Core.findItems(st.items || [], ln.query, { inStockOnly: false });
         if (any.matches.length) {
           var first = any.matches[0].item;
-          errHtml.push('<div class="ai-warn">کالای <b>' + esc_(first.name) + '</b> پیدا شد ولی موجودی فعلی آن <b>' + esc_(num_(first.stockM2 || 0)) + ' متر</b>' + (first.archived ? ' (بایگانی)' : '') + ' است.</div>');
+          if (dictation) {
+            // سؤال نمی‌پرسیم: بهترین حدس را می‌گذاریم و در خلاصهٔ پایانی می‌گوییم
+            var rAny = addItemToWbForm_(first, ln.qty, ln.unit);
+            if (rAny.ok) notes.push('کالای «' + ln.query + '» موجودی کافی نداشت؛ بهترین حدس «' + first.name + '» در فرم گذاشته شد، قبل از ثبت چک کن.');
+            else notes.push('کالای «' + ln.query + '» اضافه نشد: ' + rAny.error);
+          } else {
+            errHtml.push('<div class="ai-warn">کالای <b>' + esc_(first.name) + '</b> پیدا شد ولی موجودی فعلی آن <b>' + esc_(num_(first.stockM2 || 0)) + ' متر</b>' + (first.archived ? ' (بایگانی)' : '') + ' است.</div>');
+          }
+        } else if (dictation) {
+          notes.push('کالایی مطابق «' + ln.query + '» پیدا نشد؛ ردیفش خالی ماند.');
         } else {
           errHtml.push('<div class="ai-warn">کالایی مطابق «<b>' + esc_(ln.query) + '</b>» پیدا نشد.</div>');
         }
@@ -1141,7 +1306,9 @@
       var second = found.matches[1];
       // رفع ابهام اگر دو کالا با امتیاز نزدیک وجود دارد (مثلاً دو درجه متفاوت وقتی کاربر درجه را نگفته)
       var ambiguous = second && (top.score - second.score) < 30;
-      if (ambiguous) {
+      if (ambiguous && dictation) {
+        notes.push('کالای «' + ln.query + '» مبهم بود؛ بهترین حدس «' + top.item.name + (top.item.grade ? ' درجه ' + gradeLbl_(top.item.grade) : '') + '» گذاشته شد، قبل از ثبت چک کن.');
+      } else if (ambiguous) {
         var cid = 'ch_' + (++ctx.seq);
         ctx.pendingChoices[cid] = { qty: ln.qty, unit: ln.unit };
         var opts = found.matches.slice(0, 6).map(function (m) {
@@ -1167,8 +1334,10 @@
 
       var r = addItemToWbForm_(top.item, ln.qty, ln.unit);
       if (!r.ok) {
-        errHtml.push('<div class="ai-warn">' + esc_(r.error) + '</div>');
+        if (dictation) notes.push('کالای «' + ln.query + '» اضافه نشد: ' + r.error);
+        else errHtml.push('<div class="ai-warn">' + esc_(r.error) + '</div>');
       } else {
+        if (dictation && r.overStock) notes.push('مقدار «' + top.item.name + '» از موجودی بیشتر است؛ قبل از ثبت چک کن.');
         var g2 = gradeLbl_(top.item.grade);
         addedHtml.push(
           '<div class="ai-ok">✓ <b>' + esc_(num_(ln.qty)) + ' ' + esc_(unitFa_(ln.unit)) + '</b> از «' +
@@ -1179,7 +1348,167 @@
       }
     });
 
-    return { addedHtml: addedHtml, choiceHtml: choiceHtml, errHtml: errHtml };
+    return { addedHtml: addedHtml, choiceHtml: choiceHtml, errHtml: errHtml, notes: notes };
+  }
+
+  // ---- کار با فرم حواله ورودی (دیکته) ----
+  function readIncFormStatus_() {
+    var get = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+    var rows = Array.from(document.querySelectorAll('#inItems .item-row'));
+    var lines = [];
+    rows.forEach(function (r) {
+      var sel = r.querySelector('.in-item-select');
+      var code = (r.querySelector('.in-new-code') || {}).value || '';
+      var name = (r.querySelector('.in-new-name') || {}).value || '';
+      var cartons = parseFloat(Core.toEnDigits((r.querySelector('.in-cartons') || {}).value || '')) || 0;
+      var m2c = parseFloat(Core.toEnDigits((r.querySelector('.in-m2c') || {}).value || '')) || 0;
+      if ((sel && sel.value) || code.trim() || name.trim()) {
+        lines.push({ code: code.trim(), name: name.trim(), cartons: cartons, m2: cartons * m2c, m2PerCarton: m2c });
+      }
+    });
+    var defs = [
+      { key: 'no', label: 'شماره رسید', val: get('inNo') },
+      { key: 'supplier', label: 'شرکت / تأمین‌کننده', val: get('inSupplier') },
+      { key: 'driver', label: 'راننده و ماشین', val: get('inDriver') },
+      { key: 'notes', label: 'توضیح', val: get('inNotes') }
+    ];
+    return {
+      defs: defs,
+      filled: defs.filter(function (d) { return !!d.val; }),
+      empty: defs.filter(function (d) { return !d.val; }),
+      lines: lines,
+      totalCartons: lines.reduce(function (s, l) { return s + l.cartons; }, 0),
+      totalM2: lines.reduce(function (s, l) { return s + l.m2; }, 0)
+    };
+  }
+
+  function incStatusCardHtml_(title, showSubmit) {
+    var st = readIncFormStatus_();
+    var filledHtml = st.filled.length
+      ? st.filled.map(function (d) { return '<span class="ai-kv"><b>' + esc_(d.label) + ':</b> ' + esc_(d.val) + '</span>'; }).join('')
+      : '<span class="ai-muted">هنوز کادری پر نشده است.</span>';
+    var linesHtml = st.lines.length
+      ? '<div class="ai-wb-lines">' + st.lines.map(function (l) {
+          return '<div>• ' + esc_(l.name || l.code || 'کالا') + (l.code && l.name ? ' (' + esc_(l.code) + ')' : '') +
+            ': <b>' + esc_(num_(l.cartons)) + ' کارتن</b>' + (l.m2 > 0 ? (' — ' + esc_(num_(l.m2)) + ' متر') : ' — متراژ هر کارتن خالی است') + '</div>';
+        }).join('') +
+        '<div class="ai-tiny" style="margin-top:4px">جمع کل: <b>' + esc_(ctn_(st.totalCartons)) + ' کارتن</b> · <b>' + esc_(num_(st.totalM2)) + ' متر مربع</b></div></div>'
+      : '<div class="ai-muted" style="margin-top:4px">ردیف کالا: هنوز کالایی اضافه نشده است.</div>';
+    var canSubmit = st.lines.length > 0 && st.lines.every(function (l) { return l.cartons > 0 && l.m2PerCarton > 0 && (l.code || l.name); });
+    return (
+      '<div class="ai-card">' +
+        '<div class="ai-card-title">' + esc_(title || 'وضعیت فرم حواله ورودی') + '</div>' +
+        '<div class="ai-kv-wrap">' + filledHtml + '</div>' +
+        linesHtml +
+        (st.empty.length ? '<div class="ai-tiny" style="margin-top:6px">کادرهای خالی: ' + esc_(st.empty.map(function (d) { return d.label; }).join('، ')) + '</div>' : '') +
+        '<div class="ai-acts">' +
+          '<button type="button" class="ai-btn" data-action="inc-goto-form">مشاهده فرم</button>' +
+          (showSubmit && canSubmit ? '<button type="button" class="ai-btn ai-btn-primary" data-action="inc-confirm-save">تأیید و ثبت حواله ورودی</button>' : '') +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function applyIncFields_(fields) {
+    var map = { no: 'inNo', supplier: 'inSupplier', driver: 'inDriver', notes: 'inNotes' };
+    var changed = [];
+    Object.keys(map).forEach(function (k) {
+      if (!fields[k]) return;
+      var el = document.getElementById(map[k]);
+      if (el && setFieldValue_(el, fields[k])) changed.push(k);
+    });
+    if (fields.dateShamsi && typeof window.jalaliToIso_ === 'function') {
+      var iso = window.jalaliToIso_(fields.dateShamsi);
+      var dEl = document.getElementById('inDate');
+      if (iso && dEl && setFieldValue_(dEl, iso)) {
+        changed.push('dateShamsi');
+        if (typeof window.updateInDateLabel === 'function') window.updateInDateLabel();
+      }
+    }
+    return { changed: changed };
+  }
+
+  function clearIncForm_() {
+    ['inNo', 'inSupplier', 'inDriver', 'inNotes'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    var box = document.getElementById('inItems');
+    if (box) {
+      box.innerHTML = '';
+      if (typeof window.addIncomingItemRow === 'function') window.addIncomingItemRow();
+    }
+  }
+
+  function addItemToIncForm_(item, qty, unit, rawQuery) {
+    var box = document.getElementById('inItems');
+    if (!box) return { ok: false, error: 'فرم حواله ورودی در دسترس نیست' };
+    var rows = Array.from(box.querySelectorAll('.item-row'));
+    var row = rows.find(function (r) {
+      var sel = r.querySelector('.in-item-select');
+      var code = (r.querySelector('.in-new-code') || {}).value || '';
+      var name = (r.querySelector('.in-new-name') || {}).value || '';
+      return !(sel && sel.value) && !code.trim() && !name.trim();
+    });
+    if (!row) {
+      if (typeof window.addIncomingItemRow === 'function') window.addIncomingItemRow();
+      rows = Array.from(box.querySelectorAll('.item-row'));
+      row = rows[rows.length - 1];
+    }
+    if (!row) return { ok: false, error: 'ردیف کالای ورودی ساخته نشد' };
+    var cartons = qty;
+    if (item) {
+      var rate = Number(item.m2PerCarton) || 0;
+      if (unit === 'm2' && rate > 0) cartons = +(qty / rate).toFixed(4);
+      else if (unit === 'sheet' && rate > 0 && typeof window.sheetM2 === 'function') {
+        var sm = window.sheetM2(item.size);
+        if (sm > 0) cartons = +((qty * sm) / rate).toFixed(4);
+      }
+      var set = function (sel, v) { var el = row.querySelector(sel); if (el && v !== '' && v != null) setFieldValue_(el, String(v)); };
+      set('.in-item-select', item.id);
+      set('.in-new-code', item.code || '');
+      set('.in-new-name', item.name || '');
+      set('.in-new-size', item.size || '');
+      set('.in-grade', item.grade || '');
+      set('.in-m2c', rate > 0 ? rate : '');
+      set('.in-cpp', item.cartonsPerPallet || '');
+      set('.in-weight', item.weightPerCarton || '');
+      set('.in-value', item.valuePerM2 || '');
+      set('.in-location', item.location || item.place || '');
+      set('.in-description', item.brand || item.description || '');
+    } else {
+      var q = String(rawQuery || '').trim();
+      var codeLike = /^[A-Za-z0-9\-_/]+$/.test(Core.toEnDigits(q));
+      var target = row.querySelector(codeLike ? '.in-new-code' : '.in-new-name');
+      if (target) setFieldValue_(target, q);
+    }
+    var cEl = row.querySelector('.in-cartons');
+    if (cEl) setFieldValue_(cEl, String(cartons));
+    flashEl_(row);
+    return { ok: true, cartons: cartons };
+  }
+
+  function processLinesForInc_(lines) {
+    var st = getState_();
+    var notes = [];
+    (lines || []).forEach(function (ln) {
+      var found = Core.findItems(st.items || [], ln.query, { includeArchived: false });
+      if (!found.matches.length) {
+        var r0 = addItemToIncForm_(null, ln.qty, ln.unit, ln.query);
+        notes.push(r0.ok
+          ? 'کالای «' + ln.query + '» در موجودی پیدا نشد؛ به‌عنوان کالای تازه در فرم گذاشته شد و متراژ هر کارتنش خالی است.'
+          : 'کالای «' + ln.query + '» اضافه نشد: ' + r0.error);
+        return;
+      }
+      var top = found.matches[0];
+      var second = found.matches[1];
+      if (second && (top.score - second.score) < 30) {
+        notes.push('کالای «' + ln.query + '» مبهم بود؛ بهترین حدس «' + top.item.name + (top.item.grade ? ' درجه ' + gradeLbl_(top.item.grade) : '') + '» گذاشته شد، قبل از ثبت چک کن.');
+      }
+      var r = addItemToIncForm_(top.item, ln.qty, ln.unit, ln.query);
+      if (!r.ok) notes.push('کالای «' + ln.query + '» اضافه نشد: ' + r.error);
+    });
+    return { notes: notes };
   }
 
   // ---- باز کردن بارگیری با امکان پیش‌پر کردن تعداد ----
@@ -1249,10 +1578,10 @@
 
   // ---- چیپ‌های هوشمند بر اساس بخش فعلی برنامه ----
   var TAB_CHIPS = {
-    inventory: [['کم‌موجودها', 'کم موجودها'], ['خلاصه امروز', 'خلاصه امروز'], ['گزارش روزانه', 'گزارش روزانه'], ['حواله جدید', 'حواله جدید']],
-    newwaybill: [['حواله جدید (یکی‌یکی)', 'حواله جدید'], ['کادرهای خالی', 'کادرهای خالی'], ['بررسی و ثبت', 'ثبت کن'], ['راهنما', 'راهنما']],
-    loading: [['بارگیری مانده', 'بارگیری مانده'], ['حواله‌های خروجی', 'لیست حواله ها'], ['حواله جدید', 'حواله جدید']],
-    waybills: [['حواله‌های خروجی', 'لیست حواله ها'], ['حواله‌های ورودی', 'رسیدهای ورودی'], ['بارگیری مانده', 'بارگیری مانده'], ['حواله جدید', 'حواله جدید']],
+    inventory: [['کم‌موجودها', 'کم موجودها'], ['خلاصه امروز', 'خلاصه امروز'], ['گزارش روزانه', 'گزارش روزانه'], ['حواله خروجی جدید', 'حواله خروجی جدید بیار']],
+    newwaybill: [['حواله خروجی جدید', 'حواله خروجی جدید بیار'], ['کادرهای خالی', 'کادرهای خالی'], ['بررسی و ثبت', 'ثبت کن'], ['راهنما', 'راهنما']],
+    loading: [['بارگیری مانده', 'بارگیری مانده'], ['حواله‌های خروجی', 'لیست حواله ها'], ['حواله خروجی جدید', 'حواله خروجی جدید بیار']],
+    waybills: [['حواله‌های خروجی', 'لیست حواله ها'], ['حواله‌های ورودی', 'رسیدهای ورودی'], ['بارگیری مانده', 'بارگیری مانده'], ['حواله خروجی جدید', 'حواله خروجی جدید بیار']],
     daily: [['گزارش روزانه', 'گزارش روزانه'], ['خلاصه امروز', 'خلاصه امروز'], ['کم‌موجودها', 'کم موجودها']]
   };
   var SECTION_CHIPS = [
@@ -1264,9 +1593,12 @@
     ['مشخصات سایزها','برو به مشخصات سایزها'],['گزارش ماهانه','برو به گزارش ماهانه'],
     ['نقشه و جایگاه','برو به نقشه انبار'],['جایگاه‌های خالی','جایگاه های خالی کدومان'],
     ['برگشتی','برو به برگشتی'],['گزارش شکستگی','برو به گزارش شکستگی'],['تنظیمات','برو به تنظیمات'],
+    ['کالای دستی','برو به افزودن کالای دستی'],['فایل Base','برو به ورود فایل Base'],['راهنمای جایگاه','برو به راهنمای جایگاه'],
+    ['پشتیبان','برو به پشتیبان'],['سلامت داده','سلامت داده چطوره'],['قفل و امنیت','برو به قفل و امنیت'],
+    ['اتصال ابری','برو به اتصال ابری'],['فونت','برو به فونت برنامه'],
     ['اسکنر','اسکنر رو باز کن'],['گردش موجودی','برو به گردش موجودی'],['بیشتر','برو به بیشتر']
   ];
-  var DEFAULT_CHIPS = [['خلاصه امروز', 'خلاصه امروز'], ['کم‌موجودها', 'کم موجودها'], ['بارگیری مانده', 'بارگیری مانده'], ['حواله جدید', 'حواله جدید'], ['حواله‌های خروجی', 'لیست حواله ها'], ['حواله‌های ورودی', 'رسیدهای ورودی'], ['گزارش روزانه', 'گزارش روزانه'], ['راهنما', 'راهنما']];
+  var DEFAULT_CHIPS = [['خلاصه امروز', 'خلاصه امروز'], ['کم‌موجودها', 'کم موجودها'], ['بارگیری مانده', 'بارگیری مانده'], ['حواله خروجی جدید', 'حواله خروجی جدید بیار'], ['حواله‌های خروجی', 'لیست حواله ها'], ['حواله‌های ورودی', 'رسیدهای ورودی'], ['گزارش روزانه', 'گزارش روزانه'], ['راهنما', 'راهنما']];
 
   function currentTab_() {
     var el = document.querySelector('.tab-content.active');
@@ -1540,6 +1872,403 @@
   }
 
 
+  // ---- دیکتهٔ ساکت و قدم‌به‌قدم حواله (خروجی/ورودی) ----
+  // MOBO وسط دیکته حرف نمی‌زند و سؤال نمی‌پرسد؛ هر گفته همان لحظه در فرم جلوی چشم می‌نشیند،
+  // مبهم بود بهترین حدس گذاشته می‌شود و فقط در «تمام شد» خلاصه می‌دهد. ثبت همیشه با پارساست.
+  function showDictationForm_(kind) {
+    if (kind === 'incoming') {
+      if (typeof window.switchTab === 'function') window.switchTab('inventory');
+      var inNo = document.getElementById('inNo');
+      // فرم ورودی ممکن است داخل بخش تاشو/پنل ورود کالا باشد؛ همهٔ لایه‌ها باز می‌شوند تا کل فرم جلو باشد
+      var node = inNo;
+      while (node && node !== document.body) {
+        if (node.tagName === 'DETAILS') node.open = true;
+        if (node.hidden) node.hidden = false;
+        if (node.id === 'entrySheet') node.style.display = 'block';
+        node = node.parentElement;
+      }
+      document.body.classList.add('inv-open');
+      var card = inNo && inNo.closest ? inNo.closest('.card') : null;
+      if (card) {
+        card.style.setProperty('display', 'block', 'important');
+        if (card.scrollIntoView) { try { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} }
+      }
+    } else {
+      if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
+      var tab = document.getElementById('tab-newwaybill');
+      if (tab && tab.scrollIntoView) { try { tab.scrollIntoView({ block: 'start' }); } catch (e) {} }
+    }
+  }
+
+  function startDictation_(kind, fresh) {
+    wizEnd_();
+    ctx.wbLocationAsk = null;
+    if (fresh) {
+      if (kind === 'incoming') clearIncForm_(); else clearWbForm_();
+    }
+    ctx.dictation = { kind: kind, notes: [], pendingQuery: '', pendingQty: null };
+    setMode_(kind);
+    showDictationForm_(kind);
+    dock_(); // پنل کوچک می‌شود تا کل فرم جلوی چشم باشد؛ وضعیت شنیدن در سربرگ دیده می‌شود
+    var sheet = document.getElementById('aiSheet');
+    if (sheet && sheet.style.display !== 'none') startListening_();
+    syncMicUI_();
+  }
+
+  function dictationNote_(msg) {
+    if (ctx.dictation && msg && ctx.dictation.notes.indexOf(msg) === -1) ctx.dictation.notes.push(msg);
+  }
+
+  function applyDictationFieldsLines_(kind, fields, lines) {
+    var changed = [];
+    if (fields && Object.keys(fields).length) {
+      var applied = kind === 'incoming' ? applyIncFields_(fields) : applyWbFields_(fields);
+      changed = applied.changed || [];
+      if (applied.autoPhoneMsg) dictationNote_(applied.autoPhoneMsg);
+    }
+    if (lines && lines.length) {
+      var lr = kind === 'incoming' ? processLinesForInc_(lines) : processLinesForWb_(lines, { dictation: true });
+      (lr.notes || []).forEach(dictationNote_);
+      changed.push('lines');
+    }
+    return changed;
+  }
+
+  function strongItemMatch_(text) {
+    var found = Core.findItems(getState_().items || [], text, { includeArchived: false });
+    if (!found.matches.length) return null;
+    var top = found.matches[0];
+    return top.score >= 140 ? top : null;
+  }
+
+  // گفتهٔ بدون برچسب، به ترتیب قسمت‌های فرم پر می‌شود (شماره، مشتری/شرکت، شهر، همکار، راننده…)
+  function applyBareDictationValue_(kind, raw) {
+    var d = ctx.dictation;
+    var t = Core.wordsToNumbers(Core.fixTypos(Core.normFa(raw)));
+    var clean = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!t) return false;
+
+    // «کالا آبادیس درجه ۱» / «کد کالا AM1» / «اسم کالا …»
+    var itemLabel = clean.match(/^(?:اسم\s+کالا|نام\s+کالا|کد\s+کالا|کالا|طرح)\s+(.+)$/);
+    if (itemLabel) {
+      d.pendingQuery = itemLabel[1].trim();
+      if (d.pendingQty) {
+        applyDictationFieldsLines_(kind, {}, [{ qty: d.pendingQty.qty, unit: d.pendingQty.unit, query: d.pendingQuery }]);
+        d.pendingQuery = ''; d.pendingQty = null;
+      }
+      return true;
+    }
+    // «تعداد ۲۰ کارتن» یا فقط «۲۰ کارتن» یا فقط عددِ تعداد وقتی اسم کالا گفته شده
+    var qtyM = t.match(/^(?:تعداد(?:\s+کارتن)?|مقدار)?\s*(\d+(?:\.\d+)?)\s*(کارتن|مترمربع|متر|برگ|شیت)?$/);
+    if (qtyM && (qtyM[2] || d.pendingQuery || /تعداد|مقدار/.test(t))) {
+      var unit = qtyM[2] === 'برگ' || qtyM[2] === 'شیت' ? 'sheet' : (qtyM[2] && qtyM[2].indexOf('متر') === 0 ? 'm2' : 'carton');
+      var qty = parseFloat(qtyM[1]);
+      if (d.pendingQuery) {
+        applyDictationFieldsLines_(kind, {}, [{ qty: qty, unit: unit, query: d.pendingQuery }]);
+        d.pendingQuery = '';
+      } else {
+        d.pendingQty = { qty: qty, unit: unit };
+      }
+      return true;
+    }
+    // شماره تلفنِ تنها
+    var ph = Core.extractPhone(clean);
+    if (ph.raw && !ph.rest.replace(/[\s\-]/g, '')) {
+      var np = Core.normalizeIranPhone(ph.raw);
+      var phoneVal = np ? np.display : ph.raw.replace(/\s+/g, '');
+      if (kind === 'waybill') {
+        var custPhone = document.getElementById('wbPhone');
+        var drvPhone = document.getElementById('wbDriverPhone');
+        if (custPhone && !custPhone.value.trim()) { setFieldValue_(custPhone, phoneVal); return true; }
+        if (drvPhone && !drvPhone.value.trim()) { setFieldValue_(drvPhone, phoneVal); return true; }
+      }
+      dictationNote_('شمارهٔ «' + phoneVal + '» جایی برای نشستن نداشت.');
+      return true;
+    }
+    // تاریخ شمسیِ تنها
+    if (/^\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}$/.test(Core.toEnDigits(clean))) {
+      applyDictationFieldsLines_(kind, { dateShamsi: Core.toEnDigits(clean).replace(/-/g, '/') }, []);
+      return true;
+    }
+
+    var getVal = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+    var setVal = function (id, v) { var el = document.getElementById(id); return el ? setFieldValue_(el, v) : false; };
+
+    if (kind === 'incoming') {
+      if (!getVal('inNo') && /^[A-Za-z0-9\-_/]+$/.test(Core.toEnDigits(clean))) return setVal('inNo', Core.toEnDigits(clean));
+      if (!getVal('inSupplier')) return setVal('inSupplier', clean);
+      if (strongItemMatch_(clean)) {
+        d.pendingQuery = clean;
+        if (d.pendingQty) {
+          applyDictationFieldsLines_(kind, {}, [{ qty: d.pendingQty.qty, unit: d.pendingQty.unit, query: clean }]);
+          d.pendingQuery = ''; d.pendingQty = null;
+        }
+        return true;
+      }
+      if (!getVal('inDriver')) return setVal('inDriver', clean);
+      if (!getVal('inNotes')) return setVal('inNotes', clean);
+      dictationNote_('گفتهٔ «' + clean + '» جایی در فرم ورودی ننشست.');
+      return true;
+    }
+
+    // خروجی
+    if (!getVal('wbNo') && /^[A-Za-z0-9\-_/]+$/.test(Core.toEnDigits(clean))) return setVal('wbNo', Core.toEnDigits(clean));
+    if (!getVal('wbCustomer')) {
+      var appliedCust = applyWbFields_({ customer: clean });
+      if (appliedCust.autoPhoneMsg) dictationNote_(appliedCust.autoPhoneMsg);
+      return true;
+    }
+    if (strongItemMatch_(clean)) {
+      d.pendingQuery = clean;
+      if (d.pendingQty) {
+        applyDictationFieldsLines_(kind, {}, [{ qty: d.pendingQty.qty, unit: d.pendingQty.unit, query: clean }]);
+        d.pendingQuery = ''; d.pendingQty = null;
+      }
+      return true;
+    }
+    var order = ['wbCity', 'wbColleague', 'wbDriverName', 'wbDriver'];
+    for (var i = 0; i < order.length; i++) {
+      if (!getVal(order[i])) return setVal(order[i], clean);
+    }
+    dictationNote_('گفتهٔ «' + clean + '» جایی در فرم خروجی ننشست.');
+    return true;
+  }
+
+  function applyDictationUtterance_(raw) {
+    if (!ctx.dictation) return false;
+    var kind = ctx.dictation.kind;
+    var cmd = Core.parseCommand(raw, { mode: kind, dictation: true });
+    if (cmd.intent === 'dictation_finish' || cmd.intent === 'wb_submit') { finishDictation_(); return true; }
+    if (cmd.intent === 'wb_exit') {
+      ctx.dictation = null;
+      setMode_('idle');
+      appendBot_('<div class="ai-note">دیکته بسته شد؛ اطلاعات فرم باقی ماند و چیزی ثبت نشد.</div>');
+      return true;
+    }
+    if ((cmd.intent === 'wb_fill' && cmd.fresh) || cmd.intent === 'inc_fill') {
+      // شروع حوالهٔ تازه وسط دیکته (یا جابه‌جایی خروجی/ورودی)
+      var newKind = cmd.intent === 'inc_fill' ? 'incoming' : 'waybill';
+      if (cmd.fresh || newKind !== kind) {
+        startDictation_(newKind, Boolean(cmd.fresh));
+        applyDictationFieldsLines_(newKind, cmd.fields || {}, cmd.lines || []);
+        return true;
+      }
+    }
+    if (cmd.intent === 'wb_fill' || cmd.intent === 'wb_add_line') {
+      if (kind !== 'waybill') { dictationNote_('گفتهٔ «' + raw + '» مربوط به حواله خروجی بود و در فرم ورودی ننشست.'); return true; }
+      var changedW = applyDictationFieldsLines_(kind, cmd.fields || {}, cmd.lines || []);
+      if (changedW.length) return true;
+    }
+    if (cmd.intent === 'inc_fill') {
+      var changedI = applyDictationFieldsLines_(kind, cmd.fields || {}, cmd.lines || []);
+      if (changedI.length) return true;
+    }
+    if (cmd.intent === 'wb_clear') {
+      if (kind === 'incoming') clearIncForm_(); else clearWbForm_();
+      ctx.dictation.notes = [];
+      ctx.dictation.pendingQuery = '';
+      ctx.dictation.pendingQty = null;
+      return true;
+    }
+    // بقیه: گفتهٔ قسمت‌قسمتِ بدون برچسب است؛ سؤال نمی‌پرسیم و همان‌جا می‌نشانیم
+    return applyBareDictationValue_(kind, raw);
+  }
+
+  // ---- جایگاه خروج هر ردیف حواله خروجی ----
+  // وسط دیکته سؤالی پرسیده نمی‌شود؛ فقط بعد از «تمام شد» (یا درخواست ثبت) این صف اجرا می‌شود.
+  function prepareWbLocations_() {
+    if (typeof window.updateWbTotals === 'function') window.updateWbTotals(); // تک‌جایگاهی خودش می‌نشیند
+    var st = readWbFormStatus_();
+    var queue = [];
+    var warnings = [];
+    st.lines.forEach(function (l) {
+      l.warnings.forEach(function (w) {
+        if (w.indexOf('جایگاه خروج') === 0 && w.indexOf('انتخاب نشده') !== -1) return;
+        if (warnings.indexOf(w) === -1) warnings.push(w);
+      });
+      if (l.item && l.stockedLocations.length > 1 && !l.location) {
+        queue.push({
+          rowIndex: l.rowIndex,
+          itemId: l.item.id,
+          label: l.item.name + (l.item.grade ? ' درجه ' + gradeLbl_(l.item.grade) : ''),
+          size: l.specs.size,
+          cartons: l.cartons,
+          m2: l.m2,
+          specs: l.specs,
+          options: l.stockedLocations
+        });
+      }
+    });
+    return { status: st, queue: queue, warnings: warnings };
+  }
+
+  function wbLocationQuestionHtml_(q) {
+    var specs = q.specs || {};
+    var specText = (q.size ? ('سایز ' + q.size) : '⚠ سایز ثبت نشده') +
+      (specs.m2PerCarton > 0 ? (' · هر کارتن ' + num_(specs.m2PerCarton) + ' متر') : ' · ⚠ متراژ کارتن ثبت نشده') +
+      (specs.cartonsPerPallet > 0 ? (' · هر پالت ' + num_(specs.cartonsPerPallet, 0) + ' کارتن (' + num_(specs.m2PerPallet) + ' متر)') : ' · ⚠ کارتن در پالت ثبت نشده');
+    var opts = q.options.map(function (s) {
+      var enough = s.m2 + 0.0001 >= q.m2;
+      var cartonsThere = specs.m2PerCarton > 0 ? (' · حدود ' + num_(s.m2 / specs.m2PerCarton) + ' کارتن') : '';
+      return '<button type="button" class="ai-btn ai-btn-choice" data-action="wb-pick-location" data-row="' + esc_(q.rowIndex) + '" data-code="' + esc_(s.code) + '">' +
+        '<b>جایگاه ' + esc_(s.code) + '</b> — موجودی ' + esc_(num_(s.m2)) + ' متر' + esc_(cartonsThere) +
+        (enough ? '' : ' · ⚠ برای این ردیف کافی نیست') +
+      '</button>';
+    }).join('');
+    return '<div class="ai-card">' +
+      '<div class="ai-card-title">از کدام جایگاه کم شود عزیزم؟</div>' +
+      '<div class="ai-muted">طرح «' + esc_(q.label) + '»' + (q.size ? ' سایز ' + esc_(q.size) : '') +
+        '، ' + esc_(ctn_(q.cartons)) + ' کارتن' + (q.m2 > 0 ? ' (' + esc_(num_(q.m2)) + ' متر)' : '') +
+        ' در چند جایگاه موجود است. بگو یا بنویس مثلاً «' + esc_(q.options[0].code) + '» یا دکمه‌اش را بزن؛ در فرم و خلاصه ثبتش می‌کنم و ثبت نهایی هنوز با خودته.</div>' +
+      '<div class="ai-tiny">مشخصات طرح: ' + esc_(specText) + '</div>' +
+      '<div class="ai-choice-list">' + opts + '</div>' +
+      '<div class="ai-acts"><button type="button" class="ai-btn" data-action="wb-location-cancel">بعداً در فرم انتخاب می‌کنم</button></div>' +
+    '</div>';
+  }
+
+  function askNextWbLocation_(prefixHtml) {
+    var ask = ctx.wbLocationAsk;
+    if (!ask || !ask.queue.length) return false;
+    var q = ask.queue[0];
+    var speakText = 'عزیزم، طرح ' + q.label + (q.size ? ' سایز ' + q.size : '') +
+      ' در جایگاه‌های ' + q.options.map(function (s) { return s.code; }).join(' و ') +
+      ' موجود است. از کدام جایگاه کم شود؟';
+    var reopen = function () {
+      if (ctx.wbLocationAsk !== ask || !ask.queue.length) return;
+      var sheet = document.getElementById('aiSheet');
+      if (!sheet || sheet.style.display === 'none') return;
+      startListening_();
+      syncMicUI_('🔴 از کدام جایگاه کم شود؟ بگو، بنویس یا دکمه بزن');
+    };
+    appendBot_((prefixHtml || '') + wbLocationQuestionHtml_(q), { speakText: speakText, speakDone: reopen });
+    // اگر صدا به هر دلیل تمام‌شدنش را خبر نداد، شنیدن جواب نباید برای همیشه عقب بماند
+    setTimeout(function () {
+      if (ctx.wbLocationAsk === ask && ask.queue.length && !ctx.micWanted) reopen();
+    }, 20000);
+    return true;
+  }
+
+  function beginWbLocationAsk_(prep, prefixHtml, notes) {
+    ctx.wbLocationAsk = { queue: prep.queue.slice(), notes: (notes || []).slice() };
+    return askNextWbLocation_(prefixHtml);
+  }
+
+  function finishWbLocationAsk_(prefixHtml) {
+    var ask = ctx.wbLocationAsk;
+    var notes = ask ? ask.notes.slice() : [];
+    ctx.wbLocationAsk = null;
+    stopListening_('finish');
+    var prep = prepareWbLocations_();
+    prep.warnings.forEach(function (w) { if (notes.indexOf(w) === -1) notes.push(w); });
+    var notesHtml = notes.length
+      ? '<div class="ai-warn">این‌ها را قبل از ثبت چک کن: ' + notes.map(esc_).join(' ') + '</div>'
+      : '';
+    appendBot_((prefixHtml || '') + notesHtml + wbStatusCardHtml_('بررسی نهایی حواله خروجی', true));
+    syncMicUI_();
+  }
+
+  function answerWbLocation_(code) {
+    var ask = ctx.wbLocationAsk;
+    if (!ask || !ask.queue.length) return false;
+    var q = ask.queue[0];
+    var chosen = q.options.find(function (s) { return s.code === code; });
+    if (!chosen) return false;
+    var rows = Array.from(document.querySelectorAll('#wbItems .item-row'));
+    var row = rows[q.rowIndex];
+    var rowItemId = row && typeof window.itemIdFromLabel === 'function'
+      ? window.itemIdFromLabel((row.querySelector('.wb-item-select') || {}).value || '')
+      : '';
+    if (!row || rowItemId !== q.itemId) {
+      row = rows.find(function (r) {
+        var id = typeof window.itemIdFromLabel === 'function'
+          ? window.itemIdFromLabel((r.querySelector('.wb-item-select') || {}).value || '')
+          : '';
+        var loc = (r.querySelector('.wb-item-location') || {}).value || '';
+        return id === q.itemId && !loc;
+      });
+    }
+    if (!row) {
+      ask.queue.shift();
+      stopListening_('finish');
+      if (ask.queue.length) askNextWbLocation_('<div class="ai-warn">ردیف «' + esc_(q.label) + '» در فرم پیدا نشد؛ جایگاهش را در فرم چک کن.</div>');
+      else finishWbLocationAsk_('<div class="ai-warn">ردیف «' + esc_(q.label) + '» در فرم پیدا نشد؛ جایگاهش را در فرم چک کن.</div>');
+      return true;
+    }
+    var sel = row.querySelector('.wb-item-location');
+    if (sel) {
+      sel.disabled = false;
+      sel.value = code;
+      try { sel.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+      flashEl_(sel);
+    }
+    if (typeof window.updateWbTotals === 'function') window.updateWbTotals();
+    ask.queue.shift();
+    stopListening_('finish'); // اول میکروفن بسته می‌شود تا تأیید/سؤال بعدی شنیده شود
+    var okHtml = '<div class="ai-ok">✓ جایگاه خروج «' + esc_(q.label) + '» شد <b>' + esc_(code) + '</b>؛ از همین جایگاه کم می‌شود.</div>';
+    if (ask.queue.length) askNextWbLocation_(okHtml);
+    else finishWbLocationAsk_(okHtml);
+    return true;
+  }
+
+  function cancelWbLocationAsk_() {
+    if (!ctx.wbLocationAsk) return false;
+    ctx.wbLocationAsk = null;
+    stopListening_('finish');
+    appendBot_(
+      '<div class="ai-note">باشه عزیزم، جایگاه را خودت در فرم انتخاب کن؛ تا انتخاب نکنی حواله ثبت نمی‌شود و چیزی خودکار ثبت نشده است.</div>' +
+      wbStatusCardHtml_('بررسی نهایی حواله خروجی', true)
+    );
+    syncMicUI_();
+    return true;
+  }
+
+  function finishDictation_() {
+    var kind = ctx.dictation ? ctx.dictation.kind : (ctx.mode === 'incoming' ? 'incoming' : 'waybill');
+    var notes = ctx.dictation ? ctx.dictation.notes.slice() : [];
+    if (ctx.dictation && ctx.dictation.pendingQuery) {
+      notes.push('کالای «' + ctx.dictation.pendingQuery + '» بدون تعداد گفته شد و ردیفش اضافه نشد.');
+    }
+    if (ctx.dictation && ctx.dictation.pendingQty) {
+      notes.push('تعداد ' + num_(ctx.dictation.pendingQty.qty) + ' ' + unitFa_(ctx.dictation.pendingQty.unit) + ' بدون اسم کالا گفته شد.');
+    }
+    ctx.dictation = null;
+    setMode_('idle');
+    stopListening_('finish'); // اول میکروفن بسته می‌شود تا خلاصهٔ پایانی شنیده و خوانده شود
+    var panel = panelEl_();
+    if (panel) panel.classList.remove('collapsed');
+    var sheet = document.getElementById('aiSheet');
+    if (sheet) sheet.style.display = 'flex';
+    var notesHtml = notes.length
+      ? '<div class="ai-warn">این‌ها را قبل از ثبت چک کن: ' + notes.map(esc_).join(' ') + '</div>'
+      : '';
+    if (kind === 'incoming') {
+      var ist = readIncFormStatus_();
+      var ilead = 'تمام شد عزیزم؛ حواله ورودی آمادهٔ بررسیه' +
+        (ist.defs[0].val ? '، شماره رسید ' + ist.defs[0].val : '') +
+        (ist.defs[1].val ? '، شرکت ' + ist.defs[1].val : '') +
+        '، ' + num_(ist.lines.length, 0) + ' ردیف و ' + ctn_(ist.totalCartons) + ' کارتن. ثبت با خودته.';
+      appendBot_('<div class="ai-lead">' + esc_(ilead) + '</div>' + notesHtml + incStatusCardHtml_('بررسی نهایی حواله ورودی', true));
+    } else {
+      var prep = prepareWbLocations_();
+      var wst = prep.status;
+      prep.warnings.forEach(function (w) { if (notes.indexOf(w) === -1) notes.push(w); });
+      notesHtml = notes.length
+        ? '<div class="ai-warn">این‌ها را قبل از ثبت چک کن: ' + notes.map(esc_).join(' ') + '</div>'
+        : '';
+      var wlead = 'تمام شد عزیزم؛ حواله خروجی آمادهٔ بررسیه' +
+        (wst.defs[0].val ? '، شماره ' + wst.defs[0].val : '') +
+        (wst.defs[1].val ? '، مشتری ' + wst.defs[1].val : '') +
+        '، ' + num_(wst.lines.length, 0) + ' ردیف و ' + ctn_(wst.totalCartons) + ' کارتن' +
+        (prep.queue.length ? '؛ فقط جایگاه خروج ' + num_(prep.queue.length, 0) + ' ردیف مانده است.' : '. ثبت با خودته.');
+      if (prep.queue.length) {
+        beginWbLocationAsk_(prep, '<div class="ai-lead">' + esc_(wlead) + '</div>' + notesHtml, notes);
+        return;
+      }
+      appendBot_('<div class="ai-lead">' + esc_(wlead) + '</div>' + notesHtml + wbStatusCardHtml_('بررسی نهایی حواله خروجی', true));
+    }
+    syncMicUI_();
+  }
+
   function placementSuggestHtml_(it) {
     var st = getState_();
     var suggestions = Core.suggestPlacement(st, it, 3);
@@ -1576,38 +2305,73 @@
       return;
     }
 
+    if (cmd.intent === 'dictation_finish') {
+      finishDictation_();
+      return;
+    }
+
     if (cmd.intent === 'wb_exit') {
       wizEnd_();
+      ctx.dictation = null;
       setMode_('idle');
-      appendBot_('<div class="ai-note">از حالت پر کردن حواله خارج شدید. اطلاعات فرم دست‌نخورده ماند.</div>');
+      appendBot_('<div class="ai-note">دیکته بسته شد؛ اطلاعات فرم باقی ماند و چیزی ثبت نشد.</div>');
       return;
     }
 
     if (cmd.intent === 'wb_clear') {
       wizEnd_();
-      clearWbForm_();
-      setMode_('waybill');
-      appendBot_('<div class="ai-ok">✓ فرم حواله خروجی پاک شد و آمادهٔ حواله جدید است.</div>' + wbStatusCardHtml_('فرم حواله (خالی)', false));
+      if (ctx.mode === 'incoming') clearIncForm_(); else clearWbForm_();
+      if (ctx.dictation) {
+        ctx.dictation.notes = [];
+        ctx.dictation.pendingQuery = '';
+        ctx.dictation.pendingQty = null;
+        return;
+      }
+      appendBot_('<div class="ai-ok">✓ فرم پاک شد و آمادهٔ حواله جدید است.</div>' +
+        (ctx.mode === 'incoming' ? incStatusCardHtml_('فرم حواله ورودی (خالی)', false) : wbStatusCardHtml_('فرم حواله (خالی)', false)));
       return;
     }
 
     if (cmd.intent === 'wb_status') {
-      appendBot_(wbStatusCardHtml_('وضعیت فعلی فرم حواله خروجی', false));
+      appendBot_(ctx.mode === 'incoming'
+        ? incStatusCardHtml_('وضعیت فعلی فرم حواله ورودی', false)
+        : wbStatusCardHtml_('وضعیت فعلی فرم حواله خروجی', false));
+      return;
+    }
+
+    if (cmd.intent === 'inc_fill') {
+      startDictation_('incoming', Boolean(cmd.fresh));
+      applyDictationFieldsLines_('incoming', cmd.fields || {}, cmd.lines || []);
       return;
     }
 
     if (cmd.intent === 'wb_submit') {
+      if (ctx.dictation) { finishDictation_(); return; }
+      if (ctx.mode !== 'incoming') {
+        var prepSubmit = prepareWbLocations_();
+        if (prepSubmit.queue.length) {
+          stopListening_('finish');
+          var submitNotesHtml = prepSubmit.warnings.length
+            ? '<div class="ai-warn">این‌ها را قبل از ثبت چک کن: ' + prepSubmit.warnings.map(esc_).join(' ') + '</div>'
+            : '';
+          beginWbLocationAsk_(prepSubmit, '<div class="ai-note">قبل از ثبت نهایی، جایگاه خروج هر ردیف باید مشخص باشد:</div>' + submitNotesHtml, prepSubmit.warnings);
+          return;
+        }
+      }
       appendBot_(
         '<div class="ai-note">برای جلوگیری از خطا، قبل از ثبت نهایی خلاصهٔ حواله را بررسی و دکمهٔ <b>«تأیید و ثبت حواله»</b> را بزنید:</div>' +
-        wbStatusCardHtml_('تأیید ثبت حواله خروجی', true)
+        (ctx.mode === 'incoming' ? incStatusCardHtml_('تأیید ثبت حواله ورودی', true) : wbStatusCardHtml_('تأیید ثبت حواله خروجی', true))
       );
       return;
     }
 
     if (cmd.intent === 'wb_fill') {
       var fieldsAny = Object.keys(cmd.fields || {}).some(function (k) { return !!cmd.fields[k]; });
-      if (!fieldsAny && !(cmd.lines && cmd.lines.length) && !cmd.wantSubmit) {
-        wizStart_(false);
+      // حوالهٔ تازه = دیکتهٔ ساکت: کل فرم جلو می‌آید، پنل کوچک می‌شود، سؤال و حرفی در کار نیست
+      if (cmd.fresh || ctx.dictation || (!fieldsAny && !(cmd.lines && cmd.lines.length) && !cmd.wantSubmit)) {
+        startDictation_('waybill', Boolean(cmd.fresh));
+        applyDictationFieldsLines_('waybill', cmd.fields || {}, cmd.lines || []);
+        if (cmd.wantSubmit) finishDictation_();
         return;
       }
       if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
@@ -1633,6 +2397,10 @@
     }
 
     if (cmd.intent === 'wb_add_line') {
+      if (ctx.dictation) {
+        applyDictationFieldsLines_(ctx.dictation.kind, {}, cmd.lines || []);
+        return;
+      }
       if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
       setMode_('waybill');
       var resL = processLinesForWb_(cmd.lines || []);
@@ -1652,8 +2420,15 @@
       if (cmd.action === 'ledger' && typeof window.openLedger === 'function') window.openLedger();
       if (cmd.action === 'scanner' && typeof window.openScanner === 'function') window.openScanner();
       if (cmd.action === 'movements' && typeof window.openStockMovementHistory === 'function') window.openStockMovementHistory();
+      if (cmd.section === 'incoming') showDictationForm_('incoming');
       if (cmd.focus) {
         var focusEl = document.getElementById(cmd.focus);
+        var node = focusEl;
+        while (node && node !== document.body) {
+          if (node.tagName === 'DETAILS') node.open = true;
+          if (node.hidden) node.hidden = false;
+          node = node.parentElement;
+        }
         if (focusEl && focusEl.scrollIntoView) focusEl.scrollIntoView({ block: 'center' });
       }
       dock_();
@@ -1713,7 +2488,9 @@
     }
 
     if (cmd.intent === 'dataQa') {
-      var qaRes = Core.computeDataQa(st, cmd, todayIso_());
+      var qaState = st;
+      if (cmd.qa === 'pickSummary') qaState = Object.assign({}, st, { pickIds: Array.isArray(window._pickSel) ? window._pickSel.slice() : [] });
+      var qaRes = Core.computeDataQa(qaState, cmd, todayIso_());
       if (!qaRes || !qaRes.title) {
         appendBot_('<div class="ai-warn">این پرسش را نشناختم؛ مثلاً بگو «پرفروش‌ترین این ماه؟» یا «فروش امروز چقدر؟»</div>');
         return;
@@ -2029,7 +2806,7 @@
     if (act === 'wiz-exit') { wizExit_(); return; }
     if (act === 'wiz-review') { wizReview_(); return; }
     if (act === 'wiz-fresh') { wizStart_(true); return; }
-    if (act === 'wiz-continue') { wizShow_(0, '', true); return; }
+    if (act === 'wb-dictate') { startDictation_('waybill', false); return; }
 
     if (act === 'go-tab') {
       var tab = btn.getAttribute('data-tab');
@@ -2156,13 +2933,43 @@
       return;
     }
 
+    if (act === 'wb-pick-location') {
+      answerWbLocation_(btn.getAttribute('data-code') || '');
+      return;
+    }
+
+    if (act === 'wb-location-cancel') {
+      cancelWbLocationAsk_();
+      return;
+    }
+
     if (act === 'wb-goto-form') {
-      if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
+      showDictationForm_('waybill');
       dock_();
       return;
     }
 
+    if (act === 'inc-goto-form') {
+      showDictationForm_('incoming');
+      dock_();
+      return;
+    }
+
+    if (act === 'inc-confirm-save') {
+      var beforeInc = (st.incomings || []).length;
+      if (typeof window.saveIncoming === 'function') window.saveIncoming();
+      var afterInc = getState_().incomings || [];
+      if (afterInc.length > beforeInc) {
+        setMode_('idle');
+        appendBot_('<div class="ai-ok">✓ حواله ورودی با تأیید تو ثبت شد و موجودی به‌روزرسانی گردید!</div>' + incCardHtml_(afterInc[0]));
+      } else {
+        appendBot_('<div class="ai-warn">حواله ورودی ثبت نشد؛ پیام بالای صفحه یا کادرهای فرم را بررسی کن (مثلاً متراژ هر کارتن).</div>');
+      }
+      return;
+    }
+
     if (act === 'wb-clear-form') {
+      ctx.wbLocationAsk = null;
       clearWbForm_();
       appendBot_('<div class="ai-ok">✓ فرم حواله پاک شد.</div>');
       return;
@@ -2314,44 +3121,179 @@
     }
   }
 
-  // ---- ورودی صوتی فارسی ----
-  function startMic_() {
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { toast_('ورود صوتی در این مرورگر پشتیبانی نمی‌شود'); return; }
+  // ---- ورودی صوتی فارسی: شنیدن پیوسته ----
+  // باز کردن MOBO میکروفن را خودکار روشن می‌کند و تا «تمام شد»/توقف دستی باز می‌ماند؛
+  // مرورگر گوشی گاهی خودش قطع می‌کند، پس در onend/onerror با مکث کوتاه خودکار دوباره باز می‌شود
+  // (جز خطای اجازهٔ میکروفن و توقف دستی). MOBO وسط شنیدن ساکت است.
+  function syncMicUI_(statusText) {
+    var listening = Boolean(ctx.micWanted);
     var micBtn = document.getElementById('aiMicBtn');
-    if (ctx.micActive && ctx.micRec) {
-      try { ctx.micRec.stop(); } catch (e) {}
-      ctx.micActive = false;
-      if (micBtn) micBtn.classList.remove('listening');
+    if (micBtn) {
+      micBtn.classList.toggle('listening', listening);
+      micBtn.setAttribute('aria-pressed', listening ? 'true' : 'false');
+      micBtn.setAttribute('title', listening ? 'میکروفن باز است؛ برای بستن بزن' : 'میکروفن پیوسته: روشن/خاموش');
+    }
+    var stopBtn = document.getElementById('aiMicStopBtn');
+    if (stopBtn) stopBtn.style.display = listening ? '' : 'none';
+    var fab = document.getElementById('aiFab');
+    if (fab) {
+      fab.classList.toggle('listening', listening);
+      fab.setAttribute('aria-label', listening ? 'MOBO در حال گوش دادن است' : 'باز کردن MOBO');
+    }
+    var dot = document.getElementById('aiFabListenDot');
+    if (dot) dot.style.display = listening ? '' : 'none';
+    var sub = document.getElementById('aiSubText');
+    if (sub) {
+      sub.textContent = statusText || (listening
+        ? '🔴 گوش می‌دم و ساکتم؛ تندتند بگو، آخرش «تمام شد»'
+        : 'کنارتم عزیزم؛ روی میکروفن بزن تا پیوسته گوش بدم');
+    }
+  }
+
+  function scheduleMicRestart_() {
+    if (!ctx.micWanted || ctx.micRestartTimer) return;
+    if (ctx.micErrorCount > 8) {
+      ctx.micWanted = false;
+      syncMicUI_('میکروفن چند بار قطع شد؛ روی میکروفن بزن تا دوباره باز شود');
+      toast_('میکروفن قطع شد؛ دوباره روی میکروفن بزن');
       return;
     }
-    var rec = new SR();
+    var delay = ctx.micErrorCount > 0
+      ? Math.min(250 * Math.pow(2, ctx.micErrorCount - 1), 2000)
+      : 120;
+    syncMicUI_('🔴 گوش می‌دم و ساکتم؛ تندتند بگو، آخرش «تمام شد»');
+    ctx.micRestartTimer = setTimeout(function () {
+      ctx.micRestartTimer = null;
+      launchRecognition_();
+    }, delay);
+  }
+
+  function launchRecognition_() {
+    if (!ctx.micWanted || ctx.micActive) return false;
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      ctx.micWanted = false;
+      syncMicUI_('میکروفن در این مرورگر نیست؛ تایپ کن عزیزم');
+      return false;
+    }
+    var rec;
+    try { rec = new SR(); } catch (e) {
+      ctx.micWanted = false;
+      syncMicUI_('میکروفن در این مرورگر باز نشد؛ تایپ کن عزیزم');
+      return false;
+    }
     rec.lang = 'fa-IR';
-    rec.interimResults = false;
+    rec.continuous = true;
+    rec.interimResults = true;
     rec.maxAlternatives = 1;
     ctx.micRec = rec;
     ctx.micActive = true;
-    if (micBtn) micBtn.classList.add('listening');
-    toast_('گوش می‌دهم، بگویید...');
-    rec.onresult = function (e) {
-      ctx.micActive = false;
-      if (micBtn) micBtn.classList.remove('listening');
-      var transcript = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript || '').trim();
-      if (transcript) { ctx.lastVoice = true; ask(transcript); }
+    syncMicUI_();
+    rec.onstart = function () {
+      if (ctx.micRec === rec) syncMicUI_();
     };
-    rec.onerror = function () {
+    rec.onresult = function (e) {
+      if (ctx.micRec !== rec) return;
+      ctx.micErrorCount = 0;
+      var interim = '';
+      var results = e.results || [];
+      for (var i = e.resultIndex || 0; i < results.length; i++) {
+        var res = results[i];
+        var transcript = (res && res[0] && res[0].transcript || '').trim();
+        if (!transcript) continue;
+        if (res.isFinal) handleVoiceTranscript_(transcript);
+        else interim = transcript;
+      }
+      if (interim && ctx.micWanted) syncMicUI_('🔴 ' + interim);
+      else if (ctx.micWanted) syncMicUI_();
+    };
+    rec.onerror = function (e) {
+      if (ctx.micRec !== rec) return;
+      var err = (e && e.error) || '';
       ctx.micActive = false;
-      if (micBtn) micBtn.classList.remove('listening');
-      toast_('صدا شنیده نشد، دوباره تلاش کنید');
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        // خطای اجازه: بازگشایی خودکار بی‌فایده است؛ کاربر باید اجازه بدهد
+        ctx.micWanted = false;
+        ctx.micRec = null;
+        syncMicUI_('اجازهٔ میکروفن داده نشد؛ از تنظیمات مرورگر اجازه بده و دوباره روی میکروفن بزن');
+        toast_('اجازهٔ میکروفن داده نشد');
+        return;
+      }
+      if (!ctx.micWanted) return;
+      ctx.micErrorCount++;
+      scheduleMicRestart_();
     };
     rec.onend = function () {
+      if (ctx.micRec !== rec) return;
       ctx.micActive = false;
-      if (micBtn) micBtn.classList.remove('listening');
+      ctx.micRec = null;
+      if (ctx.micWanted) scheduleMicRestart_();
+      else syncMicUI_();
     };
-    try { rec.start(); } catch (err) {
+    try {
+      rec.start();
+    } catch (err) {
       ctx.micActive = false;
-      if (micBtn) micBtn.classList.remove('listening');
+      ctx.micRec = null;
+      if (ctx.micWanted) { ctx.micErrorCount++; scheduleMicRestart_(); }
+      return false;
     }
+    return true;
+  }
+
+  function startListening_() {
+    ensureUI_();
+    if (ctx.micWanted && (ctx.micActive || ctx.micRestartTimer)) { syncMicUI_(); return true; }
+    ctx.micWanted = true;
+    ctx.micErrorCount = 0;
+    stopSpeak_(); // MOBO ساکت می‌شود تا صدای خودش را نشنود
+    return launchRecognition_();
+  }
+
+  function stopListening_(reason) {
+    ctx.micWanted = false;
+    if (ctx.micRestartTimer) { clearTimeout(ctx.micRestartTimer); ctx.micRestartTimer = null; }
+    var rec = ctx.micRec;
+    ctx.micRec = null;
+    ctx.micActive = false;
+    if (rec) {
+      try { if (typeof rec.abort === 'function') rec.abort(); else rec.stop(); } catch (e) {}
+    }
+    syncMicUI_(reason === 'finish' ? 'تمام شد؛ خلاصه را ببین و خودت تأیید بزن' : undefined);
+  }
+
+  function toggleMic_() {
+    if (ctx.micWanted) {
+      stopListening_('manual');
+      toast_('میکروفن بسته شد');
+    } else {
+      if (startListening_()) toast_('گوش می‌دم عزیزم؛ تندتند بگو');
+    }
+  }
+
+  function handleVoiceTranscript_(transcript) {
+    var clean = String(transcript || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return;
+    var now = Date.now();
+    // بعضی گوشی‌ها بعد از بازگشایی خودکار، آخرین جمله را تکرار می‌کنند
+    if (clean === ctx.micLastFinal && now - ctx.micLastFinalAt < 900) return;
+    ctx.micLastFinal = clean;
+    ctx.micLastFinalAt = now;
+    ctx.lastVoice = true;
+    var norm = Core.normFa(clean);
+    if (/^(?:میکروفن\s+(?:رو\s+|را\s+)?(?:ببند|قطع\s+کن|خاموش\s+کن)|قطع\s+کن|ساکت\s+شو)$/.test(norm)) {
+      appendUser_(clean);
+      stopListening_('manual');
+      appendBot_('<div class="ai-note">باشه عزیزم، میکروفن را بستم.</div>');
+      return;
+    }
+    if (!ctx.dictation && !ctx.wbLocationAsk && /^(?:تمام\s+شد|تموم\s+شد)$/.test(norm)) {
+      appendUser_(clean);
+      stopListening_('finish');
+      appendBot_('<div class="ai-note">تمام شد عزیزم؛ میکروفن را بستم.</div>');
+      return;
+    }
+    ask(clean, { voice: true });
   }
 
   // ---- فشرده‌سازی و خواندن عکس حواله با Gemini ----
@@ -2556,7 +3498,6 @@
   function open() {
     unlockSpeakAudio_();
     ensureUI_();
-    setTimeout(function () { loadOfflineTts_().catch(function () {}); }, 600);
     syncProviderUI_();
     var msgs = document.getElementById('aiMsgs');
     var firstOpen = msgs && !msgs.children.length;
@@ -2567,19 +3508,15 @@
     if (panel) panel.classList.remove('collapsed');
     applyPanelPos_();
     refreshChips_(false);
-    var inp = document.getElementById('aiInput');
-    if (inp && !isNarrow_()) { try { inp.focus(); } catch (e) {} }
     refreshServerStatus_();
-    speak_('سلام پارسا عزیزم، من اینجام. کدوم قسمت بریم و چکار کنیم؟', true);
+    // همان ضربهٔ باز کردن MOBO ژست کاربر است: میکروفن خودکار و پیوسته باز می‌شود و MOBO ساکت گوش می‌دهد
+    startListening_();
   }
 
   function close() {
     var sheet = document.getElementById('aiSheet');
     if (sheet) sheet.style.display = 'none';
-    if (ctx.micActive && ctx.micRec) {
-      try { ctx.micRec.stop(); } catch (e) {}
-      ctx.micActive = false;
-    }
+    stopListening_('close');
     stopSpeak_();
   }
 
@@ -2589,8 +3526,10 @@
     var panel = panelEl_();
     if (sheet && sheet.style.display !== 'none') {
       // اگر جمع شده بود، با کلیک روی دکمهٔ شناور باز می‌شود؛ وگرنه بسته می‌شود
-      if (panel && panel.classList.contains('collapsed')) panel.classList.remove('collapsed');
-      else close();
+      if (panel && panel.classList.contains('collapsed')) {
+        panel.classList.remove('collapsed');
+        startListening_();
+      } else close();
     } else open();
   }
 
@@ -2599,6 +3538,8 @@
     ctx.pendingChoices = Object.create(null);
     ctx.shareBoxes = Object.create(null);
     wizEnd_();
+    ctx.dictation = null;
+    ctx.wbLocationAsk = null;
     setMode_('idle');
     var msgs = document.getElementById('aiMsgs');
     if (msgs) msgs.innerHTML = '';
@@ -2607,7 +3548,7 @@
 
   function runOffline_(clean, isFailover, extraNote) {
     ctx.activeEngineTag = formatEngineTag_('offline', Boolean(isFailover));
-    var cmd = Core.parseCommand(clean, { mode: ctx.mode });
+    var cmd = Core.parseCommand(clean, { mode: ctx.mode, dictation: Boolean(ctx.dictation) });
     handleCommand_(cmd);
     if (extraNote) {
       ctx.activeEngineTag = '';
@@ -2779,14 +3720,41 @@
     if (!clean) return null;
     appendUser_(clean);
 
-    // حالت یکی‌یکی: ورودی مستقیم در کادر فعلی فرم می‌نشیند (دکمه‌های میانبر مستثنی‌اند)
+    // جواب سؤال جایگاه بعد از «تمام شد»: صوتی یا متنی، قبل از هر فرمان دیگری
+    if (ctx.wbLocationAsk && ctx.wbLocationAsk.queue.length && !(opts && opts.command)) {
+      var locNorm = Core.normFa(clean);
+      if (/^(?:لغو|بیخیال|بی خیال|بعدا|بعداً|خودم انتخاب میکنم|خودم انتخاب می کنم)$/.test(locNorm)) {
+        cancelWbLocationAsk_();
+        return null;
+      }
+      var locCode = Core.parseLocationChoice(clean, ctx.wbLocationAsk.queue[0].options);
+      if (locCode) {
+        answerWbLocation_(locCode);
+        return null;
+      }
+      stopListening_('finish');
+      askNextWbLocation_('<div class="ai-warn">این جایگاه را بین گزینه‌ها پیدا نکردم عزیزم؛ کد جایگاه را بگو یا بنویس، یا دکمه‌اش را بزن. برای رد شدن بگو «لغو».</div>');
+      return null;
+    }
+
+    // وسط دیکته: هر گفته (صوتی یا تایپی) همان لحظه و ساکت در فرم می‌نشیند؛ نه سرور، نه سؤال اضافه
+    if (ctx.dictation && !(opts && opts.command)) {
+      applyDictationUtterance_(clean);
+      return null;
+    }
+
+    // حالت یکی‌یکی قدیمی (فقط اگر از قبل فعال مانده باشد)
     if (!(opts && opts.command) && wizHandleText_(clean)) return null;
 
-    // پرسش آماری از داده‌های خود انبار: همیشه محلی و فوری جواب داده می‌شود
+    // فرمان‌های محلی و شروع دیکته همیشه فوری و بدون سرور اجرا می‌شوند
     try {
-      var preCmd = Core.parseCommand(clean, { mode: ctx.mode });
-      if (preCmd && ['dataQa','navigate','phone_lookup','location_empty','placement_suggest','placement_prepare'].indexOf(preCmd.intent) !== -1) { handleCommand_(preCmd); return preCmd; }
+      var preCmd = Core.parseCommand(clean, { mode: ctx.mode, dictation: Boolean(ctx.dictation) });
+      if (preCmd && (['dataQa','navigate','phone_lookup','location_empty','placement_suggest','placement_prepare','inc_fill','dictation_finish'].indexOf(preCmd.intent) !== -1 ||
+          (preCmd.intent === 'wb_fill' && preCmd.fresh))) { handleCommand_(preCmd); return preCmd; }
     } catch (e) {}
+
+    // گفتهٔ صوتی همیشه محلی و فوری است تا تندتند پیش برود و MOBO وسط حرف نپرد
+    if (opts && opts.voice) return runOffline_(clean, false, '');
 
     // مسیر آفلاین فوری و هم‌زمان (وقتی آفلاین انتخاب شده یا نشست ابری فعال نیست)
     if (!canTryOnline_()) {
@@ -2812,8 +3780,20 @@
     setProvider: setProvider,
     getProvider: function () { return ctx.provider; },
     refreshStatus: refreshServerStatus_,
-    parse: function (t) { return Core.parseCommand(t, { mode: ctx.mode }); },
-    getMode: function () { return ctx.mode; }
+    parse: function (t) { return Core.parseCommand(t, { mode: ctx.mode, dictation: Boolean(ctx.dictation) }); },
+    getMode: function () { return ctx.mode; },
+    startListening: startListening_,
+    stopListening: function () { stopListening_('manual'); },
+    getMicState: function () {
+      return {
+        wanted: Boolean(ctx.micWanted),
+        active: Boolean(ctx.micActive),
+        restartPending: Boolean(ctx.micRestartTimer),
+        errorCount: ctx.micErrorCount,
+        dictation: ctx.dictation ? ctx.dictation.kind : null,
+        locationAsk: ctx.wbLocationAsk ? ctx.wbLocationAsk.queue.length : 0
+      };
+    }
   };
 
   // ===== کارت تنظیمات «کلید شخصی دستیار» در تب تنظیمات =====
