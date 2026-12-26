@@ -10,7 +10,7 @@
       });
     }
     const STORAGE_KEY = 'amin_v4';
-    const APP_VERSION = '5.18.35';
+    const APP_VERSION = '5.18.36';
     window.APP_VERSION = APP_VERSION;
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
@@ -3815,13 +3815,13 @@
           const code = row.k + k, r = whRect((k - 1) * (WH_LEN / WH_PARTS), k * (WH_LEN / WH_PARTS), row.v0, row.v1);
           const arr = idx.map[code] || [], m2 = arr.reduce((t, x) => t + (Number(x.it.stockM2) || 0) / x.n, 0);
           const col = whFill_(m2, arr.length), isHl = hl.set.has(code), isSel = whSel === code;
-          const stroke = isSel ? 'var(--ds-text)' : (isHl ? 'var(--ds-danger)' : 'var(--ds-line-2)'), sw = isSel ? 3 : (isHl ? 3 : 1);
-          const fill = isHl ? 'var(--ds-teal)' : col[0];
+          const stroke = isSel ? 'var(--ds-text)' : (isHl ? 'var(--ds-danger)' : (arr.length ? 'var(--ds-line-2)' : 'var(--ds-teal)')), sw = isSel ? 3 : (isHl ? 3 : (arr.length ? 1 : 2));
+          const fill = isHl ? 'var(--ds-teal)' : (arr.length ? col[0] : 'var(--ds-bg)');
           const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-          s += '<g data-cell="' + esc(code) + '" data-n="' + arr.length + '" data-hl="' + (isHl ? 1 : 0) + '" onclick="whSelect(\'' + escJsAttr(code) + '\')" style="cursor:pointer">' +
-            '<rect x="' + r.x + '" y="' + r.y + '" width="' + r.w + '" height="' + r.h + '" style="fill:' + fill + ';stroke:' + stroke + ';stroke-width:' + sw + '" rx="2"/>' +
+          s +=  '<g data-cell="' + esc(code) + '" data-n="' + arr.length + '" data-empty="' + (arr.length ? 0 : 1) + '" data-hl="' + (isHl ? 1 : 0) + '" onclick="whSelect(\'' + escJsAttr(code) + '\')" style="cursor:pointer">' +
+            '<rect x="' + r.x + '" y="' + r.y + '" width="' + r.w + '" height="' + r.h + '" style="fill:' + fill + ';stroke:' + stroke + ';stroke-width:' + sw + '"' + (arr.length ? '' : ' stroke-dasharray="5 3"') + ' rx="2"/>' +
             '<text x="' + cx + '" y="' + (arr.length ? cy - 4 : cy) + '" font-size="10" font-weight="700" style="fill:' + (isHl ? 'var(--ds-bg)' : col[1]) + '" text-anchor="middle" dy=".35em">' + code + '</text>' +
-            (arr.length ? '<text x="' + cx + '" y="' + (cy + 8) + '" font-size="7.5" style="fill:' + (isHl ? 'var(--ds-bg)' : col[1]) + '" text-anchor="middle" dy=".35em">' + faNum(arr.length, 0) + ' کالا</text>' : '') + '</g>';
+             '<text x="' + cx + '" y="' + (cy + 8) + '" font-size="7.5" font-weight="700" style="fill:' + (isHl ? 'var(--ds-bg)' : (arr.length ? col[1] : 'var(--ds-teal)')) + '" text-anchor="middle" dy=".35em">' + (arr.length ? faNum(arr.length, 0) + ' کالا' : 'خالی') + '</text>' + '</g>';
         }
       });
       const ep = whPt(-2, WH_WID / 2);
@@ -3836,8 +3836,8 @@
       const msg = (whQuery || whHlIds.size) ? ('<div style="font-size:12px;margin:6px 0;color:var(--ds-warn)">' + faNum(hl.matched, 0) + ' کالا پیدا شد، در ' + faNum(hl.set.size, 0) + ' جایگاه' + (hl.noCell ? ' (' + faNum(hl.noCell, 0) + ' کالا هنوز جایگاه معتبر ندارد)' : '') + '</div>') : '';
       box.innerHTML = msg + '<div style="overflow-x:auto">' + whSvg_(idx, hl) + '</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:8px;font-size:11px;margin-top:8px;align-items:center">' +
-        [['var(--ds-surface-2)', 'خالی'], ['var(--ds-gold-soft)', 'تا ۱۰۰ متر'], ['var(--ds-gold)', '۱۰۰ تا ۳۰۰'], ['var(--ds-acc)', '۳۰۰ تا ۶۰۰'], ['var(--ds-danger)', 'بیش از ۶۰۰'], ['var(--ds-teal)', 'نتیجه جستجو']].map(x => '<span style="display:inline-flex;align-items:center;gap:4px"><i style="width:14px;height:14px;border-radius:3px;background:' + x[0] + ';border:1px solid var(--ds-line-2);display:inline-block"></i>' + x[1] + '</span>').join('') + '</div>' +
-        '<div style="font-size:12px;margin-top:6px;color:var(--muted)">جایگاه‌های پر: ' + faNum(full, 0) + ' از ' + faNum(WH_ROWS.length * WH_PARTS, 0) + ' · کالای بدون جایگاه معتبر: ' + faNum(idx.unplaced.length, 0) + '</div>';
+        [['var(--ds-bg)', 'خالی (خط‌چین)'], ['var(--ds-gold-soft)', 'تا ۱۰۰ متر'], ['var(--ds-gold)', '۱۰۰ تا ۳۰۰'], ['var(--ds-acc)', '۳۰۰ تا ۶۰۰'], ['var(--ds-danger)', 'بیش از ۶۰۰'], ['var(--ds-teal)', 'نتیجه جستجو']].map(x => '<span style="display:inline-flex;align-items:center;gap:4px"><i style="width:14px;height:14px;border-radius:3px;background:' + x[0] + ';border:1px solid var(--ds-line-2);display:inline-block"></i>' + x[1] + '</span>').join('') + '</div>' +
+         '<div style="font-size:12px;margin-top:6px;color:var(--muted)">جایگاه‌های خالی با برچسب «خالی» و حاشیه خط‌چین مشخص‌اند · جایگاه‌های پر: ' + faNum(full, 0) + ' از ' + faNum(WH_ROWS.length * WH_PARTS, 0) + ' · کالای بدون جایگاه معتبر: ' + faNum(idx.unplaced.length, 0) + '</div>';
       renderWhPanel(idx); renderWhUnplaced(idx);
     }
     function renderWhPanel(idx) {
@@ -3849,7 +3849,7 @@
       el.innerHTML = '<div style="border:2px solid var(--ds-line-2);border-radius:12px;padding:10px;background:var(--ds-surface-2)">' +
         '<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700;font-size:16px;color:var(--ds-text)">جایگاه ' + whSel + '</div><button class="btn btn-outline btn-sm" onclick="whSelect(null)">بستن ✕</button></div>' +
         '<div style="font-size:12px;color:var(--ds-muted);margin:2px 0 8px">ردیف ' + key + ' · قسمت ' + faNum(num, 0) + ' · ' + faNum(seg, 0) + ' متر × ۳ متر · از متر ' + faNum((num - 1) * seg, 0) + ' تا ' + faNum(num * seg, 0) + ' از ورودی</div>' +
-        (items.length ? items.map(x => '<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--ds-line)"><div style="flex:1;font-size:13px"><b>' + esc(x.it.name) + '</b> <span style="color:#000000">' + esc(x.it.size || '') + '</span> · گرید ' + esc(gradeShow(x.it.grade)) + '<div style="font-size:11px;color:var(--muted)">کد ' + esc(x.it.code || '') + ' · موجودی کل ' + faNum(Math.round((x.it.stockM2 || 0) * 100) / 100, 2) + ' متر' + (x.n > 1 ? ' · در ' + faNum(x.n, 0) + ' جایگاه' : '') + '</div></div><button class="btn btn-outline btn-sm" onclick="whRemove(\'' + escJsAttr(whSel) + '\',\'' + escJsAttr(x.it.id) + '\')">حذف</button></div>').join('') : '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">این جایگاه خالی است.</div>') +
+        (items.length ? items.map(x => '<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--ds-line)"><div style="flex:1;font-size:13px"><b>' + esc(x.it.name) + '</b> <span style="color:#000000">' + esc(x.it.size || '') + '</span> · گرید ' + esc(gradeShow(x.it.grade)) + '<div style="font-size:11px;color:var(--muted)">کد ' + esc(x.it.code || '') + ' · موجودی کل ' + faNum(Math.round((x.it.stockM2 || 0) * 100) / 100, 2) + ' متر' + (x.n > 1 ? ' · در ' + faNum(x.n, 0) + ' جایگاه' : '') + '</div></div><button class="btn btn-outline btn-sm" onclick="whRemove(\'' + escJsAttr(whSel) + '\',\'' + escJsAttr(x.it.id) + '\')">حذف</button></div>').join('') :  '<div style="font-size:13px;font-weight:700;color:var(--ds-teal);margin-bottom:6px">○ این جایگاه کاملاً خالی است.</div>') +
         '<div style="display:flex;gap:6px;margin-top:8px"><input id="whAddIn" list="whItems" placeholder="نام یا کد کالا" style="flex:1"><button class="btn btn-primary" onclick="whAddItem()">افزودن</button></div><datalist id="whItems">' + dl + '</datalist></div>';
     }
     function renderWhUnplaced(idx) {

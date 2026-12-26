@@ -62,7 +62,7 @@ test('دکمهٔ روز/شب با «تم خودکار» تعارض ندارد و
   const btn = doc.getElementById('dnToggle');
   window.localStorage.setItem('themeAuto', '1');
   window.__autoThemeApply_(22); // ساعت شب — auto باید تم را شب کند
-  await wait(30);
+  for (let i=0;i<40 && !btn.classList.contains('is-night');i++) await wait(50);
   assert.equal(doc.body.classList.contains('theme-dark'), true);
   assert.ok(btn.classList.contains('is-night'), 'دکمه باید تغییر خودکار تم را دنبال کند');
 

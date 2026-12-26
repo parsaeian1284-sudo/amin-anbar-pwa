@@ -7,7 +7,7 @@
 
 PWA فارسی/RTL برای مدیریت انبار کاشی «امین میبد»: موجودی، حواله خروجی/ورودی، بارگیری،
 گزارش روزانه، نقشهٔ جایگاه‌ها، همگام‌سازی ابری (Supabase)، حالت فقط‌خواندنی برای دوستان.
-نسخهٔ جاری: **5.18.35** (`package.json` = `window.APP_VERSION` = برچسب پاورقی).
+نسخهٔ جاری: **5.18.36** (`package.json` = `window.APP_VERSION` = برچسب پاورقی).
 
 ## نقشهٔ فایل‌ها
 
@@ -22,7 +22,7 @@ PWA فارسی/RTL برای مدیریت انبار کاشی «امین میبد
 | `scanner.js` / `assistant.js` / `logo.js` | بارکدخوان / دستیار / لوگو |
 | `lib/stock.js` / `lib/health.js` / `lib/assistant.js` | ماژول‌های خالص‌تر (تست‌پذیر در `test/`) |
 | `cloud-config.js` | url و anonKey عمومی Supabase (راز نیست؛ RLS سمَت سرور است) |
-| `sw.js` | سرویس‌ورکر — **شبکه‌اول**؛ `CACHE='amin-anbar-v5.18.35'` |
+| `sw.js` | سرویس‌ورکر — **شبکه‌اول**؛ `CACHE='amin-anbar-v5.18.36'` |
 | `manifest.json` | مانیفست PWA (RTL, fa, standalone) + ۴ شورتکات (?go=) + ۲ اسکرین‌شات در `screenshots/` |
 | `share.html` / `viewer.html` | صفحهٔ عمومی اشتراک موجودی / نمای فقط‌خواندنی (هر دو روشن/روز) |
 | `screenshots/` | دو تصویر 720×1280 پیش‌نمایش نصب PWA (شب و روز) |
