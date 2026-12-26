@@ -249,12 +249,24 @@
     ctx.lastSpeakErrorAt = now;
     toast_(msg || 'موبو: صدایم الان پخش نشد؛ پاسخ را متنی می‌بینی.');
   }
+  var SILENT_WAV_ = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+  function unlockSpeakAudio_() {
+    if (!ctx.speakOn || ctx.speakPlaying || typeof Audio === 'undefined') return;
+    try {
+      if (!ctx.speakAudio) ctx.speakAudio = new Audio();
+      if (ctx.speakUnlocked) return;
+      ctx.speakAudio.src = SILENT_WAV_;
+      ctx.speakUnlocked = true;
+      var pr = ctx.speakAudio.play();
+      if (pr && typeof pr.catch === 'function') pr.catch(function () { ctx.speakUnlocked = false; });
+    } catch (e) {}
+  }
   function stopSpeak_() {
     ctx.speakSeq = (ctx.speakSeq || 0) + 1;
+    ctx.speakPlaying = false;
     if (ctx.speakAudio) {
       try { ctx.speakAudio.pause(); } catch (e) {}
       try { ctx.speakAudio.removeAttribute('src'); } catch (e) {}
-      ctx.speakAudio = null;
     }
     if (ctx.speakAudioUrl) {
       try { URL.revokeObjectURL(ctx.speakAudioUrl); } catch (e) {}
@@ -269,16 +281,18 @@
     };
     try {
       var url = URL.createObjectURL(blob);
-      var audio = new Audio(url);
-      ctx.speakAudio = audio;
+      if (!ctx.speakAudio) ctx.speakAudio = new Audio();
+      var audio = ctx.speakAudio;
       ctx.speakAudioUrl = url;
+      ctx.speakPlaying = true;
       var cleanup = function () {
-        if (ctx.speakAudio === audio) ctx.speakAudio = null;
+        ctx.speakPlaying = false;
         if (ctx.speakAudioUrl === url) ctx.speakAudioUrl = '';
         try { URL.revokeObjectURL(url); } catch (e) {}
       };
-      audio.addEventListener('ended', cleanup);
-      audio.addEventListener('error', function () { cleanup(); fail(); });
+      audio.onended = cleanup;
+      audio.onerror = function () { cleanup(); fail(); };
+      audio.src = url;
       var playPromise = audio.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch(function () { cleanup(); fail(); });
@@ -306,16 +320,35 @@
     }, 80);
     return true;
   }
-  function offlineTtsText_(clean) {
-    return String(clean || '')
-      .replace(/MOBO/g, 'موبو')
-      .replace(/\u066C/g, '')
-      .replace(/\u066B/g, ' ممیز ')
-      .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ' ')
-      .replace(/[_#*`~|<>]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+
+  function faNumberWords(n) {
+    var ones=['صفر','یک','دو','سه','چهار','پنج','شش','هفت','هشت','نه','ده','یازده','دوازده','سیزده','چهارده','پانزده','شانزده','هفده','هجده','نوزده'];
+    var tens=['','','بیست','سی','چهل','پنجاه','شصت','هفتاد','هشتاد','نود'];
+    var hundreds=['','یکصد','دویست','سیصد','چهارصد','پانصد','ششصد','هفتصد','هشتصد','نهصد'];
+    function under1000(x){var p=[];if(x>=100){p.push(hundreds[Math.floor(x/100)]);x%=100}if(x>=20){p.push(tens[Math.floor(x/10)]);if(x%10)p.push(ones[x%10])}else if(x>0)p.push(ones[x]);return p.join(' و ')}
+    n=Math.floor(Math.abs(n)); if(n===0)return ones[0];
+    var parts=[]; var scales=[[1000000,'میلیون'],[1000,'هزار']];
+    for(var i=0;i<scales.length;i++){var q=Math.floor(n/scales[i][0]);if(q){parts.push((q===1&&scales[i][0]===1000?'یک':under1000(q))+' '+scales[i][1]);n%=scales[i][0]}}
+    if(n)parts.push(under1000(n)); return parts.join(' و ');
   }
+
+  function offlineTtsText_(clean) {
+    var text=String(clean||'')
+      .replace(/MOBO/gi,'موبو').replace(/https?:\/\/\S+/g,' ')
+      .replace(/[\u200c\u200d]/g,' ')
+      .replace(/[۰-۹]/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)})
+      .replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)})
+      .replace(/\u066C/g,'').replace(/(\d),(\d{3})/g,'$1$2')
+      .replace(/(\d+)\.(\d+)/g,function(_,a,b){return faNumberWords(+a)+' ممیز '+b.split('').map(function(d){return faNumberWords(+d)}).join(' ')})
+      .replace(/\d+/g,function(d){return d.length>7?d.split('').map(function(x){return faNumberWords(+x)}).join(' '):faNumberWords(+d)})
+      .replace(/%/g,' درصد ').replace(/\//g,' ').replace(/[-–—]/g,'، ')
+      .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu,' ')
+      .replace(/[_#*`~|<>()\[\]{}]/g,' ')
+      .replace(/([.!؟?؛:])\s*/g,'$1 ')
+      .replace(/\s+/g,' ').trim();
+    return text;
+  }
+  function offlineSentences_(text) { return text.split(/(?<=[.!؟?؛])\s+/).map(function(x){return x.trim()}).filter(Boolean); }
   function loadOfflineTts_() {
     if (ctx.offlineTts) return Promise.resolve(ctx.offlineTts);
     if (ctx.offlineTtsPromise) return ctx.offlineTtsPromise;
@@ -337,7 +370,7 @@
       var mod = parts[0];
       var wasmUrl = URL.createObjectURL(new Blob([parts[1]], { type: 'application/wasm' }));
       return mod.createEspeak({ dataUrl: dataUrl, languages: ['fa'], wasmUrl: wasmUrl, fetch: dataFetch }).then(function (espeak) {
-        return espeak.loadVoice('fa+f2').then(function () {
+        return espeak.loadVoice('fa+f1').then(function () {
           ctx.offlineTts = { espeak: espeak, encodeWav: mod.encodeWav };
           return ctx.offlineTts;
         });
@@ -362,7 +395,20 @@
     try {
       var tts = await loadOfflineTts_();
       if (seq !== ctx.speakSeq || !ctx.speakOn) return;
-      var result = tts.espeak.synthesize(offlineTtsText_(clean), { voice: 'fa+f2', rate: 160, pitch: 58 });
+      var chunks = offlineSentences_(offlineTtsText_(clean));
+      var pieces = []; var sampleRate = 22050; var peak = 0;
+      chunks.forEach(function (chunk, idx) {
+        var r = tts.espeak.synthesize(chunk, { voice: 'fa+f1', rate: 145, pitch: 52 });
+        if (!r || !r.samples || !r.samples.length) return;
+        sampleRate = r.sampleRate || sampleRate;
+        for (var i=0;i<r.samples.length;i++) peak=Math.max(peak,Math.abs(r.samples[i]));
+        pieces.push(r.samples);
+        if (idx < chunks.length-1) pieces.push(new Int16Array(Math.floor(sampleRate*0.22)));
+      });
+      var totalLen = pieces.reduce(function(a,x){return a+x.length},0);
+      var merged = new Int16Array(totalLen); var off=0; var gain = peak>0 ? Math.min(1.25, 30000/peak) : 1;
+      pieces.forEach(function(piece){ for(var i=0;i<piece.length;i++) merged[off+i]=Math.max(-32767,Math.min(32767,Math.round(piece[i]*gain))); off+=piece.length; });
+      var result = { samples: merged, sampleRate: sampleRate };
       if (seq !== ctx.speakSeq || !ctx.speakOn) return;
       if (!result || !result.samples || !result.samples.length) throw new Error('empty offline tts');
       var wav = tts.encodeWav(result.samples, result.sampleRate);
@@ -379,11 +425,17 @@
       var token = await getAuthToken_();
       if (seq !== ctx.speakSeq || !ctx.speakOn) return;
       if (!token) { fallback(); return; }
-      var res = await fetch('/api/assistant', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-        body: JSON.stringify({ kind: 'tts', text: clean.slice(0, 240) })
-      });
+      var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, 12000) : null;
+      var res;
+      try {
+        res = await fetch('/api/assistant', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({ kind: 'tts', text: clean.slice(0, 240) }),
+          signal: controller ? controller.signal : undefined
+        });
+      } finally { if (timer) clearTimeout(timer); }
       if (seq !== ctx.speakSeq || !ctx.speakOn) return;
       if (!res.ok) { fallback(); return; }
       var blob = await res.blob();
@@ -510,7 +562,7 @@
         try { localStorage.setItem('amin_mobo_speak_v1', ctx.speakOn ? '1' : '0'); } catch (e) {}
         if (!ctx.speakOn) stopSpeak_();
         syncSpeakBtn_();
-        if (ctx.speakOn) speak_('صدای موبو روشن شد عزیزم', true);
+        if (ctx.speakOn) { unlockSpeakAudio_(); speak_('صدای موبو روشن شد عزیزم', true); }
       });
       syncSpeakBtn_();
       sheet.querySelector('#aiClearBtn').addEventListener('click', function () {
@@ -2348,7 +2400,9 @@
 
   // ---- API عمومی ----
   function open() {
+    unlockSpeakAudio_();
     ensureUI_();
+    setTimeout(function () { loadOfflineTts_().catch(function () {}); }, 600);
     syncProviderUI_();
     var msgs = document.getElementById('aiMsgs');
     var firstOpen = msgs && !msgs.children.length;

@@ -310,12 +310,12 @@ test('صدای سروری MOBO: گوشی بدون صدای فارسی، سلام
   await window.AminAssistant.ask('خلاصه امروز');
   await sleep(30);
   assert.strictEqual(ttsBodies.length, 2, 'پاسخ با صدای سروری درخواست نشد');
-  assert.strictEqual(audios.length, 2);
-  assert.strictEqual(audios[0].paused, true, 'پخش قبلی هنگام پاسخ تازه قطع نشد');
-  assert.strictEqual(audios[1].played, true, 'صدای پاسخ پخش نشد');
+  // عنصر صوتی ثابت است تا اجازه پخش گوشی حفظ شود؛ پاسخ روی همان عنصر پخش می‌شود.
+  assert.strictEqual(audios.length, 1);
+  assert.strictEqual(audios[0].played, true, 'صدای پاسخ پخش نشد');
 
   doc.getElementById('aiSpeakBtn').click();
-  assert.strictEqual(audios[1].paused, true, 'دکمه صدا خاموش پخش سروری را قطع نکرد');
+  assert.strictEqual(audios[0].paused, true, 'دکمه صدا خاموش پخش سروری را قطع نکرد');
   assert.match(doc.getElementById('aiSpeakBtn').textContent, /صدا خاموش/);
 });
 

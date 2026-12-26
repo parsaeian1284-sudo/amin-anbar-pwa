@@ -32,8 +32,10 @@ test('صدای MOBO: آنلاین سرور مقدم است و آفلاین/خط�
   // موتور آفلاین تنبل و فقط هنگام نیاز بارگذاری می‌شود، با صدای فارسی
   assert.match(a, /import\(moduleUrl\)/);
   assert.match(a, /languages: \['fa'\]/);
-  assert.match(a, /loadVoice\('fa\+f2'\)/);
-  assert.match(a, /synthesize\(offlineTtsText_\(clean\), \{ voice: 'fa\+f2'/);
+  assert.match(a, /loadVoice\('fa\+f1'\)/);
+  assert.match(a, /synthesize\(chunk, \{ voice: 'fa\+f1', rate: 145, pitch: 52 \}\)/);
+  assert.match(a, /function unlockSpeakAudio_\(\)/);
+  assert.match(a, /faNumberWords/);
   // دکمه صدا و بستن پنل همهٔ مسیرها را از یک نقطه قطع می‌کنند
   assert.match(a, /if \(!ctx\.speakOn\) stopSpeak_\(\);/);
   assert.match(a, /function close\(\) \{[\s\S]*?stopSpeak_\(\);/);
@@ -87,9 +89,9 @@ test('موتور آفلاین داخل اپ واقعاً فارسی سنتز م�
       dataUrl: 'http://127.0.0.1:' + port + '/espeak-ng-data/',
       languages: ['fa']
     });
-    await espeak.loadVoice('fa+f2');
+    await espeak.loadVoice('fa+f1');
     const result = espeak.synthesize('سلام پارسا عزیزم، من اینجام. موجودی آبادیس بیست و یک متر است.', {
-      voice: 'fa+f2', rate: 160, pitch: 58
+      voice: 'fa+f1', rate: 145, pitch: 52
     });
     assert.ok(result.samples.length > result.sampleRate, 'صدای فارسی آفلاین کوتاه‌تر از یک ثانیه شد');
     const wav = mod.encodeWav(result.samples, result.sampleRate);
