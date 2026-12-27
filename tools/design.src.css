@@ -605,47 +605,47 @@ html body .mfs-pop {display:none !important}
 
 /* ---------- توکن‌های تم روز: کاغذ و لاجورد و زعفران ---------- */
 html body {
-  --ds-bg:#F7F3EA; --ds-bg-soft:#F1EBDF; --ds-surface:#FFFDF8; --ds-surface-2:#F1EBDF;
-  --ds-field:#FFFFFF; --ds-line:#E8E0CE; --ds-line-2:#DCD3C2;
-  --ds-text:#24211B; --ds-muted:#6E675A;
-  --ds-acc:#24418F; --ds-acc-strong:#1D3574; --ds-acc-soft:#EAEEF8;
-  --ds-gold:#C2912F; --ds-gold-soft:#F5E8CC; --ds-gold-ink:#8A651D;
-  --ds-ok:#15803D; --ds-ok-soft:#E4F1E8; --ds-warn:#B45309; --ds-warn-soft:#F8ECD9; --ds-danger:#B4232A; --ds-danger-soft:#F8E4E4;
+  --ds-bg:#F7F3EA; --ds-bg-soft:#F3E9D3; --ds-surface:#FFFFFF; --ds-surface-2:#F6ECD6;
+  --ds-field:#FFFFFF; --ds-line:#DFCFA8; --ds-line-2:#C9B183;
+  --ds-text:#1C1710; --ds-muted:#54452F;
+  --ds-acc:#1D44B8; --ds-acc-strong:#15327F; --ds-acc-soft:#D9E4FF;
+  --ds-gold:#D98A06; --ds-gold-soft:#FBE3B0; --ds-gold-ink:#7A4D00;
+  --ds-ok:#0B7A3E; --ds-ok-soft:#D3F2DF; --ds-warn:#A85B00; --ds-warn-soft:#FDEBC8; --ds-danger:#C81E2B; --ds-danger-soft:#FBD9DC;
   --ds-on-acc:#FFFFFF; --ds-on-gold:#2A1E08;
   --ds-head-bg:#F7F3EA; --ds-head-tx:#24211B;
-  --ds-nav-bg:#FFFDF8; --ds-nav-tx:#6E675A; --ds-nav-on:#24418F;
-  --ds-footer-bg:#EFE9DE; --ds-footer-tx:#6E675A;
-  --ds-th-bg:#F1EBDF; --ds-th-tx:#4A4437;
+  --ds-nav-bg:#FFFFFF; --ds-nav-tx:#54452F; --ds-nav-on:#1D44B8;
+  --ds-footer-bg:#F3E9D3; --ds-footer-tx:#54452F;
+  --ds-th-bg:#1D44B8; --ds-th-tx:#FFFFFF;
   --ds-ph:#5E6B88;
   --ds-btn-bg:#FFFFFF; --ds-btn-tx:#24211B;
-  --ds-track:#EFE9DC; --ds-ring:rgba(36,65,143,.35);
+  --ds-track:#EADFC6; --ds-ring:rgba(29,68,184,.45);
   --ds-card-shadow:0 1px 2px rgba(60,50,35,.05), 0 12px 28px rgba(60,50,35,.07);
   --ds-field-shadow:inset 0 1px 2px rgba(60,50,35,.05);
-  --ds-gold-grad:linear-gradient(180deg,#2C4EA6,#24418F 60%,#1D3574);
+  --ds-gold-grad:linear-gradient(180deg,#2B5BE0,#1D44B8 60%,#15327F);
   --ds-gold-grad-tx:#FFFFFF;
-  --ds-teal:#0E7C86;
+  --ds-teal:#007A87;
 }
 /* ---------- توکن‌های تم شب: مخمل و طلا ---------- */
 html body.theme-dark {
-  --ds-bg:#0B0A08; --ds-bg-soft:#14120E; --ds-surface:#14120E; --ds-surface-2:#1A1712;
-  --ds-field:#100E0A; --ds-line:#2B2419; --ds-line-2:#3D3427;
-  --ds-text:#F4EFE6; --ds-muted:#A89F8F;
-  --ds-acc:#E8D5A3; --ds-acc-strong:#C9A961; --ds-acc-soft:#211B12;
-  --ds-gold:#C9A961; --ds-gold-soft:#241D12; --ds-gold-ink:#E8D5A3;
-  --ds-ok:#7FC8A9; --ds-ok-soft:#16241C; --ds-warn:#E0B15C; --ds-warn-soft:#251D0F; --ds-danger:#E8837A; --ds-danger-soft:#2A1613;
+  --ds-bg:#0B0A08; --ds-bg-soft:#171410; --ds-surface:#1A1712; --ds-surface-2:#262019;
+  --ds-field:#100E0A; --ds-line:#4A3D28; --ds-line-2:#6B5836;
+  --ds-text:#FFF6E3; --ds-muted:#D6C7A8;
+  --ds-acc:#FFD97A; --ds-acc-strong:#F2C94C; --ds-acc-soft:#33270F;
+  --ds-gold:#F2C94C; --ds-gold-soft:#33270F; --ds-gold-ink:#FFE1A0;
+  --ds-ok:#5ED598; --ds-ok-soft:#123324; --ds-warn:#FFB84D; --ds-warn-soft:#38260D; --ds-danger:#FF8A80; --ds-danger-soft:#3D1A16;
   --ds-on-acc:#171310; --ds-on-gold:#171310;
   --ds-head-bg:#0B0A08; --ds-head-tx:#F4EFE6;
-  --ds-nav-bg:rgba(10,9,7,.97); --ds-nav-tx:#B8AE9C; --ds-nav-on:#E8D5A3;
-  --ds-footer-bg:#0B0A08; --ds-footer-tx:#A89F8F;
-  --ds-th-bg:#1A1712; --ds-th-tx:#C9BFA9;
-  --ds-ph:#8F8677;
-  --ds-btn-bg:#1A1712; --ds-btn-tx:#F4EFE6;
-  --ds-track:#241E15; --ds-ring:rgba(196,164,106,.4);
+  --ds-nav-bg:rgba(10,9,7,.97); --ds-nav-tx:#E2D5B8; --ds-nav-on:#FFD97A;
+  --ds-footer-bg:#0B0A08; --ds-footer-tx:#D6C7A8;
+  --ds-th-bg:#33270F; --ds-th-tx:#FFE1A0;
+  --ds-ph:#C4B494;
+  --ds-btn-bg:#262019; --ds-btn-tx:#F4EFE6;
+  --ds-track:#33291A; --ds-ring:rgba(242,201,76,.55);
   --ds-card-shadow:0 1px 0 rgba(255,255,255,.04), 0 14px 30px rgba(0,0,0,.45);
   --ds-field-shadow:inset 0 1px 2px rgba(0,0,0,.5);
-  --ds-gold-grad:linear-gradient(180deg,#E8D5A3,#C9A961 55%,#A5854A);
+  --ds-gold-grad:linear-gradient(180deg,#FFE9B0,#F2C94C 55%,#D98A06);
   --ds-gold-grad-tx:#171310;
-  --ds-teal:#5ECFC8;
+  --ds-teal:#3ED6C5;
 }
 /* ---------- نام‌های قدیمی — پل سازگاری با کد تزریقی JS ---------- */
 html body {
@@ -749,7 +749,7 @@ html body .wb-paper tfoot tr { background:#EEF1EE; }
 html body .wb-paper tfoot td { background:#EEF1EE; color:#000000; border-color:#E1E5E1; }
 html body .wb-paper tr[style*="FAFBF9"] td { background:#FAFBF9; }
 html body .wb-paper .lh, html body .wb-paper .lh * { color:#989898; }
-html body .wb-paper img.wm { opacity:.13; }
+html body .wb-paper img.wm { opacity:.05; }
 
 /* ---------- چیپ‌ها و نشان‌ها ---------- */
 html body .chip { background:var(--ds-surface-2); color:var(--ds-muted); border:1px solid var(--ds-line-2); }
@@ -825,8 +825,8 @@ html body.theme-dark .amin-hero-name { color:var(--ds-gold-ink); }
 html body .amin-hero-hold { color:var(--ds-muted); }
 html body .amin-hero-logo { filter:drop-shadow(0 6px 14px rgba(36,65,143,.25)); }
 html body.theme-dark .amin-hero-logo { filter:drop-shadow(0 0 18px rgba(201,169,97,.35)); }
-html body .home-mps2 { opacity:.5; }
-html body.theme-dark .home-mps2 { opacity:.35; }
+html body .home-mps2 { opacity:.06; }
+html body.theme-dark .home-mps2 { opacity:.05; }
 html body .mfs-pop { background:var(--ds-surface); border:1px solid var(--ds-line-2); box-shadow:0 24px 60px rgba(0,0,0,.35); }
 
 /* ---------- آمار و داشبورد ---------- */
@@ -1304,3 +1304,72 @@ html body .orbit2.galaxy .orbit2-item.p-c > .orbit2-live { transform:translate(-
 html body:not(.theme-dark) .orbit2.galaxy .orbit2-item.p-c > .orbit2-live { color:#FFFFFF; }
 html body.theme-dark .orbit2.galaxy .orbit2-item.p-c > .orbit2-live { color:#171310; }
 }}}
+
+/* ===== v5.18.41: رنگ‌های زنده‌تر + خوانایی همه بخش‌ها (پیش‌نمایش محلی) =====
+   پالت روز لاجورد/زعفران پررنگ و شب طلای زنده روی مخمل؛ برچسب‌های
+   فرعی و پیام خالی خوانا، کاغذ گزارش/رسید روی صفحه همیشه مشکی روی
+   سفید، زیرنویس الماس درشت‌تر، منو و دکمه‌های شناور بدون هم‌پوشانی. */
+@layer ds { @media screen {
+html body .card label, html body .lbl {font-size:13px; font-weight:700; color:var(--ds-muted);}
+html body .card small, html body .help, html body .hint, html body .settings-hint, html body .settings-group-note,
+html body .muted, html body .meta, html body .ds-msg, html body .ss-sub, html body .dash-quick small {font-size:12.5px; line-height:1.7; color:var(--ds-muted); opacity:1;}
+html body .empty {color:var(--ds-text); background:var(--ds-surface-2); border:1.5px dashed var(--ds-line-2); font-size:13.5px; font-weight:700; padding:14px; text-align:center;}
+html body .chip {color:var(--ds-text); font-weight:700;}
+html body .badge {color:var(--ds-acc-strong); font-weight:800;}
+html body.theme-dark .badge {color:var(--ds-gold-ink);}
+html body th {font-weight:800; font-size:12.5px;}
+html body td {font-size:13px;}
+/* کاغذ روی صفحه: هیچ نوشته سفیدی روی سفید نمی‌ماند (گزارش روزانه/رسید) */
+html body #dailyTableWrap, html body #dailyTableWrap p, html body #dailyTableWrap .empty,
+html body #dailyTableWrap .muted {color:#111111;}
+html body #dailyTableWrap .lh, html body #dailyTableWrap .lh *, html body .wb-paper .lh, html body .wb-paper .lh * {color:#FFFFFF;}
+html body #dailyTableWrap .dband span {color:inherit;}
+html body #dailyTableWrap th, html body #dailyTableWrap thead th, html body #dailyTableWrap th * {color:#FFFFFF;}
+html body .wb-paper, html body .wb-paper p, html body .wb-paper .empty, html body .wb-paper .muted {color:#111111;}
+html body .wb-paper th, html body .wb-paper thead th, html body .wb-paper th * {color:#FFFFFF;}
+html body .wb-paper img.wm, html body #dailyTableWrap img.wm {opacity:.05;}
+/* بارگیری روز: کرم روی کرم ممنوع */
+html body .wl-item, html body .wl-c {background:var(--ds-surface); border:1.5px solid var(--ds-line-2);}
+html body .load-bar {background:var(--ds-track); border:1px solid var(--ds-line-2); min-height:22px;}
+html body .load-bar > span.empty {background:transparent; color:var(--ds-muted); font-weight:800;}
+html body .load-bar-meta {color:var(--ds-muted); font-size:12.5px; font-weight:700;}
+/* الماس‌ها: نام و عدد زنده درشت و بدون بریدگی */
+html body .orbit2-lbl {font-size:12px; max-width:96px; white-space:normal; overflow:visible;}
+html body .orbit2-item.p-tr .orbit2-lbl, html body .orbit2-item.p-tl .orbit2-lbl,
+html body .orbit2-item.p-br .orbit2-lbl, html body .orbit2-item.p-bl .orbit2-lbl {font-size:11.5px; max-width:88px;}
+html body .orbit2-item.p-st .orbit2-lbl, html body .orbit2-item.p-sb .orbit2-lbl {font-size:10.5px; max-width:76px;}
+html body .orbit2-live {font-size:11px; max-width:104px; opacity:1; font-weight:900;}
+html body .orbit2-item.p-c .orbit2-live {font-size:12px;}
+html body:not(.theme-dark) .orbit2-live {color:var(--ds-acc-strong);}
+html body.theme-dark .orbit2-live {color:var(--ds-gold-ink);}
+html body .orbit2-item.p-c .orbit2-live {color:inherit;}
+/* عنوان بخش زیر دکمه‌های ثابت شب/روز و منو نمی‌رود */
+html body:has(.tab-content.active:not(#tab-inventory)) .main, html body:has(.tab-content.active:not(#tab-inventory)) #main {padding-top:76px;}
+/* منوی پایین: برچسب کامل، بدون بریدگی و هم‌پوشانی */
+html body .bottom-nav {gap:0; padding-inline:2px;}
+html body .bottom-nav .nav-btn {min-width:0; padding-inline:1px;}
+html body .bottom-nav .nav-lbl {font-size:11px; font-weight:700; white-space:nowrap; overflow:visible; line-height:1.3;}
+html body .bottom-nav .nav-btn.active {background:var(--ds-acc-soft); border-radius:14px;}
+/* دکمه‌های شناور روی محتوا نمی‌نشینند: فضای خالی پایین صفحه */
+html body .main, html body #main {padding-bottom:calc(168px + env(safe-area-inset-bottom,0px));}
+html body #pwaInstallBtn {bottom:calc(148px + env(safe-area-inset-bottom,0px)); inset-inline-start:16px;}
+html body .ai-fab {bottom:calc(84px + env(safe-area-inset-bottom,0px));}
+/* جدول موجودی: ستون خالی پهن حذف، «کد» بریده نمی‌شود */
+html body #invTable {min-width:780px;}
+html body #invTable th:first-child, html body #invTable td:first-child {min-width:72px; white-space:nowrap;}
+html body #invTable th:last-child, html body #invTable td:last-child {min-width:150px;}
+/* ردیف حواله: دکمه حذف داخل کارت می‌ماند */
+html body .item-row {box-sizing:border-box; max-width:100%; overflow:hidden;}
+html body .item-row .btn-danger {min-width:40px; min-height:40px; font-size:16px;}
+/* پنل همگام‌سازی: شمارش دستگاه/سرور و دکمه دریافت برجسته */
+html body #cloudCounts {display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; font-size:13px; font-weight:800;}
+html body #cloudCounts .sync-count {flex:1; min-width:130px; padding:10px; border-radius:12px; border:1.5px solid var(--ds-line-2); background:var(--ds-surface-2); color:var(--ds-text); text-align:center;}
+html body #cloudPullBtn {font-size:16px; font-weight:900; padding:14px 18px; background:var(--ds-gold-grad); color:var(--ds-gold-grad-tx); border:0; border-radius:14px;}
+html body #cloudPushBtn:disabled {opacity:.55; filter:grayscale(.4); cursor:not-allowed;}
+html body #cloudStatus {font-size:13px; font-weight:700; line-height:1.8;}
+html body .btn.btn-danger, html body .btn-danger {background:#C81E2B; color:#FFFFFF; font-weight:900;}
+html body .ai-sheet .ai-chip {background:var(--ds-acc-soft); color:var(--ds-acc-strong); border:1.5px solid var(--ds-acc); font-weight:800;}
+html body.theme-dark .ai-sheet .ai-chip {color:var(--ds-gold-ink); border-color:var(--ds-gold);}
+html body .ai-sheet .ai-send-btn {background:var(--ds-gold-grad); color:var(--ds-gold-grad-tx); font-weight:900;}
+html body .ai-sheet .ai-mic-stop {background:#C81E2B; color:#FFFFFF; font-weight:900;}
+}}

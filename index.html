@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0B0A08" />
-  <meta name="apple-mobile-web-app-title" content="انبار امین v5.18.40" />
+  <meta name="apple-mobile-web-app-title" content="انبار امین v5.18.41" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="application-name" content="انبار امین" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>انبار کاشی امین میبد · v5.18.40</title>
+  <title>انبار کاشی امین میبد · v5.18.41</title>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon-192.png" />
@@ -22,7 +22,7 @@
 /* v5.18.31 — پل تنظیمات «ظاهر بخش‌ها» با پالت واحد مخمل و طلا / کاغذ و لاجورد و زعفران.
    رنگ واقعی همهٔ اجزا از design.css (توکن‌های --ds-*) می‌آید؛ این متغیرها فقط برای
    خوانایی کدهای تزریقی و فرم تنظیمات نگه داشته شده‌اند. */
-:root { --sec-head-bg:#FFFDF8; --sec-head-tx:#8A651D; --card-bg:#FFFDF8; --card-tx:#24211B; --nav-tx:#6E675A; --nav-bg:#FFFDF8; --nav-on:#24418F; --bar-bg:#FFFDF8; --bar-tx:#24211B; --bar-on:#24418F; --load-bg:#24418F; --load-tx:#FFFFFF; --footer-tx:#6E675A; --footer-bg:#EFE9DE; --footer-size:12px; }
+:root { --sec-head-bg:#FFFDF8; --sec-head-tx:#7A4D00; --card-bg:#FFFDF8; --card-tx:#24211B; --nav-tx:#54452F; --nav-bg:#FFFFFF; --nav-on:#1D44B8; --bar-bg:#FFFDF8; --bar-tx:#24211B; --bar-on:#1D44B8; --load-bg:#1D44B8; --load-tx:#FFFFFF; --footer-tx:#6E675A; --footer-bg:#EFE9DE; --footer-size:12px; }
 body.theme-dark { --sec-head-bg:#1A1712; --sec-head-tx:#E8D5A3; --card-bg:#14120E; --card-tx:#F4EFE6; --nav-tx:#B8AE9C; --nav-bg:#0A0907; --nav-on:#E8D5A3; --bar-bg:#14120E; --bar-tx:#F4EFE6; --bar-on:#E8D5A3; --load-bg:#C9A961; --load-tx:#171310; --footer-tx:#A89F8F; --footer-bg:#0B0A08; }
 #backupStatus, .backup-banner { background: var(--bar-bg) !important; color: var(--bar-tx) !important; }
 #backupStatus h3, .backup-banner h3 { color: var(--sec-head-tx) !important; background: transparent !important; padding: 0 !important; border: 0 !important; }
@@ -51,6 +51,7 @@ body.theme-dark { --sec-head-bg:#1A1712; --sec-head-tx:#E8D5A3; --card-bg:#14120
       <input id="cloudPassword" type="password" autocomplete="current-password" placeholder="رمز عبور">
       <button id="cloudLoginBtn" type="button" onclick="cloudLogin()">ورود مدیر</button>
     </div>
+    <div id="cloudCounts" aria-live="polite"></div>
     <div class="cloud-row" id="cloudActions" style="display:none">
       <button id="cloudPullBtn" type="button" onclick="cloudPull()">دریافت از سرور</button>
       <button id="cloudPushBtn" type="button" onclick="cloudPush()">ارسال نسخه فعلی به سرور</button>
@@ -319,7 +320,7 @@ body.theme-dark { --sec-head-bg:#1A1712; --sec-head-tx:#E8D5A3; --card-bg:#14120
         <div class="table-wrap daily-table-wrap" id="dailyTableWrap"></div>
         <div class="row" style="margin-top:10px">
           <button class="btn btn-primary btn-sm" onclick="printDaily()">چاپ / ذخیره PDF</button>
-          <button class="btn btn-outline btn-sm" onclick="shareDailyPDF()">چاپ / PDF</button>
+          <button class="btn btn-outline btn-sm" onclick="shareDailyPDF()">اشتراک PDF</button>
         </div>
       </div>
     </div>
@@ -657,7 +658,7 @@ body.theme-dark { --sec-head-bg:#1A1712; --sec-head-tx:#E8D5A3; --card-bg:#14120
     </button>
     <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
       <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></span>
-      <span class="nav-lbl">تنظیم</span>
+      <span class="nav-lbl">تنظیمات</span>
     </button>
   </nav>
 
@@ -728,6 +729,7 @@ body.theme-dark { --sec-head-bg:#1A1712; --sec-head-tx:#E8D5A3; --card-bg:#14120
   }
   </script>
 
+  <script src="./lib/backup.js" defer></script>
   <script src="./lib/stock.js" defer></script>
   <script src="./lib/health.js" defer></script>
   <script src="./lib/assistant.js" defer></script>

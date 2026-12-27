@@ -10,7 +10,7 @@
       });
     }
     const STORAGE_KEY = 'amin_v4';
-    const APP_VERSION = '5.18.40';
+    const APP_VERSION = '5.18.41';
     window.APP_VERSION = APP_VERSION;
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
@@ -3289,7 +3289,7 @@
       const d = iso ? new Date(iso + 'T12:00:00') : new Date();
       return d.toLocaleDateString(calLocale(), { year: 'numeric', month: 'long', day: 'numeric' });
     }
-    function watermarkHtml() { return '<img class="wm" src="./amin-emblem.png" alt="" aria-hidden="true" style="position:absolute;top:46%;left:50%;width:60%;transform:translate(-50%,-50%);opacity:.10;pointer-events:none;z-index:0" />'; }
+    function watermarkHtml() { return '<img class="wm" src="./amin-emblem.png" alt="" aria-hidden="true" style="position:absolute;top:46%;left:50%;width:60%;transform:translate(-50%,-50%);opacity:.05;pointer-events:none;z-index:0" />'; }
     function reportHeaderHtml() {
       return '<div class="lh" style="background:' + '#000000' + ';color:#fff;border-radius:10px;padding:12px 14px;border-bottom:3px solid #7E7E7E;display:flex;align-items:center;justify-content:space-between;gap:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact">' +
         '<div style="width:24%;text-align:center"><img src="' + LOGO_DATA + '" style="height:60px;width:60px;object-fit:contain;display:block;margin:0 auto;background:transparent" /></div>' +
@@ -5296,6 +5296,29 @@
     const CLOUD_UPDATED_KEY = "amin_cloud_last_updated_at";
     let cloudClient = null;
     let cloudUser = null;
+    let cloudCounts_ = null; // شمارش نسخه سرور؛ null = هنوز خوانده نشده
+    function syncCountsOf_(st){ return (window.AminBackup ? AminBackup.counts(st) : {items:(st&&st.items||[]).length,waybills:(st&&st.waybills||[]).length,incomings:(st&&st.incomings||[]).length,total:((st&&st.items||[]).length+(st&&st.waybills||[]).length+(st&&st.incomings||[]).length)}); }
+    function renderSyncCounts_(){
+      const box=document.getElementById('cloudCounts'); if(!box) return;
+      const l=syncCountsOf_(state), c=cloudCounts_;
+      const fmt=x=>x?('کالا '+x.items+' · حواله '+x.waybills+' · ورودی '+x.incomings):'هنوز خوانده نشده';
+      box.innerHTML='<div class="sync-count">این دستگاه<br>'+fmt(l)+'</div><div class="sync-count">نسخه سرور<br>'+fmt(c)+'</div>';
+      const push=document.getElementById('cloudPushBtn');
+      if(push && cloudRole==='manager'){
+        const g=window.AminBackup?AminBackup.pushGuard(l,c):{blocked:l.total===0};
+        push.disabled=!!g.blocked;
+        push.textContent=g.blocked?'⛔ ارسال بسته است (دستگاه خالی/کم‌داده)':'ارسال نسخه فعلی به سرور';
+      }
+    }
+    async function refreshCloudCounts_(){
+      if(!cloudClient||cloudRole!=='manager'){renderSyncCounts_();return;}
+      try{
+        const {data,error}=await cloudClient.from('warehouse_private_state').select('state,updated_at').eq('warehouse_id',CLOUD_WAREHOUSE_ID).maybeSingle();
+        if(!error&&data&&data.state) cloudCounts_=syncCountsOf_(data.state);
+        else if(!error&&!data) cloudCounts_={items:0,waybills:0,incomings:0,total:0};
+      }catch(e){}
+      renderSyncCounts_();
+    }
     function cloudStatus(msg, bad=false){
       const el=document.getElementById('cloudStatus');
       if(el){el.textContent=msg;el.dataset.state=bad?'bad':(/در حال|بررسی|آماده/.test(String(msg))?'pending':'ok');el.style.color='';}
@@ -5503,8 +5526,9 @@
         document.body.classList.add('manager-authenticated');
         document.getElementById('inventoryViewer').style.display='none';
         document.getElementById('cloudPushBtn').style.display='inline-block';
-        document.getElementById('cloudPullBtn').textContent='دریافت نسخه کامل روی گوشی مدیر';
+        document.getElementById('cloudPullBtn').textContent='⬇ دریافت نسخه کامل روی گوشی مدیر';
         cloudStatus('ورود مدیر تأیید شد. ارسال موجودی برای دوستان فقط با دکمه ارسال انجام می‌شود.');
+        renderSyncCounts_(); refreshCloudCounts_();
       }else{
         cloudSetCachedRole_('viewer');
         document.body.classList.remove('manager-authenticated');
@@ -5570,22 +5594,33 @@
       renderAll();
       if(typeof refreshItemList==='function')refreshItemList();
       if(typeof loadSettingsToForm==='function')loadSettingsToForm();
+      cloudCounts_=syncCountsOf_(state); renderSyncCounts_();
       cloudStatus('دریافت موفق بود. آخرین به‌روزرسانی سرور: '+new Date(data.updated_at).toLocaleString(calLocale()));
     }
     async function cloudPush(){
       await ensureHeavyLibs();
       if(cloudRole!=='manager'){cloudStatus('فقط حساب مدیر مجاز به ارسال نسخه به سرور است.',true);return;}
       if(!cloudClient||!cloudUser){cloudStatus('ابتدا وارد حساب مدیر شو.',true);return;}
-      if(!confirm('نسخه فعلی این گوشی در سرور ذخیره می‌شود و اطلاعات قبلی سرور را جایگزین می‌کند. فقط اگر از صحت اطلاعات مطمئنی ادامه بده.'))return;
       const payload=JSON.parse(JSON.stringify(state));
       const payloadFingerprint=JSON.stringify(payload);
       cloudStatus('در حال بررسی وضعیت سرور...');
       let existing, readError;
       try {
         ({data:existing,error:readError}=await cloudClient.from('warehouse_private_state')
-          .select('warehouse_id,updated_at').eq('warehouse_id',CLOUD_WAREHOUSE_ID).maybeSingle());
+          .select('warehouse_id,updated_at,state').eq('warehouse_id',CLOUD_WAREHOUSE_ID).maybeSingle());
       } catch(e) { cloudStatus('بررسی وضعیت سرور ناموفق: '+(e && e.message || 'خطای اتصال'),true); return false; }
       if(readError){cloudStatus('بررسی وضعیت سرور ناموفق: '+readError.message,true);return false;}
+      // نگهبان ایمنی: دستگاه خالی/کم‌داده هرگز نسخه کامل سرور را پاک نمی‌کند
+      const serverCounts_=existing&&existing.state?syncCountsOf_(existing.state):(existing?cloudCounts_:{items:0,waybills:0,incomings:0,total:0});
+      if(serverCounts_) cloudCounts_=serverCounts_;
+      const guard_=window.AminBackup?AminBackup.pushGuard(syncCountsOf_(payload),serverCounts_):{blocked:syncCountsOf_(payload).total===0};
+      renderSyncCounts_();
+      if(guard_.blocked){
+        cloudStatus('⛔ ارسال بسته است: این دستگاه '+(guard_.reason==='empty'?'خالی است':'از نصف نسخه سرور کم‌داده‌تر است')+' و ارسال، نسخه کامل سرور را پاک می‌کند. اول «⬇ دریافت نسخه کامل روی گوشی مدیر» را بزن.',true);
+        return false;
+      }
+      const lc_=syncCountsOf_(payload), sc_=serverCounts_;
+      if(!confirm('نسخه فعلی این گوشی (کالا '+lc_.items+'، حواله '+lc_.waybills+') در سرور ذخیره می‌شود و نسخه سرور'+(sc_?' (کالا '+sc_.items+'، حواله '+sc_.waybills+')':'')+' را جایگزین می‌کند. فقط اگر از صحت اطلاعات مطمئنی ادامه بده.'))return;
       const lastKnown=localStorage.getItem(CLOUD_UPDATED_KEY)||'';
       if(existing && existing.updated_at && lastKnown && String(existing.updated_at) > lastKnown){
         const when=new Date(existing.updated_at).toLocaleString(calLocale());
@@ -5633,6 +5668,7 @@
         localStorage.setItem('lastServerSendAt', String(Date.now()));
         localStorage.setItem(CLOUD_UPDATED_KEY, nowIso);
       }catch(e){}
+      cloudCounts_=syncCountsOf_(payload); renderSyncCounts_();
       cloudStatus('موجودی کالاها برای دوستان منتشر شد؛ نسخه کامل و خصوصی مدیر نیز ذخیره شد. دوستان فقط موجودی را می‌بینند.');
     }
     async function cloudLogout(){
