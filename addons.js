@@ -3808,3 +3808,162 @@ window.unitToCartons_ = unitToCartons_;
   });
   window.__aminGalaxyLiveNumbers = liveNumbers;
 })();
+
+/* --- v5.18.40: الماس‌های شیشه‌ای مایع + حباب انتخاب liquid glass ---
+   لمس الماس آن را مثل قطره فشرده می‌کند، کشیدن ملایم آن را در جهت
+   کشش می‌کشد و رهاکردن با برگشت فنری به جایش برمی‌گرداند؛ ضربه
+   معمولی مثل قبل بخش را باز می‌کند و کشیدن واقعی کلیک را لغو می‌کند.
+   حباب انتخاب فیلترها/واحد حواله بین گزینه‌ها سر می‌خورد و می‌چسبد.
+   داده و ثبت هیچ تغییری نمی‌کند. */
+(function () {
+  'use strict';
+  function reducedMotion() {
+    return !!(window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  /* --- لمس و کشیدن الماس‌ها --- */
+  var drag = null;
+  var suppressClickUntil = 0;
+  function clearDragVars(el) {
+    el.style.removeProperty('--drag-x');
+    el.style.removeProperty('--drag-y');
+    el.style.removeProperty('--liquid-sx');
+    el.style.removeProperty('--liquid-sy');
+  }
+  function springBack(el) {
+    el.classList.remove('liquid-press', 'liquid-drag');
+    clearDragVars(el);
+    if (reducedMotion()) return;
+    el.classList.remove('liquid-spring');
+    void el.offsetWidth;
+    el.classList.add('liquid-spring');
+    setTimeout(function () { el.classList.remove('liquid-spring'); }, 620);
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var el = e.target && e.target.closest && e.target.closest('.orbit2.galaxy .orbit2-item');
+    if (!el) return;
+    drag = { el: el, x: e.clientX, y: e.clientY, moved: 0 };
+    el.classList.remove('liquid-spring');
+    el.classList.add('liquid-press');
+  }, { passive: true });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    var dist = Math.hypot(dx, dy);
+    drag.moved = Math.max(drag.moved, dist);
+    if (dist < 7 || reducedMotion()) return;
+    var el = drag.el;
+    el.classList.remove('liquid-press');
+    el.classList.add('liquid-drag');
+    var clamp = function (v) { return Math.max(-16, Math.min(16, v * 0.45)); };
+    el.style.setProperty('--drag-x', clamp(dx) + 'px');
+    el.style.setProperty('--drag-y', clamp(dy) + 'px');
+    var stretch = Math.min(0.14, dist / 420);
+    var horizontal = Math.abs(dx) >= Math.abs(dy);
+    el.style.setProperty('--liquid-sx', String(horizontal ? 1 + stretch : 1 - stretch * 0.5));
+    el.style.setProperty('--liquid-sy', String(horizontal ? 1 - stretch * 0.5 : 1 + stretch));
+  }, { passive: true });
+  function endDrag() {
+    if (!drag) return;
+    var el = drag.el;
+    if (drag.moved > 18) suppressClickUntil = Date.now() + 350;
+    drag = null;
+    springBack(el);
+  }
+  document.addEventListener('pointerup', endDrag, { passive: true });
+  document.addEventListener('pointercancel', endDrag, { passive: true });
+  document.addEventListener('click', function (e) {
+    if (Date.now() < suppressClickUntil &&
+        e.target && e.target.closest && e.target.closest('.orbit2-item')) {
+      e.preventDefault();
+      e.stopPropagation();
+      suppressClickUntil = 0;
+    }
+  }, true);
+
+  /* --- حباب انتخاب سرخورنده --- */
+  var GROUP_SELECTOR = '.filter-chips, .wb-units';
+  var OPTION_SELECTOR = ':scope > .chip.active, :scope > .chip.on, ' +
+    ':scope > .wb-unit-chip.active, :scope > .wb-unit-chip.on';
+  var scheduled = false;
+  function ensureBubble(group) {
+    if (!group.classList.contains('liquid-select')) group.classList.add('liquid-select');
+    var bubble = group.querySelector(':scope > .liquid-selection');
+    if (!bubble) {
+      bubble = document.createElement('span');
+      bubble.className = 'liquid-selection';
+      bubble.setAttribute('aria-hidden', 'true');
+      group.insertBefore(bubble, group.firstChild);
+    }
+    return bubble;
+  }
+  function moveBubble(group, animate) {
+    if (!group || !group.querySelector) return;
+    var bubble = ensureBubble(group);
+    var active = group.querySelector(OPTION_SELECTOR);
+    if (!active || !active.offsetWidth || !active.offsetHeight) {
+      bubble.classList.remove('is-visible');
+      return;
+    }
+    var x = active.offsetLeft, y = active.offsetTop;
+    var prevX = parseFloat(bubble.dataset.x), prevY = parseFloat(bubble.dataset.y);
+    var hasPrev = isFinite(prevX) && isFinite(prevY) && bubble.classList.contains('is-visible');
+    var distance = hasPrev ? Math.hypot(x - prevX, y - prevY) : 0;
+    bubble.style.width = active.offsetWidth + 'px';
+    bubble.style.height = active.offsetHeight + 'px';
+    bubble.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    bubble.dataset.x = String(x);
+    bubble.dataset.y = String(y);
+    bubble.classList.add('is-visible');
+    if (animate && hasPrev && distance > 2 && !reducedMotion() && bubble.animate) {
+      var stretch = Math.min(.22, distance / 520);
+      var midX = prevX + (x - prevX) * .58, midY = prevY + (y - prevY) * .58;
+      var horizontal = Math.abs(x - prevX) >= Math.abs(y - prevY);
+      var sx = horizontal ? 1 + stretch : 1 - stretch * .45;
+      var sy = horizontal ? 1 - stretch * .45 : 1 + stretch;
+      bubble.animate([
+        { transform: 'translate(' + prevX + 'px,' + prevY + 'px) scale(1,1)' },
+        { transform: 'translate(' + midX + 'px,' + midY + 'px) scale(' + sx + ',' + sy + ')', offset: .55 },
+        { transform: 'translate(' + x + 'px,' + y + 'px) scale(1.035,.96)', offset: .82 },
+        { transform: 'translate(' + x + 'px,' + y + 'px) scale(1,1)' }
+      ], { duration: 430, easing: 'cubic-bezier(.2,.9,.25,1)' });
+    }
+  }
+  function refreshAll(animate) {
+    document.querySelectorAll(GROUP_SELECTOR).forEach(function (group) {
+      moveBubble(group, !!animate);
+    });
+  }
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    setTimeout(function () { scheduled = false; refreshAll(false); }, 16);
+  }
+  document.addEventListener('click', function (e) {
+    var option = e.target && e.target.closest &&
+      e.target.closest('.filter-chips > .chip, .wb-units > .wb-unit-chip');
+    if (!option) return;
+    var group = option.parentElement;
+    setTimeout(function () { moveBubble(group, true); }, 0);
+  });
+  window.addEventListener('resize', schedule, { passive: true });
+  window.addEventListener('orientationchange', schedule, { passive: true });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+  function init() {
+    refreshAll(false);
+    setTimeout(schedule, 250);
+    if (typeof MutationObserver === 'function' && document.body) {
+      new MutationObserver(schedule).observe(document.body, {
+        childList: true, subtree: true,
+        attributes: true, attributeFilter: ['class']
+      });
+    }
+  }
+  window.__aminLiquidSelectionRefresh = refreshAll;
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+  } else {
+    init();
+  }
+})();
