@@ -84,13 +84,15 @@ test('api/assistant: GET وضعیت کلیدها را بدون افشای خود
   const res = makeRes();
   await h({ method: 'GET', headers: { authorization: 'Bearer ok-tok' } }, res);
   assert.strictEqual(res.statusCode, 200);
-  assert.deepStrictEqual(res.json, {
-    ok: true,
-    providers: { gemini: true, groq: false },
-    vision: true,
-    tts: true,
-    primary: 'gemini'
-  });
+  assert.strictEqual(res.json.ok, true);
+  assert.deepStrictEqual(res.json.providers, { gemini: true, groq: false, cloudflare: false, openrouter: false });
+  assert.strictEqual(res.json.ocr.openrouterEnabled, false);
+  assert.strictEqual(res.json.vision, true);
+  assert.strictEqual(res.json.tts, true);
+  assert.strictEqual(res.json.primary, 'gemini');
+  assert.strictEqual(res.json.ocr.primary, 'gemini');
+  assert.strictEqual(res.json.ocr.cloudflareDailyLimit, 10);
+  assert.strictEqual(res.json.ocr.cloudflareRemainingToday, 10);
   assert.ok(!JSON.stringify(res.json).includes('SUPER_SECRET'));
 });
 
@@ -440,4 +442,210 @@ test('api/assistant: صدا اگر سهمیه Gemini تمام شود به Eleven
   assert.ok(calls.some((u) => u.includes('api.elevenlabs.io')));
   assert.ok(calls.some((u) => u.includes('tts.speech.microsoft.com')));
   assert.ok(!calls.some((u) => u.includes('api.openai.com')), 'نباید به OpenAI برسد');
+});
+
+test('OCR حواله کاغذی: Gemini اول است و در موفقیت کلادفلر اصلاً صدا زده نمی‌شود', async () => {
+  const sb = makeSupabaseMock('manager');
+  const calls = [];
+  const h = api.createHandler({
+    env: {
+      GEMINI_API_KEY: 'g-key', GEMINI_MODEL: 'gemini-vision-ok',
+      CLOUDFLARE_ACCOUNT_ID: 'acct123456', CLOUDFLARE_API_TOKEN: 'cf-token'
+    },
+    fetchImpl: async (url, init) => {
+      const m = sb(url); if (m) return m;
+      calls.push(String(url));
+      if (url.includes('api.cloudflare.com')) throw new Error('کلادفلر نباید صدا زده شود');
+      return jsonRes(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({
+        no: '7335', customer: 'همکار', destination: 'یزد', dateShamsi: '1405/10/06',
+        lines: [{ name: 'پرادو', code: '201', qty: 5, unit: 'carton', query: '201 پرادو' }]
+      }) }] } }] });
+    }
+  });
+  const res = makeRes();
+  await h({ method: 'POST', headers: { authorization: 'Bearer ok-tok' },
+    body: { kind: 'image', direction: 'outgoing', mimeType: 'image/jpeg', imageBase64: Buffer.from('jpg').toString('base64') } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.json.provider, 'gemini');
+  assert.strictEqual(res.json.failover, false);
+  assert.strictEqual(res.json.data.fields.city, 'یزد');
+  assert.strictEqual(res.json.data.lines[0].name, 'پرادو');
+  assert.strictEqual(res.json.data.lines[0].code, '201');
+  assert.strictEqual(res.json.ocrCap.remainingToday, 10, 'سقف کلادفلر نباید کم شود');
+  assert.ok(!calls.some(u => u.includes('api.cloudflare.com')));
+});
+
+test('OCR حواله ورودی: خطای Gemini به Moondream می‌رود و سقف روزانه کم می‌شود', async () => {
+  const sb = makeSupabaseMock('manager');
+  const calls = [];
+  const h = api.createHandler({
+    env: {
+      GEMINI_API_KEY: 'g-key', GEMINI_MODEL: 'gemini-vision-ok',
+      CLOUDFLARE_ACCOUNT_ID: 'acct123456', CLOUDFLARE_API_TOKEN: 'cf-secret-token'
+    },
+    fetchImpl: async (url, init) => {
+      const m = sb(url); if (m) return m;
+      calls.push({ url: String(url), init });
+      if (url.includes('generativelanguage.googleapis.com')) return jsonRes(429, { error: 'quota' });
+      if (url.includes('api.cloudflare.com')) {
+        assert.ok(url.includes('/ai/run/@cf/moondream/moondream3.1-9B-A2B'), url);
+        assert.ok(!url.includes('cf-secret-token'), 'توکن نباید در URL باشد');
+        assert.strictEqual(init.headers.Authorization, 'Bearer cf-secret-token');
+        const body = JSON.parse(init.body);
+        assert.strictEqual(body.task, 'query');
+        assert.strictEqual(body.reasoning, false);
+        assert.ok(body.image.startsWith('data:image/jpeg;base64,'));
+        assert.match(body.question, /ورودی/);
+        return jsonRes(200, { success: true, result: { answer: JSON.stringify({
+          no: 'IN-9', supplier: 'کاشی امین', dateShamsi: '1405/10/06',
+          lines: [{ name: 'آبادیس', code: 'AM1', qty: 12, unit: 'carton' }]
+        }) } });
+      }
+      return jsonRes(500, {});
+    }
+  });
+  const res = makeRes();
+  await h({ method: 'POST', headers: { authorization: 'Bearer ok-tok' },
+    body: { kind: 'image', direction: 'incoming', mimeType: 'image/jpeg', imageBase64: Buffer.from('jpg').toString('base64') } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.json.provider, 'cloudflare');
+  assert.strictEqual(res.json.failover, true);
+  assert.strictEqual(res.json.data.direction, 'incoming');
+  assert.strictEqual(res.json.data.fields.supplier, 'کاشی امین');
+  assert.strictEqual(res.json.ocrCap.usedToday, 1);
+  assert.strictEqual(res.json.ocrCap.remainingToday, 9);
+});
+
+test('OCR کلادفلر: سقف روزانه سخت حداکثر ۱۰ است و بعد از تمام‌شدن صدا زده نمی‌شود', async () => {
+  assert.strictEqual(api._internals.cloudflareOcrDailyLimit({}), 10);
+  assert.strictEqual(api._internals.cloudflareOcrDailyLimit({ CLOUDFLARE_OCR_DAILY_LIMIT: '3' }), 3);
+  assert.strictEqual(api._internals.cloudflareOcrDailyLimit({ CLOUDFLARE_OCR_DAILY_LIMIT: '999' }), 10);
+  assert.strictEqual(api._internals.cloudflareOcrDailyLimit({ CLOUDFLARE_OCR_DAILY_LIMIT: '0' }), 0);
+
+  const sb = makeSupabaseMock('manager');
+  let cfCalls = 0;
+  const h = api.createHandler({
+    env: {
+      CLOUDFLARE_ACCOUNT_ID: 'acct123456', CLOUDFLARE_API_TOKEN: 'cf-token',
+      CLOUDFLARE_OCR_DAILY_LIMIT: '2'
+    },
+    fetchImpl: async (url) => {
+      const m = sb(url); if (m) return m;
+      if (url.includes('api.cloudflare.com')) {
+        cfCalls++;
+        return jsonRes(200, { result: { answer: '{"no":"1","lines":[]}' } });
+      }
+      return jsonRes(500, {});
+    }
+  });
+  const req = () => ({ method: 'POST', headers: { authorization: 'Bearer ok-tok' },
+    body: { kind: 'image', direction: 'outgoing', mimeType: 'image/png', imageBase64: Buffer.from('png').toString('base64') } });
+  for (let i = 0; i < 2; i++) {
+    const r = makeRes(); await h(req(), r);
+    assert.strictEqual(r.statusCode, 200);
+    assert.strictEqual(r.json.ocrCap.remainingToday, 1 - i);
+  }
+  const blocked = makeRes(); await h(req(), blocked);
+  assert.strictEqual(blocked.statusCode, 503);
+  assert.strictEqual(blocked.json.ocrCap.remainingToday, 0);
+  assert.match(blocked.json.error, /کاشی‌چین/);
+  assert.strictEqual(cfCalls, 2, 'بعد از سقف نباید تماس تازه‌ای با کلادفلر گرفته شود');
+});
+
+test('OCR بدون هیچ کلیدی 503 تمیز و با سقف نمایشی برمی‌گردد', async () => {
+  const sb = makeSupabaseMock('manager');
+  const h = api.createHandler({ env: {}, fetchImpl: async (u) => sb(u) });
+  const res = makeRes();
+  await h({ method: 'POST', headers: { authorization: 'Bearer ok-tok' },
+    body: { kind: 'image', mimeType: 'image/jpeg', imageBase64: 'AAAA' } }, res);
+  assert.strictEqual(res.statusCode, 503);
+  assert.strictEqual(res.json.notConfigured, true);
+  assert.strictEqual(res.json.ocrCap.limit, 10);
+});
+
+test('OCR OpenRouter: با کلید ولی بدون فعال‌سازی صریح خاموش است و صدا زده نمی‌شود', async () => {
+  const sb = makeSupabaseMock('manager');
+  const calls = [];
+  const h = api.createHandler({
+    env: {
+      GEMINI_API_KEY: 'g-key', GEMINI_MODEL: 'gemini-vision-ok',
+      OPENROUTER_API_KEY: 'or-secret',
+      CLOUDFLARE_ACCOUNT_ID: 'acct123456', CLOUDFLARE_API_TOKEN: 'cf-token'
+    },
+    fetchImpl: async (url) => {
+      const m = sb(url); if (m) return m;
+      calls.push(String(url));
+      if (url.includes('openrouter.ai')) throw new Error('OpenRouter خاموش نباید صدا زده شود');
+      if (url.includes('generativelanguage.googleapis.com')) return jsonRes(429, { error: 'quota' });
+      return jsonRes(200, { result: { answer: '{"no":"55","lines":[]}' } });
+    }
+  });
+  const res = makeRes();
+  await h({ method: 'POST', headers: { authorization: 'Bearer ok-tok' },
+    body: { kind: 'image', mimeType: 'image/jpeg', imageBase64: Buffer.from('jpg').toString('base64') } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.json.provider, 'cloudflare');
+  assert.strictEqual(res.json.ocrLimits.openrouter.enabled, false);
+  assert.ok(!calls.some(u => u.includes('openrouter.ai')));
+});
+
+test('OCR OpenRouter فعال: دوم است، مدل رایگان پیش‌فرض، و کلادفلر مصرف نمی‌شود', async () => {
+  const sb = makeSupabaseMock('manager');
+  const calls = [];
+  const h = api.createHandler({
+    env: {
+      GEMINI_API_KEY: 'g-key', GEMINI_MODEL: 'gemini-vision-ok',
+      OPENROUTER_API_KEY: 'or-secret', OPENROUTER_OCR_ENABLED: '1',
+      CLOUDFLARE_ACCOUNT_ID: 'acct123456', CLOUDFLARE_API_TOKEN: 'cf-token'
+    },
+    fetchImpl: async (url, init) => {
+      const m = sb(url); if (m) return m;
+      calls.push(String(url));
+      if (url.includes('generativelanguage.googleapis.com')) return jsonRes(503, { error: 'down' });
+      if (url.includes('api.cloudflare.com')) throw new Error('کلادفلر نباید مصرف شود');
+      if (url.includes('openrouter.ai')) {
+        assert.strictEqual(url, 'https://openrouter.ai/api/v1/chat/completions');
+        assert.strictEqual(init.headers.Authorization, 'Bearer or-secret');
+        const body = JSON.parse(init.body);
+        assert.strictEqual(body.model, 'nvidia/nemotron-3.5-super-vl:free');
+        assert.strictEqual(body.messages[0].content[1].type, 'image_url');
+        assert.ok(body.messages[0].content[1].image_url.url.startsWith('data:image/jpeg;base64,'));
+        return jsonRes(200, { choices: [{ message: { content: JSON.stringify({
+          no: '88', customer: 'رضایی', city: 'یزد',
+          lines: [{ name: 'آبادیس', code: 'AM1', qty: 3, unit: 'carton' }]
+        }) } }] });
+      }
+      return jsonRes(500, {});
+    }
+  });
+  const res = makeRes();
+  await h({ method: 'POST', headers: { authorization: 'Bearer ok-tok' },
+    body: { kind: 'image', direction: 'outgoing', mimeType: 'image/jpeg', imageBase64: Buffer.from('jpg').toString('base64') } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.json.provider, 'openrouter');
+  assert.strictEqual(res.json.failover, true);
+  assert.strictEqual(res.json.ocrCap.remainingToday, 10, 'سقف کلادفلر دست‌نخورده بماند');
+  assert.strictEqual(res.json.ocrLimits.openrouter.remainingToday, 49);
+  assert.ok(!calls.some(u => u.includes('api.cloudflare.com')));
+});
+
+test('OCR OpenRouter: مدل قابل تنظیم و حدود ۲۰/دقیقه و ۵۰/روز ثابت‌اند', async () => {
+  assert.strictEqual(api._internals.OPENROUTER_OCR_MINUTE_LIMIT, 20);
+  assert.strictEqual(api._internals.OPENROUTER_OCR_DAILY_LIMIT, 50);
+  assert.strictEqual(api._internals.OPENROUTER_OCR_MODEL_DEFAULT, 'nvidia/nemotron-3.5-super-vl:free');
+  const sb = makeSupabaseMock('manager');
+  let seenModel = '';
+  const h = api.createHandler({
+    env: { OPENROUTER_API_KEY: 'or-key', OPENROUTER_OCR_ENABLED: '1', OPENROUTER_VISION_MODEL: 'custom/vision:free' },
+    fetchImpl: async (url, init) => {
+      const m = sb(url); if (m) return m;
+      seenModel = JSON.parse(init.body).model;
+      return jsonRes(200, { choices: [{ message: { content: '{"no":"9","lines":[]}' } }] });
+    }
+  });
+  const res = makeRes();
+  await h({ method: 'POST', headers: { authorization: 'Bearer ok-tok' },
+    body: { kind: 'image', mimeType: 'image/png', imageBase64: Buffer.from('png').toString('base64') } }, res);
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(seenModel, 'custom/vision:free');
 });

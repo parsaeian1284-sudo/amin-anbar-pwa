@@ -3614,6 +3614,8 @@ window.unitToCartons_ = unitToCartons_;
     // هر کارتی که متنش «کار امروز» یا «پشتیبان» دارد و بیرون از لوزی‌هاست، پنهان شود
     if (main) [...main.querySelectorAll('.card, .banner, [class*="banner"]')].forEach(function (c) {
       if (c.closest('.orbit2') || c.closest('.amin-hero') || c.closest('#tab-settings') || c.closest('.app-footer')) return;
+      // کارت فرم حواله متن «پشتیبان کلادفلر» دارد؛ هرگز نباید به‌خاطر آن پنهان شود
+      if (c.querySelector('.ocr-waybill')) { c.style.removeProperty('display'); return; }
       if (/کار امروز|پشتیبان|وضعیت پشتیبان|شب یلدا/.test(c.textContent) && c.children.length < 40) c.style.setProperty('display', 'none', 'important');
     });
   }

@@ -1315,3 +1315,21 @@ html body .ds-grid .ds-cell .v, html body .ds-grid .ds-cell:first-child .v{font-
 html body .ds-grid .ds-cell .l, html body .ds-grid .ds-cell:first-child .l{font-size:11px;margin-top:2px}
 html body .ds-msg{margin-top:8px;padding:8px 12px;font-size:13px;line-height:1.5}
 html body .ds-tool{width:32px;height:32px}
+
+/* عکس حواله کاغذی (OCR): ساختار؛ رنگ‌ها در tools/design.src.css */
+.ocr-waybill{border-radius:14px;padding:12px;margin:0 0 12px}
+.ocr-waybill-head{display:flex;flex-direction:column;gap:3px;margin-bottom:9px}
+.ocr-waybill-head strong{font-size:15px}
+.ocr-waybill-head span,.ocr-waybill-note{font-size:12.5px;line-height:1.8}
+.ocr-waybill-acts{display:flex;gap:8px;flex-wrap:wrap}
+.ocr-waybill-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;flex:1 1 140px;cursor:pointer;text-align:center}
+.ocr-waybill-input{display:none}
+.ocr-waybill-note{margin:8px 0 0}
+.ocr-cap{font-size:12px;line-height:1.8;margin:5px 0 0;font-weight:700}
+.ocr-privacy{font-size:12px;line-height:1.8;margin:5px 0 0;font-weight:700}
+.ocr-summary{scroll-margin-top:96px;border-radius:11px;padding:10px 11px;margin-top:10px;font-size:13px;line-height:1.8}
+.ocr-summary[hidden]{display:none}
+.ocr-summary-title{font-weight:900;margin-bottom:4px}
+.ocr-summary ul{margin:4px 0;padding-right:18px}
+.ocr-filled{outline:2px solid currentColor;outline-offset:1px}
+@media print{.ocr-waybill{display:none!important}}

@@ -36,7 +36,8 @@
     micErrorCount: 0,
     micLastFinal: '',
     micLastFinalAt: 0,
-    dictation: null,        // { kind:'waybill'|'incoming', notes:[], pendingQuery:'', pendingQty:null }
+    dictation: null,
+    ocrHighlight: false,        // { kind:'waybill'|'incoming', notes:[], pendingQuery:'', pendingQty:null }
     wbLocationAsk: null,    // بعد از «تمام شد»: صف ردیف‌هایی که طرحشان در چند جایگاه موجود است
     speakDone: null,
     speakOn: (function(){ try { return localStorage.getItem('amin_mobo_speak_v1') !== '0'; } catch(e){ return true; } })(),
@@ -510,6 +511,7 @@
 
   // ---- ساخت DOM دستیار ----
   function ensureUI_() {
+    ensureOcrFormInputs_();
     if (ctx.initialized && document.getElementById('aiFab') && document.getElementById('aiSheet')) return;
     ctx.initialized = true;
 
@@ -680,8 +682,8 @@
     return ctx.provider;
   }
 
-  async function refreshServerStatus_() {
-    if (ctx.statusChecked) return ctx.serverStatus;
+  async function refreshServerStatus_(force) {
+    if (ctx.statusChecked && !force) return ctx.serverStatus;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
     if (typeof fetch !== 'function') return null;
     var token = await getAuthToken_();
@@ -699,9 +701,11 @@
           gemini: Boolean(j.providers.gemini),
           groq: Boolean(j.providers.groq),
           vision: Boolean(j.vision),
+          ocr: j.ocr || null,
           primary: j.primary || 'gemini'
         };
         syncProviderUI_();
+        if (ctx.serverStatus.ocr) updateOcrCapUI_(ctx.serverStatus.ocr);
         return ctx.serverStatus;
       }
     } catch (e) {}
@@ -763,7 +767,8 @@
       '<ul class="ai-help-list">' +
         '<li><b>استعلام کالا:</b> «آبادیس درجه ' + esc_(exNum) + ' چقدره؟» یا کد/سایز کالا</li>' +
         '<li><b>حواله خروجی:</b> «حواله خروجی جدید بیار» بعد «شماره حواله ' + esc_(exNo) + '»، «مشتری رضایی»، «شهر یزد»، «' + esc_(exQty) + ' کارتن آبادیس درجه ' + esc_(exNum) + '»، آخرش «تمام شد»</li>' +
-        '<li><b>حواله ورودی:</b> «حواله ورودی جدید بیار» بعد شماره رسید، شرکت، راننده و کالاها را قسمت‌قسمت بگو و «تمام شد»</li>' +
+         '<li><b>حواله ورودی:</b> «حواله ورودی جدید بیار» بعد شماره رسید، شرکت، راننده و کالاها را قسمت‌قسمت بگو و «تمام شد»</li>' +
+        '<li><b>عکس حواله کاغذی:</b> دکمهٔ 📷 داخل فرم خروجی یا ورودی؛ عکس بگیر یا از گالری انتخاب کن تا فرم پر و روشن شود، بعد خودت چک و ثبت کن</li>' +
         '<li><b>بارگیری:</b> «بارگیری مانده» یا «بارگیری حواله ' + esc_(exNo) + '»</li>' +
         '<li><b>جستجو:</b> «حواله رضایی» یا «حواله ورودی امین»</li>' +
         '<li><b>همه قسمت‌ها:</b> «برو به صندوق»، «دفترچه تلفن»، «نقشه انبار»، «تنظیمات» یا «اسکنر رو باز کن»</li>' +
@@ -1068,7 +1073,7 @@
     };
   }
 
-  function wbStatusCardHtml_(title, showSubmit) {
+  function wbStatusCardHtml_(title, showSubmit, hideSubmit) {
     var st = readWbFormStatus_();
     var filledHtml = st.filled.length
       ? st.filled.map(function (d) { return '<span class="ai-kv"><b>' + esc_(d.label.replace(' *', '')) + ':</b> ' + esc_(d.val) + '</span>'; }).join('')
@@ -1125,7 +1130,7 @@
         warnHtml +
         '<div class="ai-acts">' +
           '<button type="button" class="ai-btn" data-action="wb-goto-form">مشاهده فرم</button>' +
-          (canSubmit ? '<button type="button" class="ai-btn ai-btn-primary" data-action="wb-confirm-save">تأیید و ثبت حواله</button>' : '') +
+          (!hideSubmit && canSubmit ? '<button type="button" class="ai-btn ai-btn-primary" data-action="wb-confirm-save">تأیید و ثبت حواله</button>' : '') +
           (!showSubmit && st.empty.length ? '<button type="button" class="ai-btn ai-btn-gold" data-action="wb-dictate">ادامه با دیکتهٔ ساکت</button>' : '') +
           '<button type="button" class="ai-btn" data-action="wb-clear-form">پاک کردن فرم</button>' +
         '</div>' +
@@ -1137,6 +1142,7 @@
     if (!el || !el.classList) return;
     try {
       el.classList.add('ai-dict-filled');
+      if (ctx.ocrHighlight) el.classList.add('ocr-filled');
       setTimeout(function () { try { el.classList.remove('ai-dict-filled'); } catch (e) {} }, 1400);
       var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
       if (r && (r.bottom < 0 || r.top > window.innerHeight) && el.scrollIntoView) {
@@ -1440,7 +1446,7 @@
     }
   }
 
-  function addItemToIncForm_(item, qty, unit, rawQuery) {
+  function addItemToIncForm_(item, qty, unit, rawQuery, lineData) {
     var box = document.getElementById('inItems');
     if (!box) return { ok: false, error: 'فرم حواله ورودی در دسترس نیست' };
     var rows = Array.from(box.querySelectorAll('.item-row'));
@@ -1478,9 +1484,17 @@
       set('.in-description', item.brand || item.description || '');
     } else {
       var q = String(rawQuery || '').trim();
-      var codeLike = /^[A-Za-z0-9\-_/]+$/.test(Core.toEnDigits(q));
-      var target = row.querySelector(codeLike ? '.in-new-code' : '.in-new-name');
-      if (target) setFieldValue_(target, q);
+      var codeEl = row.querySelector('.in-new-code');
+      var nameEl = row.querySelector('.in-new-name');
+      if (lineData && (lineData.code || lineData.name)) {
+        if (codeEl && lineData.code) setFieldValue_(codeEl, lineData.code);
+        if (nameEl && lineData.name) setFieldValue_(nameEl, lineData.name);
+        if (!lineData.name && nameEl && q && q !== lineData.code) setFieldValue_(nameEl, q);
+      } else {
+        var codeLike = /^[A-Za-z0-9\-_/]+$/.test(Core.toEnDigits(q));
+        var target = row.querySelector(codeLike ? '.in-new-code' : '.in-new-name');
+        if (target) setFieldValue_(target, q);
+      }
     }
     var cEl = row.querySelector('.in-cartons');
     if (cEl) setFieldValue_(cEl, String(cartons));
@@ -1494,7 +1508,7 @@
     (lines || []).forEach(function (ln) {
       var found = Core.findItems(st.items || [], ln.query, { includeArchived: false });
       if (!found.matches.length) {
-        var r0 = addItemToIncForm_(null, ln.qty, ln.unit, ln.query);
+        var r0 = addItemToIncForm_(null, ln.qty, ln.unit, ln.query, ln);
         notes.push(r0.ok
           ? 'کالای «' + ln.query + '» در موجودی پیدا نشد؛ به‌عنوان کالای تازه در فرم گذاشته شد و متراژ هر کارتنش خالی است.'
           : 'کالای «' + ln.query + '» اضافه نشد: ' + r0.error);
@@ -1505,7 +1519,7 @@
       if (second && (top.score - second.score) < 30) {
         notes.push('کالای «' + ln.query + '» مبهم بود؛ بهترین حدس «' + top.item.name + (top.item.grade ? ' درجه ' + gradeLbl_(top.item.grade) : '') + '» گذاشته شد، قبل از ثبت چک کن.');
       }
-      var r = addItemToIncForm_(top.item, ln.qty, ln.unit, ln.query);
+      var r = addItemToIncForm_(top.item, ln.qty, ln.unit, ln.query, ln);
       if (!r.ok) notes.push('کالای «' + ln.query + '» اضافه نشد: ' + r.error);
     });
     return { notes: notes };
@@ -1882,7 +1896,11 @@
       // فرم ورودی ممکن است داخل بخش تاشو/پنل ورود کالا باشد؛ همهٔ لایه‌ها باز می‌شوند تا کل فرم جلو باشد
       var node = inNo;
       while (node && node !== document.body) {
-        if (node.tagName === 'DETAILS') node.open = true;
+        if (node.tagName === 'DETAILS') {
+          node.open = true;
+          // صفحهٔ اصلی بخش تاشو را با display:none!important پنهان می‌کند؛ فرم ورودی باید جلو چشم بیاید
+          node.style.setProperty('display', 'block', 'important');
+        }
         if (node.hidden) node.hidden = false;
         if (node.id === 'entrySheet') node.style.display = 'block';
         node = node.parentElement;
@@ -2425,7 +2443,11 @@
         var focusEl = document.getElementById(cmd.focus);
         var node = focusEl;
         while (node && node !== document.body) {
-          if (node.tagName === 'DETAILS') node.open = true;
+          if (node.tagName === 'DETAILS') {
+          node.open = true;
+          // صفحهٔ اصلی بخش تاشو را با display:none!important پنهان می‌کند؛ فرم ورودی باید جلو چشم بیاید
+          node.style.setProperty('display', 'block', 'important');
+        }
           if (node.hidden) node.hidden = false;
           node = node.parentElement;
         }
@@ -3350,30 +3372,129 @@
     });
   }
 
-  async function handleImageFile(file) {
+  function updateOcrCapUI_(cap) {
+    if (!cap) return;
+    var limit = Number(cap.limit != null ? cap.limit : cap.cloudflareDailyLimit);
+    var remaining = Number(cap.remainingToday != null ? cap.remainingToday : cap.cloudflareRemainingToday);
+    if (!isFinite(limit) || !isFinite(remaining)) return;
+    var text = 'پشتیبان کلادفلر امروز: ' + num_(remaining, 0) + ' از ' + num_(limit, 0) +
+      ' مانده (موتور اول Gemini است؛ کلادفلر فقط پشتیبان کم‌سقف است تا سهمیه کاشی‌چین حفظ شود)';
+    document.querySelectorAll('.ocr-cap').forEach(function (el) { el.textContent = text; });
+    ctx.ocrCap = { limit: limit, remainingToday: remaining };
+    var orEnabled = cap.openrouterEnabled != null ? cap.openrouterEnabled : cap.enabled;
+    var orRemaining = cap.openrouterRemainingToday != null ? cap.openrouterRemainingToday
+      : (cap.openrouter && cap.openrouter.remainingToday);
+    if (orEnabled != null) {
+      var privacyText = orEnabled
+        ? '⚠ پشتیبان رایگان OpenRouter با فعال‌سازی صریح مدیر روشن است؛ اگر Gemini خطا بدهد عکس حواله (با دادهٔ مشتری) ممکن است به OpenRouter برود. ماندهٔ امروز: ' +
+            num_(Number(orRemaining) || 0, 0) + ' از ' + num_(50, 0)
+        : '⚠ پشتیبان رایگان OpenRouter خاموش است، چون برای دادهٔ محرمانه/شخصی مناسب نیست و حواله نام و تلفن مشتری دارد؛ فقط با فعال‌سازی صریح مدیر در سرور روشن می‌شود.';
+      document.querySelectorAll('.ocr-privacy').forEach(function (el) { el.textContent = privacyText; });
+    }
+  }
+
+  function ocrSummaryEl_(direction) {
+    return document.getElementById(direction === 'incoming' ? 'inOcrSummary' : 'wbOcrSummary');
+  }
+
+  function setOcrSummary_(direction, html) {
+    var el = ocrSummaryEl_(direction);
+    if (!el) return;
+    el.innerHTML = html;
+    el.hidden = !html;
+  }
+
+  function ocrFieldRows_(direction, fields) {
+    var defs = direction === 'incoming'
+      ? [['no', 'شماره رسید'], ['supplier', 'شرکت / تأمین‌کننده'], ['dateShamsi', 'تاریخ'],
+         ['driver', 'راننده و ماشین'], ['notes', 'توضیح']]
+      : [['no', 'شماره حواله'], ['customer', 'مشتری'], ['city', 'شهر مقصد'],
+         ['dateShamsi', 'تاریخ'], ['phone', 'تلفن مشتری'], ['colleague', 'همکار'],
+         ['driverName', 'راننده'], ['driverPhone', 'تلفن راننده'], ['driverInfo', 'ماشین / پلاک']];
+    return defs.filter(function (d) { return fields && fields[d[0]]; })
+      .map(function (d) { return '<li><b>' + esc_(d[1]) + ':</b> ' + esc_(fields[d[0]]) + '</li>'; }).join('');
+  }
+
+  function ocrSummaryHtml_(direction, data, extraNotes) {
+    var fields = (data && data.fields) || {};
+    var lines = (data && Array.isArray(data.lines)) ? data.lines : [];
+    var lineRows = lines.map(function (ln) {
+      var label = [ln.name, ln.code ? ('کد ' + ln.code) : ''].filter(Boolean).join(' · ') || ln.query || 'کالا';
+      return '<li><b>' + esc_(label) + ':</b> ' + esc_(num_(ln.qty)) + ' ' + esc_(unitFa_(ln.unit)) + '</li>';
+    }).join('');
+    var notes = [];
+    if (data && data.notes) notes.push(data.notes);
+    (extraNotes || []).forEach(function (n) { if (n) notes.push(n); });
+    return '<div class="ocr-summary-title">✓ عکس حواله ' +
+      (direction === 'incoming' ? 'ورودی' : 'خروجی') + ' خوانده شد؛ فرم جلوت پر و روشن شده است</div>' +
+      (ocrFieldRows_(direction, fields) ? '<ul>' + ocrFieldRows_(direction, fields) + '</ul>' : '<div>فیلد سربرگ خوانایی پیدا نشد.</div>') +
+      (lineRows ? '<div><b>ردیف‌های کالا:</b></div><ul>' + lineRows + '</ul>' : '<div>ردیف کالای خوانایی پیدا نشد؛ ردیف‌ها را دستی کامل کن.</div>') +
+      (notes.length ? '<div>⚠ ' + notes.map(function (n) { return esc_(n); }).join('<br>⚠ ') + '</div>' : '') +
+      (ctx.ocrCap ? '<div>پشتیبان کلادفلر امروز: <b>' + esc_(num_(ctx.ocrCap.remainingToday, 0)) + ' از ' + esc_(num_(ctx.ocrCap.limit, 0)) + ' مانده</b></div>' : '') +
+      '<div><b>ثبت خودکار انجام نشده است.</b> همهٔ عددها و نام‌ها را با کاغذ چک و اصلاح کن؛ بعد خودت دکمهٔ ثبت فرم را بزن.</div>';
+  }
+
+  function normalizeOcrData_(direction, data) {
+    var d = data || {};
+    var f = Object.assign({}, d.fields || {});
+    if (!f.city && f.destination) f.city = f.destination;
+    if (direction === 'incoming') {
+      if (!f.supplier && f.customer) f.supplier = f.customer;
+      f.driver = [f.driverName, f.driverPhone, f.driverInfo].filter(Boolean).join(' · ');
+      f.notes = [f.notes, f.reason, f.city ? ('مقصد: ' + f.city) : ''].filter(Boolean).join(' · ');
+    }
+    d.fields = f;
+    d.lines = Array.isArray(d.lines) ? d.lines : [];
+    return d;
+  }
+
+  function ensureOcrFormInputs_() {
+    if (document.querySelector('.ocr-cap')) refreshServerStatus_();
+    document.querySelectorAll('.ocr-waybill-input').forEach(function (input) {
+      if (input.dataset.ocrBound) return;
+      input.dataset.ocrBound = '1';
+      input.addEventListener('change', function (e) {
+        var f = e.target && e.target.files && e.target.files[0];
+        var host = input.closest ? input.closest('[data-ocr-direction]') : null;
+        var direction = host && host.getAttribute('data-ocr-direction') === 'incoming' ? 'incoming' : 'outgoing';
+        input.value = '';
+        if (f) handleImageFile(f, { direction: direction, source: 'form' });
+      });
+    });
+  }
+
+  async function handleImageFile(file, opts) {
     ensureUI_();
+    ensureOcrFormInputs_();
+    opts = opts || {};
+    var direction = opts.direction === 'incoming' ||
+      (!opts.direction && ((ctx.dictation && ctx.dictation.kind === 'incoming') || ctx.mode === 'incoming'))
+      ? 'incoming' : 'outgoing';
+    var fromForm = opts.source === 'form';
     var sheet = document.getElementById('aiSheet');
-    if (sheet && sheet.style.display === 'none') sheet.style.display = 'flex';
+    if (!fromForm && sheet && sheet.style.display === 'none') sheet.style.display = 'flex';
     if (!file) return null;
-    if (ctx.provider === 'offline') {
+
+    function fail_(msg) {
       ctx.activeEngineTag = '';
-      appendBot_('<div class="ai-warn">برای خواندن عکس حواله، موتور MOBO را از «تنظیمات موتور» روی <b>خودکار</b> بگذارید.</div>');
+      setOcrSummary_(direction, '<div class="ocr-summary-title">عکس حواله خوانده نشد</div><div>' + esc_(msg) + '</div>');
+      appendBot_('<div class="ai-warn">' + esc_(msg) + '</div>',
+        { speakText: 'عکس حواله خوانده نشد عزیزم؛ پیام روی فرم را ببین.' });
       return null;
     }
+
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      ctx.activeEngineTag = '';
-      appendBot_('<div class="ai-warn">اتصال اینترنت برقرار نیست؛ خواندن عکس حواله نیاز به اینترنت و موتور هوشمند MOBO دارد.</div>');
-      return null;
+      return fail_('اتصال اینترنت برقرار نیست؛ خواندن عکس حواله کاغذی نیاز به اینترنت دارد.');
     }
     var token = await getAuthToken_();
     if (!token) {
-      ctx.activeEngineTag = '';
-      appendBot_('<div class="ai-warn">برای خواندن عکس حواله، ابتدا با حساب <b>مدیر</b> در اتصال آنلاین وارد شوید.</div>');
-      return null;
+      return fail_('برای خواندن عکس حواله، ابتدا با حساب مدیر در اتصال آنلاین وارد شوید.');
     }
-    appendUser_('📷 عکس حواله: ' + (file.name || 'تصویر'));
+    appendUser_('📷 عکس حواله ' + (direction === 'incoming' ? 'ورودی' : 'خروجی') + ': ' + (file.name || 'تصویر'));
+    setOcrSummary_(direction, '<div class="ocr-summary-title">در حال خواندن عکس حواله با MOBO…</div><div>فرم هنوز ثبت نشده است.</div>');
     ctx.activeEngineTag = '';
-    var pending = appendBot_('<div class="ai-thinking">در حال خواندن تصویر حواله با MOBO...</div>');
+    var pending = appendBot_('<div class="ai-thinking">در حال خواندن تصویر حواله با MOBO...</div>',
+      { speakText: 'در حال خواندن عکس حواله‌ام عزیزم.' });
     try {
       var imgData = await compressImageFile_(file);
       var res = await fetch('/api/assistant', {
@@ -3384,39 +3505,75 @@
         },
         body: JSON.stringify({
           kind: 'image',
+          direction: direction,
           mimeType: imgData.mimeType,
           imageBase64: imgData.imageBase64,
           catalog: compactCatalog_()
         })
       });
       var json = await res.json().catch(function () { return null; });
+      if (json && json.ocrCap) {
+        var capObj = Object.assign({}, json.ocrCap);
+        if (json.ocrLimits && json.ocrLimits.openrouter) {
+          capObj.openrouterEnabled = json.ocrLimits.openrouter.enabled;
+          capObj.openrouterRemainingToday = json.ocrLimits.openrouter.remainingToday;
+        }
+        updateOcrCapUI_(capObj);
+      }
       if (pending && pending.parentNode) pending.remove();
       if (!res.ok || !json || !json.ok || !json.data) {
-        ctx.activeEngineTag = '';
-        appendBot_('<div class="ai-warn">' + esc_((json && json.error) || 'خواندن عکس حواله ناموفق بود.') + '</div>');
-        return null;
+        return fail_((json && json.error) || 'خواندن عکس حواله ناموفق بود.');
       }
-      if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
-      setMode_('waybill');
-      ctx.activeEngineTag = formatEngineTag_('gemini', false);
-      var parts = ['<div class="ai-ok">✓ اطلاعات عکس حواله استخراج و در فرم پیش‌پر شد (لطفاً پیش از ثبت، تمام اعداد را بررسی کنید).</div>'];
-      var d = json.data;
-      if (d.notes) parts.push('<div class="ai-tiny">تذکر مدل: ' + esc_(d.notes) + '</div>');
-      var applied = applyWbFields_(d.fields || {});
-      if (applied.autoPhoneMsg) parts.push('<div class="ai-tiny">' + esc_(applied.autoPhoneMsg) + '</div>');
-      if (Array.isArray(d.lines) && d.lines.length) {
-        var lr = processLinesForWb_(d.lines);
-        parts = parts.concat(lr.addedHtml, lr.errHtml, lr.choiceHtml);
+
+      var d = normalizeOcrData_(direction, json.data);
+      var extraNotes = [];
+      ctx.ocrHighlight = true;
+      try {
+        if (direction === 'incoming') {
+          showDictationForm_('incoming');
+          setMode_('incoming');
+          applyIncFields_(d.fields);
+          if (d.lines.length) extraNotes = extraNotes.concat(processLinesForInc_(d.lines).notes || []);
+        } else {
+          if (typeof window.switchTab === 'function') window.switchTab('newwaybill');
+          setMode_('waybill');
+          var applied = applyWbFields_(d.fields);
+          if (applied.autoPhoneMsg) extraNotes.push(applied.autoPhoneMsg);
+          if (d.lines.length) {
+            // مثل دیکته: بهترین حدس همان لحظه در فرم می‌نشیند و ابهام در خلاصه گفته می‌شود؛ سؤال وسط کار نیست.
+            var lr = processLinesForWb_(d.lines, { dictation: true });
+            extraNotes = extraNotes.concat(lr.notes || []);
+            lr.errHtml.forEach(function (h) {
+              var tmp = document.createElement('div'); tmp.innerHTML = h;
+              if (tmp.textContent.trim()) extraNotes.push(tmp.textContent.trim());
+            });
+          }
+        }
+      } finally {
+        ctx.ocrHighlight = false;
       }
-      parts.push(wbStatusCardHtml_('پیش‌نمایش حواله استخراج‌شده از عکس', false));
-      appendBot_(parts.join(''));
+
+      var summary = ocrSummaryHtml_(direction, d, extraNotes);
+      setOcrSummary_(direction, summary);
+      var summaryEl = ocrSummaryEl_(direction);
+      if (summaryEl && summaryEl.scrollIntoView) {
+        try { summaryEl.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {}
+      }
+      ctx.activeEngineTag = formatEngineTag_(json.provider, Boolean(json.failover));
+      appendBot_(
+        '<div class="ai-ok">✓ اطلاعات عکس حواله ' + (direction === 'incoming' ? 'ورودی' : 'خروجی') +
+          ' استخراج و در فرم پیش‌پر و روشن شد. ثبت خودکار انجام نشده؛ پیش از ثبت، تمام اعداد را بررسی کن.</div>' +
+          (direction === 'incoming'
+            ? incStatusCardHtml_('پیش‌نمایش حواله ورودی استخراج‌شده از عکس', false)
+            : wbStatusCardHtml_('پیش‌نمایش حواله خروجی استخراج‌شده از عکس', false, true)),
+        { speakText: 'عکس حواله خوانده شد عزیزم؛ فرم را ببین، اصلاح کن و خودت ثبت بزن.' }
+      );
       ctx.activeEngineTag = '';
+      if (fromForm) dock_();
       return d;
     } catch (err) {
       if (pending && pending.parentNode) pending.remove();
-      ctx.activeEngineTag = '';
-      appendBot_('<div class="ai-warn">خطا در ارسال تصویر به سرور؛ دوباره تلاش کنید.</div>');
-      return null;
+      return fail_('خطا در ارسال تصویر به سرور؛ دوباره تلاش کنید.');
     }
   }
 
@@ -3878,8 +4035,12 @@
     try { ensureByoCard_(); } catch (e) {}
   }
 
+  document.addEventListener('input', function (e) {
+    if (e.isTrusted && e.target && e.target.classList) e.target.classList.remove('ocr-filled');
+  }, true);
+
   document.addEventListener('click', function (e) {
-    if (e.target && e.target.closest && e.target.closest('.nav-btn')) setTimeout(function () { refreshChips_(false); }, 0);
+    if (e.target && e.target.closest && e.target.closest('.nav-btn')) setTimeout(function () { refreshChips_(false); refreshServerStatus_(); }, 0);
   });
 
   window.addEventListener('resize', function () {

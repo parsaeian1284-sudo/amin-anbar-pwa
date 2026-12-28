@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0B0A08" />
-  <meta name="apple-mobile-web-app-title" content="انبار امین v5.18.41" />
+  <meta name="apple-mobile-web-app-title" content="انبار امین v5.18.42" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="application-name" content="انبار امین" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>انبار کاشی امین میبد · v5.18.41</title>
+  <title>انبار کاشی امین میبد · v5.18.42</title>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon-192.png" />
@@ -128,6 +128,19 @@ body.theme-dark { --sec-head-bg:#1A1712; --sec-head-tx:#E8D5A3; --card-bg:#14120
       <div class="card">
         <h3>حواله ورودی (خرید از شرکت)</h3>
         <p style="font-size:12px;color:var(--muted);margin:0 0 10px">ثبت ورود کالا به انبار — برای کالای جدید، گزینهٔ کالای موجود را خالی بگذارید و فیلدهای ستاره‌دار را کامل کنید.</p>
+        <div class="ocr-waybill" data-ocr-direction="incoming">
+          <div class="ocr-waybill-head"><strong>📷 عکس حواله ورودی کاغذی</strong><span>عکس بگیر یا از گالری انتخاب کن؛ MOBO فرم را پر و روشن می‌کند.</span></div>
+          <div class="ocr-waybill-acts">
+            <label class="btn btn-primary btn-sm ocr-waybill-btn" for="inOcrCamera">📷 عکس گرفتن</label>
+            <input id="inOcrCamera" class="ocr-waybill-input" type="file" accept="image/jpeg,image/png,image/webp,image/*" capture="environment" />
+            <label class="btn btn-outline btn-sm ocr-waybill-btn" for="inOcrGallery">🖼 انتخاب از گالری</label>
+            <input id="inOcrGallery" class="ocr-waybill-input" type="file" accept="image/jpeg,image/png,image/webp,image/*" />
+          </div>
+          <p class="ocr-waybill-note">هیچ‌چیز خودکار ثبت یا ارسال نمی‌شود؛ اول خلاصه و فیلدهای روشن‌شده را ببین، اصلاح کن، بعد خودت دکمهٔ ثبت را بزن.</p>
+          <p class="ocr-cap" aria-live="polite">پشتیبان کلادفلر امروز: در حال بررسی… (موتور اول Gemini است؛ کلادفلر فقط پشتیبان کم‌سقف است تا سهمیه کاشی‌چین حفظ شود)</p>
+          <p class="ocr-privacy" aria-live="polite">⚠ پشتیبان رایگان OpenRouter پیش‌فرض خاموش است، چون برای دادهٔ محرمانه/شخصی مناسب نیست و حواله نام و تلفن مشتری دارد؛ فقط با فعال‌سازی صریح مدیر در سرور روشن می‌شود.</p>
+          <div id="inOcrSummary" class="ocr-summary" aria-live="polite" hidden></div>
+        </div>
         <div class="row">
           <div><label>شماره رسید / فاکتور</label><input id="inNo" placeholder="شماره" /></div>
           <div><label>تاریخ ورود</label><input id="inDate" type="date" onchange="updateInDateLabel()" /><div id="inDateLabel" style="font-size:12px;color:var(--navy);font-weight:600"></div></div>
@@ -209,6 +222,19 @@ body.theme-dark { --sec-head-bg:#1A1712; --sec-head-tx:#E8D5A3; --card-bg:#14120
     <div class="tab-content" id="tab-newwaybill">
       <div class="card">
         <h3>حواله خروجی جدید</h3>
+        <div class="ocr-waybill" data-ocr-direction="outgoing">
+          <div class="ocr-waybill-head"><strong>📷 عکس حواله خروجی کاغذی</strong><span>عکس بگیر یا از گالری انتخاب کن؛ MOBO فرم را پر و روشن می‌کند.</span></div>
+          <div class="ocr-waybill-acts">
+            <label class="btn btn-primary btn-sm ocr-waybill-btn" for="wbOcrCamera">📷 عکس گرفتن</label>
+            <input id="wbOcrCamera" class="ocr-waybill-input" type="file" accept="image/jpeg,image/png,image/webp,image/*" capture="environment" />
+            <label class="btn btn-outline btn-sm ocr-waybill-btn" for="wbOcrGallery">🖼 انتخاب از گالری</label>
+            <input id="wbOcrGallery" class="ocr-waybill-input" type="file" accept="image/jpeg,image/png,image/webp,image/*" />
+          </div>
+          <p class="ocr-waybill-note">هیچ‌چیز خودکار ثبت یا ارسال نمی‌شود؛ اول خلاصه و فیلدهای روشن‌شده را ببین، اصلاح کن، بعد خودت دکمهٔ ثبت را بزن.</p>
+          <p class="ocr-cap" aria-live="polite">پشتیبان کلادفلر امروز: در حال بررسی… (موتور اول Gemini است؛ کلادفلر فقط پشتیبان کم‌سقف است تا سهمیه کاشی‌چین حفظ شود)</p>
+          <p class="ocr-privacy" aria-live="polite">⚠ پشتیبان رایگان OpenRouter پیش‌فرض خاموش است، چون برای دادهٔ محرمانه/شخصی مناسب نیست و حواله نام و تلفن مشتری دارد؛ فقط با فعال‌سازی صریح مدیر در سرور روشن می‌شود.</p>
+          <div id="wbOcrSummary" class="ocr-summary" aria-live="polite" hidden></div>
+        </div>
         <div class="row">
           <div><label>شماره حواله *</label><div style="display:flex;gap:6px"><input id="wbNo" placeholder="شماره یکتا" /><button type="button" class="btn btn-outline btn-sm" onclick="voiceInput('wbNo')"><svg class="ds-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></button></div></div>
           <div>

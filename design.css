@@ -930,6 +930,13 @@ html body .ai-listen-dot { color:var(--ds-danger) !important;}
 html body .ai-sheet .ai-mic-btn.listening { background:var(--ds-danger-soft) !important; color:var(--ds-danger) !important; border:1px solid var(--ds-danger) !important;}
 html body .ai-sheet .ai-mic-stop { background:var(--ds-danger) !important; color:#FFFFFF !important; border:1px solid var(--ds-danger) !important;}
 html body .ai-dict-filled { outline-color:var(--ds-ok) !important; box-shadow:0 0 0 3px var(--ds-ok-soft) !important;}
+html body .ocr-waybill { background:var(--ds-gold-soft) !important; color:var(--ds-text) !important; border:1.5px solid var(--ds-gold) !important;}
+html body .ocr-waybill-head span, html body .ocr-waybill-note { color:var(--ds-text) !important; opacity:.86 !important;}
+html body .ocr-cap { color:var(--ds-gold-ink) !important;}
+html body .ocr-privacy { color:var(--ds-warn) !important;}
+html body .ocr-summary { background:var(--ds-surface) !important; color:var(--ds-text) !important; border:1.5px solid var(--ds-ok) !important;}
+html body .ocr-summary-title { color:var(--ds-ok) !important;}
+html body .ocr-filled { outline-color:var(--ds-ok) !important; box-shadow:0 0 0 3px var(--ds-ok-soft) !important; background:var(--ds-ok-soft) !important; color:var(--ds-text) !important;}
 html body #pwaInstallBtn, html body #installBtn, html body .install-btn, html body button[data-install] { background:var(--ds-surface) !important; color:var(--ds-acc) !important; border:1px solid var(--ds-acc) !important;}/* دکمه‌های روی نوار نقشهٔ تمام‌صفحه (خود نوار با رنگ اکسنت است) */
 
 html body #whFullBar .btn, html body #whFullBar .btn.btn-outline { background:var(--ds-on-acc) !important; color:var(--ds-acc) !important; border:1px solid var(--ds-on-acc) !important;}/* ---------- بارگذاری و نوار پیشرفت ---------- */

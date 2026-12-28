@@ -2,7 +2,15 @@
    api/assistant.js — Vercel Serverless Function
    دستیار آنلاین دو-موتوره (Gemini + Groq) با Failover خودکار
    - کلیدها فقط در Environment Variables ورسل ذخیره می‌شوند:
-       GEMINI_API_KEY   (اختیاری — برای متن + خواندن عکس حواله)
+       GEMINI_API_KEY   (اختیاری — برای متن + موتور اول خواندن عکس حواله کاغذی)
+       CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (اختیاری — فقط پشتیبان OCR با
+                         Moondream ‏@cf/moondream/moondream3.1-9B-A2B؛ سهمیه کاشی‌چین مهم‌تر است)
+       CLOUDFLARE_OCR_DAILY_LIMIT (اختیاری — سقف روزانه پشتیبان کلادفلر برای این پروژه؛
+                         پیش‌فرض و سقف سخت 10، مقدار کمتر/0 مجاز، بیشتر از 10 به 10 بریده می‌شود)
+       OPENROUTER_API_KEY + OPENROUTER_OCR_ENABLED=1 (اختیاری — پشتیبان دوم OCR؛
+                         پیش‌فرض خاموش، چون endpoint رایگان برای داده محرمانه/شخصی مناسب نیست
+                         و حواله نام/تلفن مشتری دارد؛ فقط با فعال‌سازی صریح مدیر روشن می‌شود)
+       OPENROUTER_VISION_MODEL (اختیاری — پیش‌فرض nvidia/nemotron-3.5-super-vl:free)
        GROQ_API_KEY     (اختیاری — سریع با سهمیه روزانه بالا)
        GEMINI_MODEL     (اختیاری — پیش‌فرض زنجیره خودکار)
        GEMINI_TTS_MODEL (اختیاری — پیش‌فرض زنجیره صدای فارسی MOBO)
@@ -51,6 +59,11 @@ const MAX_TTS_AUDIO_BASE64_CHARS = 4_000_000;
 const MAX_CATALOG_ITEMS = 160;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 30;
+const CLOUDFLARE_OCR_DAILY_LIMIT_DEFAULT = 10;
+const CLOUDFLARE_OCR_DAILY_LIMIT_HARD_MAX = 10;
+const OPENROUTER_OCR_MODEL_DEFAULT = 'nvidia/nemotron-3.5-super-vl:free';
+const OPENROUTER_OCR_MINUTE_LIMIT = 20;
+const OPENROUTER_OCR_DAILY_LIMIT = 50;
 
 const ALLOWED_INTENTS = new Set([
   'help', 'summary', 'low_stock', 'stock_query',
@@ -88,17 +101,26 @@ const SYSTEM_PROMPT_TEXT = [
   '- واحدها فقط یکی از carton (کارتن)، m2 (متر مربع/متراژ)، sheet (برگ/عدد/شیت) باشد.'
 ].join('\n');
 
-const SYSTEM_PROMPT_IMAGE = [
-  'این تصویر یک حواله یا لیست سفارش کاشی و سرامیک است.',
-  'اطلاعات خوانا را استخراج کن و فقط یک JSON معتبر (بدون markdown و توضیح اضافه) با این ساختار برگردان:',
-  '{"no":"","dateShamsi":"","time":"","customer":"","phone":"","city":"","colleague":"","driverName":"","driverPhone":"","driverInfo":"","isBreak":false,"reason":"","notes":"","lines":[{"qty":0,"unit":"carton|m2|sheet","query":"کد یا نام طرح + سایز + درجه"}]}',
-  'قواعد:',
-  '- هر چیزی که در تصویر نیست یا ناخواناست را خالی بگذار؛ هرگز عدد یا نام حدسی نساز.',
-  '- همه ارقام را به انگلیسی تبدیل کن.',
-  '- تاریخ شمسی را به فرمت YYYY/MM/DD بنویس (اگر بود).',
-  '- اگر لیست کاتالوگ داده شده و کد/نام با یکی از اقلام می‌خواند، نام و کد درست را در query بگذار.',
-  '- در notes فقط اگر بخشی ناخوانا یا مشکوک بود خیلی کوتاه به فارسی تذکر بده.'
-].join('\n');
+const CLOUDFLARE_OCR_MODEL = '@cf/moondream/moondream3.1-9B-A2B';
+
+function imagePrompt(direction) {
+  const incoming = direction === 'incoming';
+  return [
+    'این تصویر یک حواله کاغذی ' + (incoming ? 'ورودی (خرید/رسید از شرکت یا تأمین‌کننده)' : 'خروجی (فروش/ارسال برای مشتری)') + ' کاشی و سرامیک است.',
+    'اطلاعات خوانا را استخراج کن و فقط یک JSON معتبر (بدون markdown و توضیح اضافه) با این ساختار برگردان:',
+    '{"no":"","dateShamsi":"","time":"","customer":"","supplier":"","phone":"","city":"","destination":"","colleague":"","driverName":"","driverPhone":"","driverInfo":"","isBreak":false,"reason":"","notes":"","lines":[{"name":"نام طرح","code":"کد طرح","qty":0,"unit":"carton|m2|sheet","query":"کد یا نام طرح + سایز + درجه"}]}',
+    'قواعد:',
+    incoming
+      ? '- نام شرکت/تأمین‌کننده را در supplier بگذار؛ customer را خالی بگذار مگر نام خریدار جداگانه نوشته شده باشد.'
+      : '- نام مشتری را در customer و شهر/مقصد ارسال را در city و destination بگذار.',
+    '- هر چیزی که در تصویر نیست یا ناخواناست را خالی بگذار؛ هرگز عدد یا نام حدسی نساز.',
+    '- همه ارقام را به انگلیسی تبدیل کن.',
+    '- تاریخ شمسی را به فرمت YYYY/MM/DD بنویس (اگر بود).',
+    '- برای هر ردیف کالا نام و کد را جدا بنویس و query را از کد + نام + سایز + درجه بساز.',
+    '- اگر لیست کاتالوگ داده شده و کد/نام با یکی از اقلام می‌خواند، نام و کد درست کاتالوگ را بگذار.',
+    '- در notes فقط اگر بخشی ناخوانا یا مشکوک بود خیلی کوتاه به فارسی تذکر بده.'
+  ].join('\n');
+}
 
 function uniqueModels(custom, defaults) {
   const out = [];
@@ -158,17 +180,23 @@ function formatCatalog(catalog) {
 function sanitizeLine(l) {
   if (!l || typeof l !== 'object') return null;
   const qty = Number(l.qty);
-  const query = String(l.query || l.name || l.code || '').trim().slice(0, 120);
+  const name = String(l.name || '').trim().slice(0, 80);
+  const code = String(l.code || '').trim().slice(0, 40);
+  const query = String(l.query || [code, name].filter(Boolean).join(' ') || '').trim().slice(0, 120);
   if (!(qty > 0) || !Number.isFinite(qty) || !query) return null;
   const uRaw = String(l.unit || 'carton').toLowerCase().trim();
-  const unit = (uRaw === 'm2' || uRaw === 'sheet') ? uRaw : 'carton';
-  return { qty, unit, query };
+  const unit = (uRaw === 'm2' || uRaw === 'sheet' || uRaw === 'متر' || uRaw === 'متر مربع') ? (uRaw.startsWith('متر') ? 'm2' : uRaw)
+    : ((uRaw === 'برگ' || uRaw === 'عدد' || uRaw === 'شیت') ? 'sheet' : 'carton');
+  const out = { qty, unit, query };
+  if (name) out.name = name;
+  if (code) out.code = code;
+  return out;
 }
 
 function sanitizeFields(f) {
   const out = {};
   if (!f || typeof f !== 'object') return out;
-  const strKeys = ['no', 'customer', 'phone', 'city', 'colleague', 'driverName', 'driverPhone', 'driverInfo', 'dateShamsi', 'time', 'reason'];
+  const strKeys = ['no', 'customer', 'supplier', 'phone', 'city', 'destination', 'colleague', 'driverName', 'driverPhone', 'driverInfo', 'dateShamsi', 'time', 'reason', 'notes'];
   for (const k of strKeys) {
     const v = String(f[k] == null ? '' : f[k]).trim().slice(0, 120);
     if (v) out[k] = v;
@@ -238,13 +266,25 @@ function sanitizeTextPlan(raw) {
   return plan;
 }
 
-function sanitizeImageResult(raw) {
+function sanitizeImageResult(raw, direction) {
   if (!raw || typeof raw !== 'object') return null;
+  const src = (raw.fields && typeof raw.fields === 'object') ? Object.assign({}, raw, raw.fields) : raw;
+  const fields = sanitizeFields(src);
+  if (!fields.city && fields.destination) fields.city = fields.destination;
+  if (direction === 'incoming' && !fields.supplier && fields.customer) fields.supplier = fields.customer;
+  const notes = String(raw.notes || fields.notes || '').trim().slice(0, 300);
+  delete fields.notes;
   return {
-    fields: sanitizeFields(raw),
+    direction: direction === 'incoming' ? 'incoming' : 'outgoing',
+    fields,
     lines: Array.isArray(raw.lines) ? raw.lines.map(sanitizeLine).filter(Boolean).slice(0, 40) : [],
-    notes: String(raw.notes || '').trim().slice(0, 300)
+    notes
   };
+}
+
+function imageResultHasData(result) {
+  return Boolean(result && ((result.fields && Object.keys(result.fields).length) ||
+    (Array.isArray(result.lines) && result.lines.length)));
 }
 
 async function fetchWithTimeout(fetchImpl, url, options, timeoutMs) {
@@ -309,11 +349,35 @@ function sendAudio(res, buffer, contentType) {
   res.end(buffer);
 }
 
+
+function cloudflareOcrDailyLimit(env) {
+  const raw = env && env.CLOUDFLARE_OCR_DAILY_LIMIT;
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return CLOUDFLARE_OCR_DAILY_LIMIT_DEFAULT;
+  }
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return CLOUDFLARE_OCR_DAILY_LIMIT_DEFAULT;
+  return Math.max(0, Math.min(CLOUDFLARE_OCR_DAILY_LIMIT_HARD_MAX, Math.floor(n)));
+}
+
+function tehranDateKey(now) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(now || new Date());
+  } catch (e) {
+    return (now || new Date()).toISOString().slice(0, 10);
+  }
+}
+
 function createHandler(opts) {
   opts = opts || {};
   const getEnv = () => opts.env || process.env;
   const fetchImpl = opts.fetchImpl || globalThis.fetch;
   const rateBuckets = new Map();
+  const cloudflareOcrDaily = new Map(); // کلید: پروژه|تاریخ تهران — شمارش تلاش‌های پشتیبان کلادفلر
+  const openRouterOcrDaily = new Map();
+  const openRouterOcrMinute = new Map();
 
   function checkRateLimit(userId) {
     const now = Date.now();
@@ -325,6 +389,72 @@ function createHandler(opts) {
     arr.push(now);
     rateBuckets.set(userId, arr);
     return true;
+  }
+
+  function cloudflareOcrCapStatus(env) {
+    const limit = cloudflareOcrDailyLimit(env);
+    const warehouseId = String(env.CLOUD_WAREHOUSE_ID || DEFAULT_WAREHOUSE_ID);
+    const date = tehranDateKey();
+    const used = cloudflareOcrDaily.get(warehouseId + '|' + date) || 0;
+    return {
+      limit,
+      usedToday: used,
+      remainingToday: Math.max(0, limit - used),
+      date,
+      scope: 'project'
+    };
+  }
+
+  function reserveCloudflareOcr(env) {
+    // قبل از تماس رزرو می‌شود و تلاش ناموفق هم می‌شمارد تا سهمیه کاشی‌چین حفظ شود.
+    const status = cloudflareOcrCapStatus(env);
+    if (status.remainingToday <= 0) return { ok: false, status };
+    const warehouseId = String(env.CLOUD_WAREHOUSE_ID || DEFAULT_WAREHOUSE_ID);
+    cloudflareOcrDaily.set(warehouseId + '|' + status.date, status.usedToday + 1);
+    // پاک‌سازی کلیدهای روزهای قبل
+    for (const key of Array.from(cloudflareOcrDaily.keys())) {
+      if (!key.endsWith('|' + status.date)) cloudflareOcrDaily.delete(key);
+    }
+    return { ok: true, status: cloudflareOcrCapStatus(env) };
+  }
+
+  function openRouterOcrStatus(env) {
+    const warehouseId = String(env.CLOUD_WAREHOUSE_ID || DEFAULT_WAREHOUSE_ID);
+    const date = tehranDateKey();
+    const usedToday = openRouterOcrDaily.get(warehouseId + '|' + date) || 0;
+    const minuteKey = warehouseId + '|' + Math.floor(Date.now() / 60000);
+    const usedMinute = openRouterOcrMinute.get(minuteKey) || 0;
+    return {
+      enabled: String(env.OPENROUTER_OCR_ENABLED || '').trim() === '1',
+      configured: Boolean(String(env.OPENROUTER_API_KEY || '').trim()),
+      minuteLimit: OPENROUTER_OCR_MINUTE_LIMIT,
+      usedMinute,
+      remainingMinute: Math.max(0, OPENROUTER_OCR_MINUTE_LIMIT - usedMinute),
+      dailyLimit: OPENROUTER_OCR_DAILY_LIMIT,
+      usedToday,
+      remainingToday: Math.max(0, OPENROUTER_OCR_DAILY_LIMIT - usedToday),
+      date,
+      scope: 'project'
+    };
+  }
+
+  function reserveOpenRouterOcr(env) {
+    // حدود رایگان OpenRouter: ~۲۰ در دقیقه و ۵۰ در روز؛ تلاش ناموفق هم می‌شمارد.
+    const status = openRouterOcrStatus(env);
+    if (status.remainingMinute <= 0 || status.remainingToday <= 0) {
+      return { ok: false, status };
+    }
+    const warehouseId = String(env.CLOUD_WAREHOUSE_ID || DEFAULT_WAREHOUSE_ID);
+    openRouterOcrDaily.set(warehouseId + '|' + status.date, status.usedToday + 1);
+    const minuteKey = warehouseId + '|' + Math.floor(Date.now() / 60000);
+    openRouterOcrMinute.set(minuteKey, status.usedMinute + 1);
+    for (const key of Array.from(openRouterOcrDaily.keys())) {
+      if (!key.endsWith('|' + status.date)) openRouterOcrDaily.delete(key);
+    }
+    for (const key of Array.from(openRouterOcrMinute.keys())) {
+      if (key !== minuteKey) openRouterOcrMinute.delete(key);
+    }
+    return { ok: true, status: openRouterOcrStatus(env) };
   }
 
   async function verifyManager(token, env) {
@@ -416,6 +546,97 @@ function createHandler(opts) {
       }
     }
     return { ok: false, provider: 'gemini', status: lastStatus, error: lastError };
+  }
+
+  async function callCloudflareOcr({ accountId, apiToken, systemPrompt, userText, image, timeoutMs }) {
+    // Workers AI REST: POST /accounts/{account_id}/ai/run/{model}
+    // Moondream task=query با image به‌صورت base64 data URI و question؛ خروجی result.answer.
+    const url = 'https://api.cloudflare.com/client/v4/accounts/' +
+      encodeURIComponent(accountId) + '/ai/run/' + CLOUDFLARE_OCR_MODEL;
+    try {
+      const r = await fetchWithTimeout(fetchImpl, url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + apiToken
+        },
+        body: JSON.stringify({
+          task: 'query',
+          image: 'data:' + image.mimeType + ';base64,' + image.data,
+          question: systemPrompt + '\n\n' + userText,
+          reasoning: false,
+          temperature: 0,
+          max_tokens: 1600,
+          stream: false
+        })
+      }, timeoutMs);
+      if (!r.ok) {
+        return { ok: false, provider: 'cloudflare', status: r.status, error: 'cloudflare_http_' + r.status };
+      }
+      const data = await r.json().catch(() => null);
+      const result = data && typeof data === 'object'
+        ? (data.result && typeof data.result === 'object' ? data.result : data)
+        : null;
+      const text = result
+        ? String(result.answer || result.caption || result.description || result.response || '')
+        : '';
+      const parsed = safeParseJson(text);
+      if (!parsed) {
+        return { ok: false, provider: 'cloudflare', status: 502, error: 'cloudflare_bad_json' };
+      }
+      return { ok: true, provider: 'cloudflare', model: CLOUDFLARE_OCR_MODEL, json: parsed };
+    } catch (e) {
+      return {
+        ok: false, provider: 'cloudflare', status: 504,
+        error: (e && e.name === 'AbortError') ? 'cloudflare_timeout' : 'cloudflare_network'
+      };
+    }
+  }
+
+  async function callOpenRouterOcr({ apiKey, model, systemPrompt, userText, image, timeoutMs }) {
+    // فقط وقتی OPENROUTER_OCR_ENABLED=1 صریحاً فعال شده صدا زده می‌شود:
+    // endpoint رایگان برای داده محرمانه/شخصی مناسب نیست و حواله داده مشتری دارد.
+    try {
+      const r = await fetchWithTimeout(fetchImpl, 'https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + apiKey,
+          'X-Title': 'Amin Warehouse MOBO OCR'
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0,
+          max_tokens: 1600,
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'text', text: systemPrompt + '\n\n' + userText },
+              { type: 'image_url', image_url: { url: 'data:' + image.mimeType + ';base64,' + image.data } }
+            ]
+          }]
+        })
+      }, timeoutMs);
+      if (!r.ok) {
+        return { ok: false, provider: 'openrouter', status: r.status, error: 'openrouter_http_' + r.status };
+      }
+      const data = await r.json().catch(() => null);
+      const content = data && data.choices && data.choices[0] && data.choices[0].message
+        ? data.choices[0].message.content : '';
+      const text = Array.isArray(content)
+        ? content.map((part) => (part && (part.text || part.content)) || '').join('')
+        : String(content || '');
+      const parsed = safeParseJson(text);
+      if (!parsed) {
+        return { ok: false, provider: 'openrouter', status: 502, error: 'openrouter_bad_json' };
+      }
+      return { ok: true, provider: 'openrouter', model, json: parsed };
+    } catch (e) {
+      return {
+        ok: false, provider: 'openrouter', status: 504,
+        error: (e && e.name === 'AbortError') ? 'openrouter_timeout' : 'openrouter_network'
+      };
+    }
   }
 
   async function callGeminiTts({ apiKey, models, voice, text, timeoutMs }) {
@@ -636,6 +857,15 @@ function createHandler(opts) {
 
     const env = getEnv();
     const geminiKey = String(env.GEMINI_API_KEY || '').trim();
+    const cloudflareAccountId = String(env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+    const cloudflareApiToken = String(env.CLOUDFLARE_API_TOKEN || '').trim();
+    const cloudflareOcrReady = Boolean(cloudflareApiToken && /^[A-Za-z0-9_-]{8,64}$/.test(cloudflareAccountId));
+    const openRouterApiKey = String(env.OPENROUTER_API_KEY || '').trim();
+    const openRouterModelRaw = String(env.OPENROUTER_VISION_MODEL || '').trim();
+    const openRouterModel = /^[A-Za-z0-9._:\/-]{3,120}$/.test(openRouterModelRaw)
+      ? openRouterModelRaw : OPENROUTER_OCR_MODEL_DEFAULT;
+    const openRouterOcrEnabled = String(env.OPENROUTER_OCR_ENABLED || '').trim() === '1';
+    const openRouterOcrReady = Boolean(openRouterOcrEnabled && openRouterApiKey);
     const groqKey = String(env.GROQ_API_KEY || '').trim();
     const openAiKey = String(env.OPENAI_API_KEY || env.MOBO_AI_API_KEY || '').trim();
     const elevenLabsKey = String(env.ELEVENLABS_API_KEY || '').trim();
@@ -655,8 +885,25 @@ function createHandler(opts) {
     if (req.method === 'GET') {
       return sendJson(res, 200, {
         ok: true,
-        providers: { gemini: Boolean(geminiKey), groq: Boolean(groqKey) },
-        vision: Boolean(geminiKey),
+        providers: { gemini: Boolean(geminiKey), groq: Boolean(groqKey), cloudflare: cloudflareOcrReady, openrouter: openRouterOcrReady },
+        vision: Boolean(geminiKey || openRouterOcrReady || cloudflareOcrReady),
+        ocr: {
+          primary: geminiKey ? 'gemini' : (cloudflareOcrReady ? 'cloudflare' : null),
+          gemini: Boolean(geminiKey),
+          cloudflare: cloudflareOcrReady,
+          cloudflareDailyLimit: cloudflareOcrCapStatus(env).limit,
+          cloudflareUsedToday: cloudflareOcrCapStatus(env).usedToday,
+          cloudflareRemainingToday: cloudflareOcrCapStatus(env).remainingToday,
+          cloudflareCapDate: cloudflareOcrCapStatus(env).date,
+          openrouter: openRouterOcrReady,
+          openrouterEnabled: openRouterOcrEnabled,
+          openrouterConfigured: Boolean(openRouterApiKey),
+          openrouterDailyLimit: openRouterOcrStatus(env).dailyLimit,
+          openrouterUsedToday: openRouterOcrStatus(env).usedToday,
+          openrouterRemainingToday: openRouterOcrStatus(env).remainingToday,
+          openrouterMinuteLimit: openRouterOcrStatus(env).minuteLimit,
+          openrouterRemainingMinute: openRouterOcrStatus(env).remainingMinute
+        },
         tts: Boolean(geminiKey || elevenLabsKey || azureReady || openAiKey),
         primary
       });
@@ -734,44 +981,131 @@ function createHandler(opts) {
       return sendAudio(res, ttsRes.buffer, ttsRes.contentType);
     }
 
-    // ---- خواندن عکس حواله (Gemini Vision) ----
+    // ---- خواندن عکس حواله کاغذی: Gemini اول؛ OpenRouter دوم (پیش‌فرض خاموش)؛ Cloudflare آخر کم‌سقف ----
+    // سهمیه کاشی‌چین مهم‌تر است: کلادفلر فقط وقتی Gemini نیست/خطا می‌دهد و سقف روزانه
+    // این پروژه (پیش‌فرض/سقف سخت ۱۰) اجازه بدهد صدا زده می‌شود. ثبت هرگز خودکار نیست.
     if (kind === 'image') {
-      if (!geminiKey) {
+      const direction = body.direction === 'incoming' ? 'incoming' : 'outgoing';
+      const capNow = () => cloudflareOcrCapStatus(env);
+      const limitsNow = () => ({ cloudflare: capNow(), openrouter: openRouterOcrStatus(env) });
+      if (!geminiKey && !openRouterOcrReady && !cloudflareOcrReady) {
         return sendJson(res, 503, {
           ok: false,
-          error: 'برای خواندن عکس حواله، متغیر GEMINI_API_KEY باید در تنظیمات Vercel وارد شود.'
+          notConfigured: true,
+          ocrCap: capNow(), ocrLimits: limitsNow(),
+          error: 'برای خواندن عکس حواله، GEMINI_API_KEY یا پشتیبان‌های فعال‌شده باید در تنظیمات Vercel وارد شود.'
         });
       }
       const mimeType = String(body.mimeType || '').toLowerCase().trim();
       const b64 = String(body.imageBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
       if (!ALLOWED_IMAGE_TYPES.has(mimeType)) {
-        return sendJson(res, 400, { ok: false, error: 'فرمت تصویر باید JPG، PNG یا WebP باشد.' });
+        return sendJson(res, 400, { ok: false, ocrCap: capNow(), ocrLimits: limitsNow(), error: 'فرمت تصویر باید JPG، PNG یا WebP باشد.' });
       }
       if (!b64 || b64.length > MAX_IMAGE_BASE64_CHARS || !/^[A-Za-z0-9+/=\s]+$/.test(b64)) {
-        return sendJson(res, 400, { ok: false, error: 'تصویر معتبر نیست یا حجم آن بیش از حد مجاز است.' });
+        return sendJson(res, 400, { ok: false, ocrCap: capNow(), ocrLimits: limitsNow(), error: 'تصویر معتبر نیست یا حجم آن بیش از حد مجاز است.' });
       }
+      const image = { mimeType, data: b64.replace(/\s+/g, '') };
+      const prompt = imagePrompt(direction);
       const userPrompt = (catalogStr ? (catalogStr + '\n\n') : '') + 'اطلاعات این حواله را استخراج کن.';
-      const gRes = await callGemini({
-        apiKey: geminiKey,
-        models: geminiModels,
-        systemPrompt: SYSTEM_PROMPT_IMAGE,
-        userText: userPrompt,
-        image: { mimeType, data: b64.replace(/\s+/g, '') },
-        timeoutMs: opts.imageTimeoutMs || 18000
-      });
-      if (!gRes.ok) {
-        return sendJson(res, 503, { ok: false, error: 'خواندن تصویر با Gemini ناموفق بود.', reason: gRes.error });
+      const attempts = [];
+
+      // ۱) Gemini موجود پروژه اول است؛ در موفقیت کلادفلر اصلاً صدا زده نمی‌شود.
+      if (geminiKey) {
+        const gRes = await callGemini({
+          apiKey: geminiKey,
+          models: geminiModels,
+          systemPrompt: prompt,
+          userText: userPrompt,
+          image,
+          timeoutMs: opts.imageTimeoutMs || 25000
+        });
+        if (gRes.ok) {
+          const extracted = sanitizeImageResult(gRes.json, direction);
+          if (imageResultHasData(extracted)) {
+            return sendJson(res, 200, {
+              ok: true, kind: 'image', direction,
+              provider: 'gemini', model: gRes.model, failover: false, attempts,
+              ocrCap: capNow(), ocrLimits: limitsNow(),
+              data: extracted
+            });
+          }
+          attempts.push({ provider: 'gemini', error: 'gemini_empty_result' });
+        } else {
+          attempts.push({ provider: 'gemini', error: gRes.error });
+        }
       }
-      const extracted = sanitizeImageResult(gRes.json);
-      if (!extracted) {
-        return sendJson(res, 502, { ok: false, error: 'خروجی تصویر قابل تفسیر نبود.' });
+
+      // ۲) OpenRouter رایگان فقط با فعال‌سازی صریح مدیر؛ پیش‌فرض خاموش است چون
+      // endpoint رایگان برای داده محرمانه/شخصی مناسب نیست و حواله داده مشتری دارد.
+      if (openRouterOcrReady) {
+        const reservedOr = reserveOpenRouterOcr(env);
+        if (!reservedOr.ok) {
+          attempts.push({ provider: 'openrouter', error: 'openrouter_rate_cap_reached' });
+        } else {
+          const oRes = await callOpenRouterOcr({
+            apiKey: openRouterApiKey,
+            model: openRouterModel,
+            systemPrompt: prompt,
+            userText: userPrompt,
+            image,
+            timeoutMs: opts.imageTimeoutMs || 25000
+          });
+          if (oRes.ok) {
+            const extracted = sanitizeImageResult(oRes.json, direction);
+            if (imageResultHasData(extracted)) {
+              return sendJson(res, 200, {
+                ok: true, kind: 'image', direction,
+                provider: 'openrouter', model: oRes.model,
+                failover: attempts.length > 0, attempts,
+                ocrCap: capNow(), ocrLimits: limitsNow(),
+                data: extracted
+              });
+            }
+            attempts.push({ provider: 'openrouter', error: 'openrouter_empty_result' });
+          } else {
+            attempts.push({ provider: 'openrouter', error: oRes.error });
+          }
+        }
       }
-      return sendJson(res, 200, {
-        ok: true,
-        kind: 'image',
-        provider: 'gemini',
-        model: gRes.model,
-        data: extracted
+
+      // ۳) پشتیبان کلادفلر با سقف روزانه سخت و کم برای همین پروژه.
+      if (cloudflareOcrReady) {
+        const reserved = reserveCloudflareOcr(env);
+        if (!reserved.ok) {
+          attempts.push({ provider: 'cloudflare', error: 'cloudflare_daily_cap_reached' });
+          return sendJson(res, 503, {
+            ok: false, attempts, ocrCap: reserved.status, ocrLimits: limitsNow(),
+            error: 'سقف امروز پشتیبان کلادفلر برای امین تمام شده تا سهمیه کاشی‌چین حفظ شود؛ عکس را بعداً امتحان کن یا فیلدها را دستی پر کن.'
+          });
+        }
+        const cRes = await callCloudflareOcr({
+          accountId: cloudflareAccountId,
+          apiToken: cloudflareApiToken,
+          systemPrompt: prompt,
+          userText: userPrompt,
+          image,
+          timeoutMs: opts.imageTimeoutMs || 25000
+        });
+        if (cRes.ok) {
+          const extracted = sanitizeImageResult(cRes.json, direction);
+          if (imageResultHasData(extracted)) {
+            return sendJson(res, 200, {
+              ok: true, kind: 'image', direction,
+              provider: 'cloudflare', model: cRes.model,
+              failover: attempts.length > 0, attempts,
+              ocrCap: capNow(), ocrLimits: limitsNow(),
+              data: extracted
+            });
+          }
+          attempts.push({ provider: 'cloudflare', error: 'cloudflare_empty_result' });
+        } else {
+          attempts.push({ provider: 'cloudflare', error: cRes.error });
+        }
+      }
+
+      return sendJson(res, 503, {
+        ok: false, attempts, ocrCap: capNow(), ocrLimits: limitsNow(),
+        error: 'خواندن عکس حواله ناموفق بود؛ عکس واضح‌تر و روبه‌رو بگیر یا فیلدها را دستی پر کن.'
       });
     }
 
@@ -864,6 +1198,14 @@ defaultHandler._internals = {
   safeParseJson,
   sanitizeTextPlan,
   sanitizeImageResult,
+  imagePrompt,
+  CLOUDFLARE_OCR_MODEL,
+  cloudflareOcrDailyLimit,
+  tehranDateKey,
+  CLOUDFLARE_OCR_DAILY_LIMIT_HARD_MAX,
+  OPENROUTER_OCR_MODEL_DEFAULT,
+  OPENROUTER_OCR_MINUTE_LIMIT,
+  OPENROUTER_OCR_DAILY_LIMIT,
   formatCatalog,
   pcmToWav,
   MAX_TTS_CHARS,
