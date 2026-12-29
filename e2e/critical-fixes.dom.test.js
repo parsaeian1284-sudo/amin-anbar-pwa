@@ -46,7 +46,7 @@ test('جایگزینی همه سلول‌های مکان‌یابی جمع مو�
 test('ارسال ابر در تعارض CAS موجودی عمومی را منتشر نمی‌کند', async () => {
   const { window: w } = await bootPage(seed());
   try {
-    w.loadHeavyLibs = () => Promise.resolve();
+    w.loadHeavyLibs = () => Promise.resolve(); w.loadCloudLib = () => Promise.resolve();
     let published = false, conditional = false;
     const builder = {
       select() { return this; },
@@ -146,7 +146,7 @@ test('دفتر حساب هر دو مسیر برگشتی را با قیمت تا�
 test('ارسال ابر از یک تصویر ثابت استفاده می‌کند اگر داده محلی حین نوشتن تغییر کند', async () => {
   const { window: w } = await bootPage(seed());
   try {
-    w.loadHeavyLibs = () => Promise.resolve();
+    w.loadHeavyLibs = () => Promise.resolve(); w.loadCloudLib = () => Promise.resolve();
     let resolveUpdate, writtenPayload, publishedRows;
     const client = {
       from() {
@@ -388,7 +388,7 @@ test('بارگیری در شکست ذخیره، مقدار بارگیری‌شد
 test('خطای شبکهٔ ابری به وضعیت قابل‌فهم تبدیل می‌شود و Promise رهاشده نمی‌سازد', async () => {
   const { window: w } = await bootPage(seed());
   try {
-    w.loadHeavyLibs = () => Promise.resolve();
+    w.loadHeavyLibs = () => Promise.resolve(); w.loadCloudLib = () => Promise.resolve();
     const client = { from() { return { select() { return this; }, eq() { return this; }, order() { return Promise.reject(new Error('offline')); }, maybeSingle() { return Promise.reject(new Error('offline')); } }; } };
     w.__mockCloud = client;
     w.eval("cloudUser={id:'viewer'}; cloudRole='viewer'; cloudClient=window.__mockCloud");

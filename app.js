@@ -2,6 +2,10 @@
         async function ensureHeavyLibs() {
       if (typeof loadHeavyLibs === "function") await loadHeavyLibs();
     }
+    async function ensureCloudLib_() {
+      if (typeof loadCloudLib === "function") await loadCloudLib();
+      else if (typeof loadHeavyLibs === "function") await loadHeavyLibs();
+    }
     function withXlsx(fn) {
       if (typeof XLSX !== "undefined") return fn();
       return ensureHeavyLibs().then(() => {
@@ -10,7 +14,7 @@
       });
     }
     const STORAGE_KEY = 'amin_v4';
-    const APP_VERSION = '5.18.42';
+    const APP_VERSION = '5.18.43';
     window.APP_VERSION = APP_VERSION;
     // Logo (embedded for offline PDF/print)
     let LOGO_DATA = window.LOGO_DATA || "";
@@ -733,7 +737,7 @@
             '<th style="' + thStyle + '">تاریخ</th><th style="' + thStyle + '">حواله</th><th style="' + thStyle + '">مشتری</th>' +
             '<th style="' + thStyle + '">همکار</th><th style="' + thStyle + '">کارتن</th><th style="' + thStyle + '">متراژ</th><th style="' + thStyle + '">وزن</th>' +
           '</tr></thead><tbody>' + (body || '<tr><td colspan="7" style="padding:10px">این کالا در هیچ حواله‌ای نیست</td></tr>') + '</tbody>' +
-          '<tfoot><tr style="font-weight:700;background:#EEF1EE"><td colspan="4" style="padding:6px">جمع</td><td>' + fmtC(tc) + '</td><td>' + faNum(tm) + '</td><td>' + faNum(tk) + '</td></tr></tfoot></table>' +
+          '<tfoot><tr style="font-weight:700;background:#ffffff;color:#000000"><td colspan="4" style="padding:6px">جمع</td><td>' + fmtC(tc) + '</td><td>' + faNum(tm) + '</td><td>' + faNum(tk) + '</td></tr></tfoot></table>' +
           '<div style="font-weight:700;font-size:13px;margin:14px 0 4px">گردش ثبت‌شدهٔ موجودی</div>' + auditTable +
           '</div>';
         printHtmlNow(printHtml);
@@ -3298,22 +3302,25 @@
         '<div style="width:24%;text-align:center;font-size:11px;line-height:1.8;color:' + (state.settings.dailyColor || '#989898') + '"><div>تاریخ: ' + esc(state.settings.dailyDate || dateTextOf(null)) + '</div><div>ساعت: ' + esc(state.settings.dailyTime || nowTime()) + '</div></div>' +
       '</div>';
     }
-    function receiptHeaderHtml(title, dateIso, dateLabel, timeStr, showDT) {
+    function receiptHeaderHtml(title, dateIso, dateLabel, timeStr, showDT, paperWhite) {
       const t = timeStr || nowTime();
+      // v5.18.43: رسید حواله خروجی همیشه کاغذ سفید با متن مشکی است، در هر دو تم؛
+      // سربرگ تیره فقط برای گزارش‌های دیگر (موجودی/روزانه) می‌ماند.
+      const ink = paperWhite ? '#000000' : '#989898';
       const right = showDT === false ? '<div style="width:26%"></div>' :
-        '<div style="width:26%;text-align:center;font-size:11px;line-height:1.8;color:#989898"><div>' + dateLabel + ': ' + dateTextOf(dateIso) + '</div><div>ساعت: ' + t + '</div></div>';
-      return '<div class="lh" style="background:' + '#000000' + ';border-radius:10px;padding:12px 14px;border-bottom:3px solid #7E7E7E;display:flex;align-items:center;justify-content:space-between;gap:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact">' +
+        '<div style="width:26%;text-align:center;font-size:11px;line-height:1.8;color:' + ink + '"><div>' + dateLabel + ': ' + dateTextOf(dateIso) + '</div><div>ساعت: ' + t + '</div></div>';
+      return '<div class="lh" style="background:' + (paperWhite ? '#ffffff' : '#000000') + ';color:' + ink + ';border-radius:10px;padding:12px 14px;border:1px solid #000000;border-bottom:3px solid #000000;display:flex;align-items:center;justify-content:space-between;gap:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact">' +
         '<div style="width:26%;text-align:center"><img src="' + LOGO_DATA + '" style="height:58px;width:58px;object-fit:contain;display:block;margin:0 auto;background:transparent" /></div>' +
-        '<div style="flex:1;text-align:center"><div style="font-size:19px;font-weight:700;color:#989898">' + title + '</div>' +
-          '<div style="font-size:11px;color:var(--muted);letter-spacing:1px;margin-top:3px">' + esc(state.settings.letterSub || 'Yazd Warehouse') + '</div></div>' +
+        '<div style="flex:1;text-align:center"><div style="font-size:19px;font-weight:700;color:' + ink + '">' + title + '</div>' +
+          '<div style="font-size:11px;color:' + ink + ';letter-spacing:1px;margin-top:3px">' + esc(state.settings.letterSub || 'Yazd Warehouse') + '</div></div>' +
         right +
       '</div>';
     }
     function sigBlock(label, src, name) {
-      return '<div style="flex:1;text-align:center"><div style="font-weight:700;font-size:12px">' + label + '</div>' +
-        (name ? '<div style="font-size:11px;color:#373737;margin-top:2px">' + esc(name) + '</div>' : '') +
-        '<div style="height:60px;display:flex;align-items:center;justify-content:center">' + (src ? '<img src="' + src + '" style="max-height:60px;max-width:100%' + (window.sigJitterStyle_ ? window.sigJitterStyle_() : '') + '" />' : '') + '</div>' +
-        '<div style="border-top:1px solid #7E7E7E;margin-top:4px;padding-top:3px;font-size:10px;color:#373737">امضا و تاریخ</div></div>';
+      return '<div style="flex:1;text-align:center;color:#000000"><div style="font-weight:700;font-size:12px;color:#000000">' + label + '</div>' +
+        (name ? '<div style="font-size:11px;color:#000000;margin-top:2px">' + esc(name) + '</div>' : '') +
+        '<div style="height:60px;display:flex;align-items:center;justify-content:center;background:#ffffff">' + (src ? '<img src="' + src + '" style="max-height:60px;max-width:100%;background:#ffffff;filter:none' + (window.sigJitterStyle_ ? window.sigJitterStyle_() : '') + '" />' : '') + '</div>' +
+        '<div style="border-top:1px solid #000000;margin-top:4px;padding-top:3px;font-size:10px;color:#000000">امضا و تاریخ</div></div>';
     }
     // ===== v2.6: بارگیری‌ها (هر ماشین با راننده، پلاک، اقلام و امضای خودش) در برگه‌ی چاپی و PDF =====
     function tripsPrintHtml_(wb) {
@@ -3332,11 +3339,11 @@
           '<td style="' + td + '">' + esc(t.vehicle || '—') + '</td>' +
           '<td style="' + td + ';text-align:right">' + items + '</td>' +
           '<td style="' + td + '">' + faNum(total, 0) + '</td>' +
-          '<td style="' + td + '">' + (t.sig ? '<img src="' + t.sig + '" style="height:44px;max-width:120px">' + (t.driver ? '<div style="font-size:9px;color:#373737;margin-top:1px">' + esc(t.driver) + '</div>' : '') : '—') + '</td></tr>';
+          '<td style="' + td + ';background:#ffffff">' + (t.sig ? '<img src="' + t.sig + '" style="height:44px;max-width:120px;background:#ffffff;filter:none">' + (t.driver ? '<div style="font-size:9px;color:#000000;margin-top:1px">' + esc(t.driver) + '</div>' : '') : '—') + '</td></tr>';
       }).join('');
       const totalCartons = (wb.items || []).reduce((s, l) => s + (Number(l.cartons) || 0), 0);
       const loaded = (wb.items || []).reduce((s, l) => s + (Number(l.loaded) || 0), 0);
-      const th = 'border:1px solid #000000;padding:5px;background:#151515;color:#fff;font-size:11px';
+      const th = 'border:1px solid #000000;padding:5px;background:#ffffff;color:#000000;font-size:11px';
         return '<div style="margin-top:12px"><div style="font-weight:700;font-size:12px;margin-bottom:4px">بارگیری‌ها: ' + faNum(trips.length, 0) + ' ماشین · بارگیری‌شده ' + fmtC(loaded) + ' از ' + fmtC(totalCartons) + ' کارتن</div>' +
         '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="' + th + '">ردیف</th><th style="' + th + '">تاریخ و ساعت</th><th style="' + th + '">راننده</th><th style="' + th + '">ماشین / پلاک</th><th style="' + th + '">اقلام بارگیری‌شده</th><th style="' + th + '">کارتن</th><th style="' + th + '">امضا</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
     }
@@ -3356,7 +3363,7 @@
         return '<tr' + (ri % 2 ? ' style="background:#FAFBF9"' : '') + '>' + cols.map(col => '<td style="' + td + (col.right ? ';text-align:right' : '') + '">' + col.cell(it, ctx) + '</td>').join('') +
           (isLoading ? '<td style="' + td + '">' + fmtC(remain) + '</td><td style="' + td + '">' + fmtC(l.loaded || 0) + '</td>' : '') + '</tr>';
       }).join('');
-      const th = 'border:1px solid #000000;padding:6px;background:#151515;color:#fff';
+      const th = 'border:1px solid #000000;padding:6px;background:#ffffff;color:#000000';
       const foot = cols.map(col => {
         if (col.k === 'cartons') return fmtC(c);
         if (col.k === 'm2') return faNum(m);
@@ -3367,13 +3374,16 @@
       const title = isLoading ? 'رسید بارگیری مانده' : 'حواله خروجی';
       const firstCol = cols.findIndex(col => ['cartons','m2','wt','val'].includes(col.k));
       const labelSpan = Math.max(1, firstCol === -1 ? cols.length : firstCol);
-      return '<div class="wb-paper" style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#fff;color:#000000;padding:10px;position:relative">' +
+      const signedTrip = (wb.trips || []).filter(t => t && t.sig).slice(-1)[0] || null;
+      const driverSig = (wb.signatures && wb.signatures.driver) || (signedTrip && signedTrip.sig) || '';
+      const driverSigName = (signedTrip && signedTrip.driver) || wb.driverName || '';
+      return '<div class="wb-paper wb-paper-out" style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#ffffff;color:#000000;padding:10px;position:relative">' +
         watermarkHtml() +
         '<div style="position:relative;z-index:1">' +
-        receiptHeaderHtml(title, wb.date, 'تاریخ حواله', wb.time, false) +
+        receiptHeaderHtml(title, wb.date, 'تاریخ حواله', wb.time, false, true) +
         historicalM2Notice_(wb.items) +
         '<div style="display:flex;justify-content:space-between;margin:10px 2px;font-size:13px"><span>شماره حواله: <b>' + esc(wb.no) + '</b></span><span>تاریخ حواله: <b>' + dateTextOf(wb.date) + '</b>' + (wb.time ? ' · ساعت: <b>' + esc(wb.time) + '</b>' : '') + '</span></div>' +
-        '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;margin:0 2px 8px;border:1px solid #E1E5E1;border-radius:8px;padding:7px 9px;background:#FAFBF9"><span>مشتری: <b>' + esc(wb.customer || '') + '</b> · تماس: ' + esc(wb.phone || wb.customerTel || '-') + ' · شهر مقصد: ' + esc(wb.city || '-') + (wb.colleague ? ' · همکار: ' + esc(wb.colleague) : '') + '</span><span>تاریخ ثبت: <b>' + dateTextOf(todayISO()) + '</b> · ساعت: <b>' + nowTime() + '</b></span></div>' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;margin:0 2px 8px;border:1px solid #000000;border-radius:8px;padding:7px 9px;background:#ffffff;color:#000000"><span>مشتری: <b>' + esc(wb.customer || '') + '</b> · تماس: ' + esc(wb.phone || wb.customerTel || '-') + ' · شهر مقصد: ' + esc(wb.city || '-') + (wb.colleague ? ' · همکار: ' + esc(wb.colleague) : '') + '</span><span>تاریخ ثبت: <b>' + dateTextOf(todayISO()) + '</b> · ساعت: <b>' + nowTime() + '</b></span></div>' +
         '<table style="width:100%;border-collapse:collapse;font-size:11.5px"><thead><tr>' +
           cols.map(col => '<th style="' + th + '">' + col.t + '</th>').join('') +
           (isLoading ? '<th style="' + th + '">مانده</th><th style="' + th + '">بارگیری</th>' : '') +
@@ -3383,11 +3393,12 @@
           (isLoading ? '<td colspan="2"></td>' : '') + '</tr></tfoot></table>' +
         '<div style="margin-top:10px;font-size:12px">راننده: <b>' + esc(wb.driverName || '-') + '</b> · تلفن: ' + esc(wb.driverPhone || '-') + ' · ماشین: ' + esc(wb.driverInfo || '-').replace(/\n/g, ' · ') + '</div>' +
         tripsPrintHtml_(wb) +
-        '<div style="display:flex;gap:20px;margin-top:22px">' +
-          sigBlock('مسئول انبار', state.settings.stockSig || '', state.settings.manager || '') +
+        '<div style="display:flex;gap:14px;margin-top:22px">' +
+          sigBlock('مسئول انبار', (wb.signatures && wb.signatures.warehouse) || state.settings.stockSig || '', state.settings.manager || '') +
+          sigBlock('امضای راننده / تحویل‌گیرنده', driverSig, driverSigName) +
           sigBlock('تحویل‌گیرنده (مشتری)', (wb.signatures && wb.signatures.customer) || wb.signCustomer || state.settings.custSig || '') +
         '</div>' +
-        (state.settings.receiptFooter ? '<div style="margin-top:10px;padding:8px 10px;border:1px solid #000000;border-radius:8px;background:' + esc(state.settings.noteBg || '#ffffff') + ';color:' + esc(state.settings.noteColor || '#000000') + ';font-size:12px;white-space:pre-line">' + esc(state.settings.receiptFooter) + '</div>' : '') +
+        (state.settings.receiptFooter ? '<div style="margin-top:10px;padding:8px 10px;border:1px solid #000000;border-radius:8px;background:#ffffff;color:#000000;font-size:12px;white-space:pre-line">' + esc(state.settings.receiptFooter) + '</div>' : '') +
         '<div style="margin-top:14px;font-size:12px;color:#222;text-align:center;font-weight:600">آدرس انبار: ' + esc(state.settings.address || '-') + (state.settings.phone ? ' · تلفن مسئول انبار: ' + esc(state.settings.phone) : '') + '</div>' +
         footLogoHtml() + '</div></div>';
     }
@@ -3471,17 +3482,18 @@
         const line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
         // کاغذ سفید
         g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, cv.height);
-        // سربرگ تیره هم‌خانواده با رسید چاپی
+        // سربرگ سفید با متن مشکی، مثل رسید چاپی در هر دو تم
         let y = PAD;
-        g.fillStyle = '#151515'; g.fillRect(PAD, y, W - PAD * 2, 100);
+        g.fillStyle = '#FFFFFF'; g.fillRect(PAD, y, W - PAD * 2, 100);
+        g.strokeStyle = '#000000'; g.lineWidth = 2; g.strokeRect(PAD, y, W - PAD * 2, 100);
         try {
           if (__wbLogoImg && __wbLogoImg.complete && __wbLogoImg.naturalWidth > 0) {
             g.drawImage(__wbLogoImg, W - PAD - 74, y + 21, 58, 58);
           }
         } catch (e) {}
-        g.fillStyle = '#FFFFFF'; setFont(24, true); g.textAlign = 'center';
+        g.fillStyle = '#000000'; setFont(24, true); g.textAlign = 'center';
         g.fillText('انبار کاشی امین میبد', (W - 80) / 2, y + 40);
-        g.fillStyle = '#C9C4BA'; setFont(12, false);
+        g.fillStyle = '#000000'; setFont(12, false);
         g.fillText(ellip(state.settings.letterSub || 'Yazd Warehouse', W - PAD * 2 - 160), (W - 80) / 2, y + 72);
         y += 100 + 22;
         // عنوان سند
@@ -3507,14 +3519,15 @@
         const colW = units.map(u => innerW * u / uSum);
         const colX = [];
         { let xr = W - PAD; for (let i = 0; i < cols.length; i++) { colX.push(xr - colW[i] / 2); xr -= colW[i]; } }
-        g.fillStyle = '#151515'; g.fillRect(PAD, y, innerW, 40);
-        g.fillStyle = '#FFFFFF'; setFont(13.5, true); g.textAlign = 'center';
+        g.fillStyle = '#FFFFFF'; g.fillRect(PAD, y, innerW, 40);
+        g.strokeStyle = '#000000'; g.lineWidth = 1.5; g.strokeRect(PAD, y, innerW, 40);
+        g.fillStyle = '#000000'; setFont(13.5, true); g.textAlign = 'center';
         cols.forEach((col, i) => g.fillText(ellip(col.t, colW[i] - 8), colX[i], y + 21));
         y += 40;
         let cSum = 0, mSum = 0, wSum = 0, vSum = 0;
         rows.forEach((r, ri) => {
           cSum += r.c.cartons; mSum += r.c.m2; wSum += r.c.w; vSum += r.c.lv;
-          if (ri % 2) { g.fillStyle = '#FAFBF9'; g.fillRect(PAD, y, innerW, 37); }
+          if (ri % 2) { g.fillStyle = '#FFFFFF'; g.fillRect(PAD, y, innerW, 37); }
           g.fillStyle = '#111111'; setFont(13.5, false); g.textAlign = 'center';
           cols.forEach((col, i) => g.fillText(ellip(wbImgCellText_(col.k, r.it, r.c), colW[i] - 8), colX[i], y + 19));
           g.strokeStyle = '#E1E5E1'; g.lineWidth = 1;
@@ -3522,7 +3535,7 @@
           y += 37;
         });
         // ردیف جمع
-        g.fillStyle = '#EEF1EE'; g.fillRect(PAD, y, innerW, 40);
+        g.fillStyle = '#FFFFFF'; g.fillRect(PAD, y, innerW, 40); g.strokeStyle = '#000000'; g.strokeRect(PAD, y, innerW, 40);
         g.fillStyle = '#111111'; setFont(14, true); g.textAlign = 'center';
         const footTxt = { cartons: fmtC(cSum), m2: faNum(mSum), wt: faNum(wSum), val: faNum(vSum) };
         let labelDrawn = false;
@@ -3542,23 +3555,45 @@
           y += 30;
         }
         if (wb.notes) { g.textAlign = 'right'; g.fillStyle = '#444444'; g.fillText('توضیح: ' + ellip(wb.notes, innerW), W - PAD, y); y += 28; }
-        // بلوک امضا
+        // بلوک امضا: مسئول انبار، راننده و مشتری — با خود تصویر امضاها روی کاغذ سفید
         y += 24;
-        g.fillStyle = '#111111'; setFont(13, true); g.textAlign = 'center';
-        g.fillText('مسئول انبار', W * 0.72, y);
-        g.fillText('تحویل‌گیرنده', W * 0.28, y);
-        setFont(11, false); g.fillStyle = '#555555';
-        g.fillText(ellip(state.settings.manager || state.settings.stockSig || '', 220), W * 0.72, y + 22);
-        y += 54;
-        g.strokeStyle = '#7E7E7E'; g.lineWidth = 1;
-        line(W * 0.72 - 110, y, W * 0.72 + 110, y);
-        line(W * 0.28 - 110, y, W * 0.28 + 110, y);
-        setFont(10, false); g.fillStyle = '#555555';
-        g.fillText('امضا و تاریخ', W * 0.72, y + 16);
-        g.fillText('امضا و تاریخ', W * 0.28, y + 16);
+        const signedTripImg = (wb.trips || []).filter(t => t && t.sig).slice(-1)[0] || null;
+        const sigCols = [
+          { label: 'مسئول انبار', name: state.settings.manager || '', src: (wb.signatures && wb.signatures.warehouse) || state.settings.stockSig || '', x: W * 0.80 },
+          { label: 'امضای راننده / تحویل‌گیرنده', name: (signedTripImg && signedTripImg.driver) || wb.driverName || '', src: (wb.signatures && wb.signatures.driver) || (signedTripImg && signedTripImg.sig) || '', x: W * 0.50 },
+          { label: 'تحویل‌گیرنده (مشتری)', name: wb.customer || '', src: (wb.signatures && wb.signatures.customer) || wb.signCustomer || state.settings.custSig || '', x: W * 0.20 }
+        ];
+        g.fillStyle = '#000000'; setFont(12.5, true); g.textAlign = 'center';
+        sigCols.forEach(c => g.fillText(ellip(c.label, 210), c.x, y));
+        setFont(11, false); g.fillStyle = '#000000';
+        sigCols.forEach(c => { if (c.name) g.fillText(ellip(c.name, 200), c.x, y + 22); });
+        const sigImgY = y + 34;
+        y += 34 + 66;
+        g.strokeStyle = '#000000'; g.lineWidth = 1;
+        sigCols.forEach(c => line(c.x - 95, y, c.x + 95, y));
+        setFont(10, false); g.fillStyle = '#000000';
+        sigCols.forEach(c => g.fillText('امضا و تاریخ', c.x, y + 16));
         y += 44;
+        const drawSigImages = () => Promise.all(sigCols.map(c => new Promise(resolve => {
+          if (!c.src) { resolve(); return; }
+          const im = new Image();
+          const done = () => resolve();
+          im.onload = () => {
+            try {
+              const maxW = 190, maxH = 62;
+              const k = Math.min(maxW / (im.naturalWidth || maxW), maxH / (im.naturalHeight || maxH), 1);
+              const w2 = (im.naturalWidth || maxW) * k, h2 = (im.naturalHeight || maxH) * k;
+              g.fillStyle = '#FFFFFF'; g.fillRect(c.x - maxW / 2, sigImgY, maxW, maxH);
+              g.drawImage(im, c.x - w2 / 2, sigImgY + (maxH - h2) / 2, w2, h2);
+            } catch (e) {}
+            done();
+          };
+          im.onerror = done;
+          setTimeout(done, 1200);
+          im.src = c.src;
+        })));
         // پاورقی
-        g.fillStyle = '#8A857B'; setFont(10.5, false); g.textAlign = 'center';
+        g.fillStyle = '#000000'; setFont(10.5, false); g.textAlign = 'center';
         g.fillText('ساخته‌شده در انبار امین · ' + dateTextOf(todayISO()) + ' · نسخه ' + APP_VERSION, W / 2, y);
         y += PAD;
         // برش به اندازهٔ نهایی
@@ -3589,12 +3624,18 @@
           } catch (e) {}
           fallbackSave(blob, isUrl);
         };
-        try {
-          if (out.toBlob) out.toBlob(b => { if (b) deliver(b, false); else deliver(out.toDataURL('image/png'), true); }, 'image/png');
-          else deliver(out.toDataURL('image/png'), true);
-        } catch (e) {
-          try { deliver(out.toDataURL('image/png'), true); } catch (e2) { toast('ساخت تصویر ممکن نشد'); }
-        }
+        const finishExport = () => {
+          // امضاها روی بوم اصلی کشیده شده‌اند؛ برش نهایی دوباره ساخته می‌شود
+          og.fillStyle = '#FFFFFF'; og.fillRect(0, 0, out.width, out.height);
+          og.drawImage(cv, 0, 0);
+          try {
+            if (out.toBlob) out.toBlob(b => { if (b) deliver(b, false); else deliver(out.toDataURL('image/png'), true); }, 'image/png');
+            else deliver(out.toDataURL('image/png'), true);
+          } catch (e) {
+            try { deliver(out.toDataURL('image/png'), true); } catch (e2) { toast('ساخت تصویر ممکن نشد'); }
+          }
+        };
+        drawSigImages().then(finishExport, finishExport);
       } catch (e) { toast('ساخت تصویر رسید ممکن نشد'); }
     }
     window.shareWaybillImage = shareWaybillImage;
@@ -3923,25 +3964,32 @@
 
 
     // ===== PDF داخل برنامه (بدون کتابخانه‌ی خارجی) =====
-    async function renderHtmlToJpeg_(html) {
+    async function renderHtmlToJpeg_(html, opts) {
+      // v5.18.43: رسید حواله خروجی (opts.paper) همیشه کاغذ سفید/متن مشکی است؛
+      // گزارش‌های موجودی و روزانه همان ظاهر تیرهٔ قبلی را نگه می‌دارند.
+      const paper = !!(opts && opts.paper);
+      const bg = paper ? '#ffffff' : '#000000';
+      const fg = paper ? '#000000' : '#EEF1EE';
       const W = 794;
       const host = document.createElement('div');
-      host.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + W + 'px;background:#000000;color:#EEF1EE;direction:rtl;';
+      host.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + W + 'px;background:' + bg + ';color:' + fg + ';direction:rtl;';
       host.innerHTML = html; document.body.appendChild(host);
       await new Promise(r => setTimeout(r, 120));
       const H = Math.max(200, Math.ceil(host.scrollHeight)); document.body.removeChild(host);
       const parsed = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html').body.firstElementChild;
-      parsed.classList.add('pdf-dark-root');
+      parsed.classList.add(paper ? 'pdf-paper-root' : 'pdf-dark-root');
       const darkStyle = document.createElement('style');
-      darkStyle.textContent = '.pdf-dark-root,.pdf-dark-root *{background-color:#000000!important;color:#EEF1EE!important;border-color:#121212!important}.pdf-dark-root th{background:#191919!important;color:#B8B4AB!important}.pdf-dark-root .lh,.pdf-dark-root .lh *{background-color:#000000!important;color:#989898!important}.pdf-dark-root .lh{border-radius:0!important;border-bottom:2px solid #7E7E7E!important}.pdf-dark-root img{background:transparent!important}';
+      darkStyle.textContent = paper
+        ? '.pdf-paper-root,.pdf-paper-root *{background-color:#ffffff!important;color:#000000!important;border-color:#000000!important;filter:none!important}.pdf-paper-root img{background:#ffffff!important}.pdf-paper-root img.wm{opacity:.05!important;background:transparent!important}'
+        : '.pdf-dark-root,.pdf-dark-root *{background-color:#000000!important;color:#EEF1EE!important;border-color:#121212!important}.pdf-dark-root th{background:#191919!important;color:#B8B4AB!important}.pdf-dark-root .lh,.pdf-dark-root .lh *{background-color:#000000!important;color:#989898!important}.pdf-dark-root .lh{border-radius:0!important;border-bottom:2px solid #7E7E7E!important}.pdf-dark-root img{background:transparent!important}';
       parsed.insertBefore(darkStyle, parsed.firstChild);
       const inner = new XMLSerializer().serializeToString(parsed);
-      const xhtml = '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + W + 'px;height:' + H + 'px;background:#000000;direction:rtl;font-family:Vazirmatn,Tahoma,Arial,sans-serif;color:#EEF1EE;">' + inner + '</div>';
+      const xhtml = '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + W + 'px;height:' + H + 'px;background:' + bg + ';direction:rtl;font-family:Vazirmatn,Tahoma,Arial,sans-serif;color:' + fg + ';">' + inner + '</div>';
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"><foreignObject x="0" y="0" width="' + W + '" height="' + H + '">' + xhtml + '</foreignObject></svg>';
       const img = new Image();
       await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('رندر گزارش ناموفق بود')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
       const S = 2, cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
-      const ctx = cv.getContext('2d'); ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, cv.width, cv.height);
+      const ctx = cv.getContext('2d'); ctx.fillStyle = bg; ctx.fillRect(0, 0, cv.width, cv.height);
       ctx.scale(S, S); ctx.drawImage(img, 0, 0, W, H);
       const jpeg = await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('تبدیل تصویر ناموفق بود')), 'image/jpeg', 0.92));
       return { bytes: new Uint8Array(await jpeg.arrayBuffer()), pw: cv.width, ph: cv.height, W: W, H: H };
@@ -3973,11 +4021,11 @@
       parts.forEach(b => { out.set(b, p); p += b.length; });
       return new Blob([out], { type: 'application/pdf' });
     }
-    async function makePdfFromHtml_(html) { return buildPdfFromJpeg_(await renderHtmlToJpeg_(html)); }
-    async function sharePdfFromHtml_(html, name, title, onShared) {
+    async function makePdfFromHtml_(html, opts) { return buildPdfFromJpeg_(await renderHtmlToJpeg_(html, opts)); }
+    async function sharePdfFromHtml_(html, name, title, onShared, opts) {
       toast('در حال ساخت PDF...');
       try {
-        const blob = await makePdfFromHtml_(html);
+        const blob = await makePdfFromHtml_(html, opts);
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
         document.body.appendChild(a); a.click(); a.remove();
         showSendBar(blob, name, title, onShared);
@@ -4647,6 +4695,8 @@
       st.textContent += '.dband span, .dband div { color: inherit !important; }';
       st.textContent += '.header-title, .header-title * { color: ' + (state.settings.appHeaderColor || '#ffffff') + ' !important; }';
       st.textContent += '.dband, .dband * { color: ' + ((state.settings.dStyle||{}).bandText || '#ffffff') + ' !important; } #receipt .dsize, #receipt .dsize td { background-color: ' + ((state.settings.dStyle||{}).sizeBg || '#F6F7F5') + ' !important; color: ' + ((state.settings.dStyle||{}).sizeText || '#0C0C0C') + ' !important; } #receipt .dhead th, #receipt .dhead td { color: ' + ((state.settings.dStyle||{}).headText || '#ffffff') + ' !important; }';
+      // رسید حواله خروجی در چاپ همیشه سفید/مشکی است، حتی در تم شب و با تنظیمات رنگ سربرگ
+      st.textContent += '@media print { #receipt .wb-paper-out, #receipt .wb-paper-out *, #receipt .wb-paper-out .lh, #receipt .wb-paper-out .lh * { background:#ffffff !important; color:#000000 !important; border-color:#000000 !important; filter:none !important; } #receipt .wb-paper-out img { background:#ffffff !important; } #receipt .wb-paper-out img.wm { opacity:.05 !important; background:transparent !important; } }';
       const el = document.getElementById('receipt');
       el.innerHTML = '<div class="bw">' + html + '</div>';
       el.style.display = 'block';
@@ -4843,7 +4893,7 @@
         function shareWaybillPDF(id) {
       const wb = state.waybills.find(w => w.id === id);
       if (!wb) { toast('حواله پیدا نشد'); return; }
-      sharePdfFromHtml_(buildReceiptHtml(wb, false), 'حواله-' + wb.no + '.pdf', 'حواله ' + wb.no, () => setTimeout(() => { try { if (window.openCustMsg_) window.openCustMsg_(id); } catch (e) {} }, 400));
+      sharePdfFromHtml_(buildReceiptHtml(wb, false), 'حواله-' + wb.no + '.pdf', 'حواله ' + wb.no, () => setTimeout(() => { try { if (window.openCustMsg_) window.openCustMsg_(id); } catch (e) {} }, 400), { paper: true });
     }
 
     function showSendBar(blob, name, title, onShared) {
@@ -5403,10 +5453,11 @@
     function bootCloud(){
       try { cloudInit(); } catch (e) {}
       const kick = () => {
-        const p = (typeof loadHeavyLibs === 'function') ? loadHeavyLibs() : Promise.resolve();
+        const p = ensureCloudLib_();
         Promise.resolve(p).then(() => {
           try {
-            if (window.supabase) cloudInit();
+            if (cloudClient) { /* مشتری ابر از قبل آماده است؛ وضعیت فعلی را بازنویسی نکن */ }
+            else if (window.supabase) cloudInit();
             else if (!cloudTryOfflineAccess_('کتابخانه ابر بارگذاری نشد (آفلاین)؛ حالت آفلاین مدیر فعال است.')) {
               cloudStatus('اتصال به سرور برقرار نشد. پس از اتصال به اینترنت صفحه را تازه کنید.', true);
             }
@@ -5418,7 +5469,7 @@
       window.addEventListener('online', () => { try { kick(); } catch (e) {} });
     }
     async function cloudLogin(){
-      await ensureHeavyLibs();
+      await ensureCloudLib_();
       if (typeof supabase === "undefined" && typeof window.supabase === "undefined") { toast("کتابخانه ابر آماده نیست"); return; }
       if(!cloudClient && !cloudInit()) return;
       const email=document.getElementById('cloudEmail').value.trim();
@@ -5555,7 +5606,7 @@
       } catch (e) {}
     }
     async function cloudPull(){
-      await ensureHeavyLibs();
+      await ensureCloudLib_();
       if(cloudRole!=='manager'){await cloudPullInventory();return;}
       if(!cloudClient||!cloudUser){cloudStatus('ابتدا وارد حساب مدیر شو.',true);return;}
       if(!confirm('اطلاعات فعلی این گوشی با نسخه سرور جایگزین می‌شود. قبل از ادامه از اطلاعات فعلی پشتیبان بگیر. ادامه می‌دهی؟'))return;
@@ -5598,7 +5649,7 @@
       cloudStatus('دریافت موفق بود. آخرین به‌روزرسانی سرور: '+new Date(data.updated_at).toLocaleString(calLocale()));
     }
     async function cloudPush(){
-      await ensureHeavyLibs();
+      await ensureCloudLib_();
       if(cloudRole!=='manager'){cloudStatus('فقط حساب مدیر مجاز به ارسال نسخه به سرور است.',true);return;}
       if(!cloudClient||!cloudUser){cloudStatus('ابتدا وارد حساب مدیر شو.',true);return;}
       const payload=JSON.parse(JSON.stringify(state));
@@ -5696,12 +5747,27 @@
     })();
     loadState();
     // هر تغییری در صفحه (مودال، لیست تازه، رندر مجدد) ارقام را با تنظیم هماهنگ می‌کند
+    // v5.18.43: فقط گره‌های تغییرکرده پردازش می‌شوند؛ قبلاً هر پیام/متن موقت MOBO
+    // کل بدنهٔ صفحه (جدول موجودی و همهٔ فیلدها) را دوباره اسکن می‌کرد.
     if (typeof MutationObserver === 'function' && document.body) {
       let queued_ = false;
-      const obs_ = new MutationObserver(() => {
-        if (queued_ || !digitsAreLatin_()) return;
+      const pendingRoots_ = new Set();
+      const obs_ = new MutationObserver((muts) => {
+        if (!digitsAreLatin_()) return;
+        muts.forEach(m => {
+          if (m.type === 'characterData') {
+            if (/[۰-۹٠-٩]/.test(m.target.nodeValue || '') && m.target.parentElement) pendingRoots_.add(m.target.parentElement);
+          } else {
+            m.addedNodes.forEach(n => { if (n.nodeType === 1) pendingRoots_.add(n); });
+          }
+        });
+        if (!pendingRoots_.size || queued_) return;
         queued_ = true;
-        setTimeout(() => { queued_ = false; try { digitsLatin_(); } catch (e) {} }, 0);
+        setTimeout(() => {
+          queued_ = false;
+          const roots = [...pendingRoots_]; pendingRoots_.clear();
+          roots.forEach(r => { try { if (r.isConnected) digitsLatin_(r); } catch (e) {} });
+        }, 30);
       });
       try { obs_.observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e) {}
     }
@@ -5736,8 +5802,16 @@
         navigator.serviceWorker.register('./sw.js')
           .then((reg) => {
             console.log('SW registered', reg.scope);
-            // Check for updates periodically
-            setInterval(() => reg.update(), 60 * 60 * 1000);
+            // فایل‌های اختیاری (صدای آفلاین MOBO و…) فقط وقتی صفحه بیکار شد
+            // یکی‌یکی پیش‌کش می‌شوند تا با باز شدن برنامه و MOBO رقابت نکنند.
+            const askPrecache = () => {
+              try {
+                const worker = navigator.serviceWorker.controller || reg.active;
+                if (worker) worker.postMessage({ type: 'PRECACHE_OPTIONAL' });
+              } catch (e) {}
+            };
+            if ('requestIdleCallback' in window) requestIdleCallback(askPrecache, { timeout: 20000 });
+            else setTimeout(askPrecache, 12000);
           })
           .catch((err) => console.log('SW registration failed', err));
       });
@@ -5758,7 +5832,12 @@
     setTimeout(hideNetlifyBadge, 2000);
     // Observe DOM for late injection
     if (typeof MutationObserver !== 'undefined') {
-      new MutationObserver(hideNetlifyBadge).observe(document.body, { childList: true, subtree: true });
+      new MutationObserver((muts) => {
+        const hit = muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 &&
+          (n.matches('[data-netlify-deploy-id], .netlify-badge, #netlify-badge, a[href*="netlify.com"]') ||
+           (n.querySelector && n.querySelector('[data-netlify-deploy-id], .netlify-badge, #netlify-badge, a[href*="netlify.com"]')))));
+        if (hit) hideNetlifyBadge();
+      }).observe(document.body, { childList: true, subtree: true });
     }
 
     // ===== شمارندهٔ اعداد =====
@@ -5792,8 +5871,14 @@
       function start() {
         countUpStats_();
         var t = null;
-        new MutationObserver(function () { clearTimeout(t); t = setTimeout(countUpStats_, 120); })
-          .observe(document.body, { childList: true, subtree: true });
+        new MutationObserver(function (muts) {
+          const hit = muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 &&
+            !(n.closest && n.closest('.ds-cell,.stat')) &&
+            ((n.classList && (n.classList.contains('ds-cell') || n.classList.contains('stat'))) ||
+             (n.querySelector && n.querySelector('.ds-cell .v, .stat .val')))));
+          if (!hit) return;
+          clearTimeout(t); t = setTimeout(countUpStats_, 120);
+        }).observe(document.body, { childList: true, subtree: true });
       }
       if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
     })();
@@ -6310,8 +6395,14 @@
   setTimeout(renderGoalTools_, 100);
   setTimeout(renderGoalTools_, 800);
   try {
-    new MutationObserver(function () { try { ensureTools_(); } catch (e) {} })
-      .observe(document.body, { childList: true, subtree: true });
+    let toolsSch_ = false;
+    new MutationObserver(function (muts) {
+      const hit = muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 &&
+        ((n.classList && n.classList.contains('ds-grid')) || (n.querySelector && n.querySelector('.ds-grid')))));
+      if (!hit || toolsSch_) return;
+      toolsSch_ = true;
+      requestAnimationFrame(function () { toolsSch_ = false; try { ensureTools_(); } catch (e) {} });
+    }).observe(document.body, { childList: true, subtree: true });
   } catch (e) { /* بی‌صدا */ }
 })();
 /* ===== v5.7.7 — تم خودکار + صفحه پیام مشتری + دفترچه گروهی + پیشنهاد شماره + کمکی نقشه ===== */

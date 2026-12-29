@@ -542,6 +542,7 @@ function createHandler(opts) {
         return { ok: true, provider: 'gemini', model, json: parsed };
       } catch (e) {
         lastError = (e && e.name === 'AbortError') ? 'gemini_timeout' : 'gemini_network';
+        if (e && e.name === 'AbortError') break; // تایم‌اوت: مدل بعدی همان کندی را تکرار می‌کند؛ سریع‌تر به پشتیبان برو
         lastStatus = 504;
       }
     }
@@ -709,6 +710,7 @@ function createHandler(opts) {
         lastError = 'gemini_tts_bad_audio';
       } catch (e) {
         lastError = (e && e.name === 'AbortError') ? 'gemini_tts_timeout' : 'gemini_tts_network';
+        if (e && e.name === 'AbortError') break; // تایم‌اوت: مدل بعدی همان کندی را تکرار می‌کند؛ سریع‌تر به پشتیبان برو
         lastStatus = 504;
       }
     }
@@ -756,6 +758,7 @@ function createHandler(opts) {
         return { ok: true, provider: 'groq', model, json: parsed };
       } catch (e) {
         lastError = (e && e.name === 'AbortError') ? 'groq_timeout' : 'groq_network';
+        if (e && e.name === 'AbortError') break; // تایم‌اوت: مدل بعدی همان کندی را تکرار می‌کند؛ سریع‌تر به پشتیبان برو
         lastStatus = 504;
       }
     }
@@ -841,6 +844,7 @@ function createHandler(opts) {
         return { ok: true, provider: 'openai', model: attempt.model, buffer: audio, contentType: 'audio/mpeg' };
       } catch (e) {
         lastError = (e && e.name === 'AbortError') ? 'openai_tts_timeout' : 'openai_tts_network';
+        if (e && e.name === 'AbortError') break; // تایم‌اوت: مدل بعدی همان کندی را تکرار می‌کند؛ سریع‌تر به پشتیبان برو
         lastStatus = 504;
       }
     }
@@ -951,25 +955,25 @@ function createHandler(opts) {
         models: uniqueModels(env.GEMINI_TTS_MODEL, DEFAULT_GEMINI_TTS_MODELS),
         voice: String(env.GEMINI_TTS_VOICE || 'Kore').trim() || 'Kore',
         text: ttsText,
-        timeoutMs: opts.ttsTimeoutMs || 18000
+        timeoutMs: opts.ttsTimeoutMs || 10000
       }) : { ok: false, error: 'gemini_not_configured' };
       if (!ttsRes.ok && elevenLabsKey) {
         ttsRes = await callElevenLabsTts({
           apiKey: elevenLabsKey,
           voiceId: String(env.ELEVENLABS_VOICE_ID || '21m00Tcm4TlvDq8ikWAM').trim(),
           model: String(env.ELEVENLABS_TTS_MODEL || 'eleven_v3').trim(),
-          text: ttsText, timeoutMs: opts.ttsTimeoutMs || 20000
+          text: ttsText, timeoutMs: opts.ttsTimeoutMs || 10000
         });
       }
       if (!ttsRes.ok && azureReady) {
         ttsRes = await callAzureTts({
           apiKey: azureSpeechKey, region: azureSpeechRegion,
           voice: String(env.AZURE_TTS_VOICE || 'fa-IR-DilaraNeural').trim(),
-          text: ttsText, timeoutMs: opts.ttsTimeoutMs || 20000
+          text: ttsText, timeoutMs: opts.ttsTimeoutMs || 10000
         });
       }
       if (!ttsRes.ok && openAiKey) {
-        ttsRes = await callOpenAiTts({ apiKey: openAiKey, text: ttsText, timeoutMs: opts.ttsTimeoutMs || 20000 });
+        ttsRes = await callOpenAiTts({ apiKey: openAiKey, text: ttsText, timeoutMs: opts.ttsTimeoutMs || 10000 });
       }
       if (!ttsRes.ok) {
         return sendJson(res, 503, {
@@ -1150,14 +1154,14 @@ function createHandler(opts) {
             models: geminiModels,
             systemPrompt: SYSTEM_PROMPT_TEXT,
             userText: userPrompt,
-            timeoutMs: opts.textTimeoutMs || 9000
+            timeoutMs: opts.textTimeoutMs || 8000
           })
         : await callGroq({
             apiKey: groqKey,
             models: groqModels,
             systemPrompt: SYSTEM_PROMPT_TEXT,
             userText: userPrompt,
-            timeoutMs: opts.textTimeoutMs || 9000
+            timeoutMs: opts.textTimeoutMs || 8000
           });
 
       if (out.ok) {

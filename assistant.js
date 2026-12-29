@@ -52,13 +52,30 @@
     return window.cloudClient || null;
   }
 
+  var authTokenCache_ = { token: '', expiresAt: 0 };
   async function getAuthToken_() {
+    // v5.18.43: توکن تا نزدیک انقضا کش می‌شود؛ قبلاً برای هر پاسخ/صدا/وضعیت
+    // یک getSession جدا زده می‌شد.
+    if (authTokenCache_.token && Date.now() < authTokenCache_.expiresAt - 60000) return authTokenCache_.token;
     var cl = getCloudClient_();
     if (!cl || !cl.auth || typeof cl.auth.getSession !== 'function') return '';
     try {
       var r = await cl.auth.getSession();
-      return (r && r.data && r.data.session && r.data.session.access_token) || '';
+      var session = r && r.data && r.data.session;
+      var token = (session && session.access_token) || '';
+      authTokenCache_ = {
+        token: token,
+        expiresAt: session && session.expires_at ? Number(session.expires_at) * 1000 : Date.now() + 5 * 60 * 1000
+      };
+      return token;
     } catch (e) { return ''; }
+  }
+  function fetchWithTimeout_(url, init, timeoutMs) {
+    if (typeof AbortController === 'undefined') return fetch(url, init);
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, timeoutMs);
+    var opts = Object.assign({}, init || {}, { signal: controller.signal });
+    return fetch(url, opts).finally(function () { clearTimeout(timer); });
   }
 
   function compactCatalog_() {
@@ -451,17 +468,11 @@
       var token = await getAuthToken_();
       if (seq !== ctx.speakSeq || !ctx.speakOn) return;
       if (!token) { fallback(); return; }
-      var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      var timer = controller ? setTimeout(function () { controller.abort(); }, 12000) : null;
-      var res;
-      try {
-        res = await fetch('/api/assistant', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ kind: 'tts', text: clean.slice(0, 240) }),
-          signal: controller ? controller.signal : undefined
-        });
-      } finally { if (timer) clearTimeout(timer); }
+      var res = await fetchWithTimeout_('/api/assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ kind: 'tts', text: clean.slice(0, 240) })
+      }, 9000);
       if (seq !== ctx.speakSeq || !ctx.speakOn) return;
       if (!res.ok) { fallback(); return; }
       var blob = await res.blob();
@@ -684,16 +695,19 @@
 
   async function refreshServerStatus_(force) {
     if (ctx.statusChecked && !force) return ctx.serverStatus;
+    if (ctx.statusPromise) return ctx.statusPromise;
+    if (!force && ctx.statusAttemptAt && Date.now() - ctx.statusAttemptAt < 30000) return ctx.serverStatus;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
     if (typeof fetch !== 'function') return null;
+    ctx.statusAttemptAt = Date.now();
+    ctx.statusPromise = (async function () {
     var token = await getAuthToken_();
     if (!token) return null;
-    ctx.statusChecked = true;
     try {
-      var r = await fetch('/api/assistant', {
+      var r = await fetchWithTimeout_('/api/assistant', {
         method: 'GET',
         headers: { 'Authorization': 'Bearer ' + token }
-      });
+      }, 6000);
       if (!r.ok) return null;
       var j = await r.json().catch(function () { return null; });
       if (j && j.ok && j.providers) {
@@ -706,10 +720,13 @@
         };
         syncProviderUI_();
         if (ctx.serverStatus.ocr) updateOcrCapUI_(ctx.serverStatus.ocr);
+        ctx.statusChecked = true;
         return ctx.serverStatus;
       }
     } catch (e) {}
     return null;
+    })();
+    try { return await ctx.statusPromise; } finally { ctx.statusPromise = null; }
   }
 
   function setMode_(m) {
@@ -3497,7 +3514,7 @@
       { speakText: 'در حال خواندن عکس حواله‌ام عزیزم.' });
     try {
       var imgData = await compressImageFile_(file);
-      var res = await fetch('/api/assistant', {
+      var res = await fetchWithTimeout_('/api/assistant', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -3510,7 +3527,7 @@
           imageBase64: imgData.imageBase64,
           catalog: compactCatalog_()
         })
-      });
+      }, 60000);
       var json = await res.json().catch(function () { return null; });
       if (json && json.ocrCap) {
         var capObj = Object.assign({}, json.ocrCap);
@@ -3666,6 +3683,10 @@
     applyPanelPos_();
     refreshChips_(false);
     refreshServerStatus_();
+    // آفلاین: موتور صدای فارسی از همین حالا آماده شود تا اولین پاسخ منتظر بارگذاریش نماند
+    if (ctx.speakOn && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      try { loadOfflineTts_().catch(function () {}); } catch (e) {}
+    }
     // همان ضربهٔ باز کردن MOBO ژست کاربر است: میکروفن خودکار و پیوسته باز می‌شود و MOBO ساکت گوش می‌دهد
     startListening_();
   }
@@ -3780,11 +3801,11 @@
         temperature: 0.2,
         max_tokens: 400
       };
-      var res = await fetch(base + '/chat/completions', {
+      var res = await fetchWithTimeout_(base + '/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.key },
         body: JSON.stringify(body)
-      });
+      }, 20000);
       var j = await res.json().catch(function () { return null; });
       if (pendingEl && pendingEl.parentNode) pendingEl.remove();
       var txt = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
@@ -3821,7 +3842,7 @@
       }
       // حفاظت حریم خصوصی: شماره‌های تلفن قبل از خروج از گوشی ماسک می‌شوند
       var redacted = Core.redactPhones(clean);
-      var res = await fetch('/api/assistant', {
+      var res = await fetchWithTimeout_('/api/assistant', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -3834,7 +3855,7 @@
           text: redacted.text,
           catalog: compactCatalog_()
         })
-      });
+      }, 20000);
       var json = await res.json().catch(function () { return null; });
       if (pendingEl && pendingEl.parentNode) pendingEl.remove();
 

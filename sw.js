@@ -1,10 +1,12 @@
-const CACHE = 'amin-anbar-v5.18.42';
+const CACHE = 'amin-anbar-v5.18.43';
 const FILES = [
   './',
   './index.html',
   './styles.css',
   './design.css',
+  './fonts/vazirmatn.css',
   './fonts/Vazirmatn-Variable.woff2',
+  './fonts/Vazirmatn-Variable.woff',
   './app.js',
   './addons.js',
   './scanner.js',
@@ -24,8 +26,6 @@ const FILES = [
   './icon-192.png',
   './icon-512.png',
   './lock.js',
-  './screenshots/home-night.png',
-  './screenshots/home-day.png',
   './vendor/supabase-2.45.4.js',
   './vendor/591.supabase.js',
   // صدای فارسی آفلاین MOBO (eSpeak NG/WASM): پیش‌کش پس‌زمینه تا بدون اینترنت هم حرف بزند؛
@@ -41,10 +41,9 @@ const FILES = [
 ];
 
 const REQUIRED_FILES = [
-  './', './index.html', './styles.css', './app.js', './addons.js', './fonts/vazirmatn.css', './fonts/Vazirmatn-Variable.woff2', './fonts/Vazirmatn-Variable.woff',
+  './', './index.html', './styles.css', './design.css', './app.js', './addons.js', './fonts/vazirmatn.css', './fonts/Vazirmatn-Variable.woff2', './fonts/Vazirmatn-Variable.woff',
   './scanner.js', './assistant.js',
   './mobo-face.svg', './logo.js', './lock.js', './cloud-config.js',
-  './lib/backup.js',
   './lib/backup.js', './lib/health.js', './lib/stock.js', './lib/assistant.js', './manifest.json'
 ];
 const OPTIONAL_FILES = FILES.filter(url => !REQUIRED_FILES.includes(url));
@@ -53,10 +52,9 @@ self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     // Do not install a partial app shell: keep the previous active cache intact on failure.
+    // v5.18.43: فقط پوستهٔ اصلی هنگام نصب می‌آید؛ فایل‌های اختیاری (صدای آفلاین و…)
+    // بعداً و یکی‌یکی در پس‌زمینه پیش‌کش می‌شوند تا نصب/به‌روزرسانی با MOBO رقابت نکند.
     await cache.addAll(REQUIRED_FILES);
-    await Promise.all(OPTIONAL_FILES.map(url => cache.add(url).catch(err => {
-      console.warn('[SW] optional precache failed:', url, err && err.message ? err.message : err);
-    })));
   })());
 });
 
@@ -68,9 +66,33 @@ self.addEventListener('activate', (e) => {
   }));
 });
 
+let optionalPrecacheStarted = false;
+async function precacheOptional_() {
+  if (optionalPrecacheStarted) return;
+  optionalPrecacheStarted = true;
+  const cache = await caches.open(CACHE);
+  for (const url of OPTIONAL_FILES) {
+    try {
+      if (await cache.match(url)) continue;
+      await cache.add(url);
+    } catch (err) {
+      console.warn('[SW] optional precache failed:', url, err && err.message ? err.message : err);
+    }
+  }
+}
+
 self.addEventListener('message', (e) => {
   if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+  if (e.data && e.data.type === 'PRECACHE_OPTIONAL' && e.waitUntil) e.waitUntil(precacheOptional_());
 });
+
+function putInCache_(request, res) {
+  if (!res || !res.ok || res.type !== 'basic') return;
+  const copy = res.clone();
+  caches.open(CACHE)
+    .then((c) => c.put(request, copy))
+    .catch((err) => console.warn('[SW] cache put failed:', request.url, err && err.message ? err.message : err));
+}
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
@@ -81,19 +103,37 @@ self.addEventListener('fetch', (e) => {
   }
   if (url.pathname.startsWith('/api/')) return;
 
-  e.respondWith(
-    fetch(e.request).then((res) => {
-      if (res && res.ok && res.type === 'basic') {
-        const copy = res.clone();
-        caches.open(CACHE)
-          .then((c) => c.put(e.request, copy))
-          .catch((err) => console.warn('[SW] cache put failed:', e.request.url, err && err.message ? err.message : err));
+  const isNavigation = e.request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');
+  if (isNavigation) {
+    // صفحهٔ اصلی شبکه‌اول با سقف انتظار: روی شبکهٔ کند، نسخهٔ کش‌شده فوری باز می‌شود
+    // و پاسخ تازه در پس‌زمینه کش را به‌روز می‌کند؛ روی شبکهٔ خوب همیشه نسخهٔ تازه می‌آید.
+    e.respondWith((async () => {
+      const cached = await caches.match(e.request) || await caches.match('./index.html');
+      const network = fetch(e.request).then((res) => { putInCache_(e.request, res); return res; });
+      if (!cached) return network;
+      let timer = null;
+      const slow = new Promise((resolve) => { timer = setTimeout(() => resolve(cached), 2500); });
+      try {
+        return await Promise.race([network, slow]);
+      } catch (err) {
+        return cached;
+      } finally {
+        if (timer) clearTimeout(timer);
+        network.catch(() => {});
       }
-      return res;
-    }).catch(() =>
-      caches.match(e.request).then((m) =>
-        m || (e.request.mode === 'navigate' ? caches.match('./index.html') : Promise.reject(new Error('offline')))
-      )
-    )
-  );
+    })());
+    return;
+  }
+
+  // فایل‌های ثابت (JS/CSS/فونت/تصویر/صدای آفلاین): اول کش، بعد تازه‌سازی پس‌زمینه.
+  // قبلاً شبکه‌اول بود و هر باز شدن روی شبکهٔ کند منتظر دانلود دوبارهٔ همه می‌ماند.
+  e.respondWith((async () => {
+    const cached = await caches.match(e.request);
+    const network = fetch(e.request).then((res) => { putInCache_(e.request, res); return res; });
+    if (cached) {
+      if (e.waitUntil) e.waitUntil(network.catch(() => {}));
+      return cached;
+    }
+    return network;
+  })());
 });

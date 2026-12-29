@@ -1,4 +1,4 @@
-/* الماس‌های شیشه‌ای مایع + حباب انتخاب داخل برنامه (v5.18.42، محلی/پیش‌نمایش) */
+/* الماس‌های شیشه‌ای مایع + حباب انتخاب داخل برنامه (v5.18.40، محلی/پیش‌نمایش) */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -51,8 +51,8 @@ test('reduced motion حرکت مایع را خاموش می‌کند', () => {
   assert.match(tail, /\.liquid-selection/);
 });
 
-test('نسخه 5.18.42 همه‌جا هم‌گام است', () => {
-  assert.match(read('package.json'), /"version": "5\.18\.42"/);
-  assert.match(read('app.js'), /APP_VERSION = '5\.18\.42'/);
-  assert.match(read('sw.js'), /amin-anbar-v5\.18\.42/);
+test('نسخه 5.18.43 همه‌جا هم‌گام است', () => {
+  assert.match(read('package.json'), /"version": "5\.18\.43"/);
+  assert.match(read('app.js'), /APP_VERSION = '5\.18\.43'/);
+  assert.match(read('sw.js'), /amin-anbar-v5\.18\.43/);
 });

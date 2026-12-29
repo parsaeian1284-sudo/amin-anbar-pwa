@@ -214,7 +214,7 @@
   window.loadingReceiptHtml_ = function (wb, trip) {
     const idx = (wb.trips || []).indexOf(trip);
     const td = 'border:1px solid #E1E5E1;padding:5px;text-align:center;font-size:12px';
-    const th = 'border:1px solid #000000;padding:6px;background:#151515;color:#fff;font-size:12px';
+    const th = 'border:1px solid #000000;padding:6px;background:#ffffff;color:#000000;font-size:12px';
     let missingTripRate = false;
     const rows = (trip.lines || []).map(l => {
       const it = (state.items || []).find(x => x.id === l.itemId) || {};
@@ -231,8 +231,8 @@
     const loadedAll = (wb.items || []).reduce((s, l) => s + (Number(l.loaded) || 0), 0);
     const st = wbStatus(wb);
     const info = (k, v) => '<div style="font-size:12px"><span style="color:var(--muted)">' + k + ':</span> <b>' + esc(v || '—') + '</b></div>';
-    return '<div style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#fff;color:#000000;padding:10px">' +
-      receiptHeaderHtml('برگه بارگیری', trip.date, 'تاریخ بارگیری', trip.time, false) +
+    return '<div class="wb-paper wb-paper-out" style="font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl;background:#ffffff;color:#000000;padding:10px">' +
+      receiptHeaderHtml('برگه بارگیری', trip.date, 'تاریخ بارگیری', trip.time, false, true) +
       (missingTripRate ? '<div style="color:#9a3412;background:#fff7ed;padding:7px">هشدار: نرخ تاریخی برخی ردیف‌ها مشخص نیست؛ متراژ با نرخ فعلی محاسبه شده است.</div>' : '') +
       '<div style="display:flex;justify-content:space-between;margin:10px 2px;font-size:13px"><span>شماره حواله اصلی: <b>' + esc(wb.no) + '</b></span><span>برگه بارگیری: <b>' + esc(wb.no) + '-B' + faNum(idx + 1, 0) + '</b></span></div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;border:1px solid #E1E5E1;border-radius:10px;padding:8px;margin-bottom:8px">' +
@@ -246,7 +246,7 @@
       '<tfoot><tr style="font-weight:700"><td colspan="4" style="' + td + '">جمع این بارگیری</td><td style="' + td + '">' + faNum(cnt, 0) + '</td><td style="' + td + '"></td><td style="' + td + '"></td></tr></tfoot></table>' +
       '<div style="margin-top:8px;font-size:12px;display:flex;gap:14px;flex-wrap:wrap"><span>جمع تا این ماشین: <b>' + faNum(cumul, 0) + '</b> از <b>' + faNum(total, 0) + '</b> کارتن</span><span>بارگیری‌شده کل: <b>' + faNum(loadedAll, 0) + '</b></span><span>باقی‌مانده: <b>' + faNum(Math.max(0, total - loadedAll), 0) + '</b> کارتن</span></div>' +
       '<div style="margin-top:22px;display:flex;justify-content:flex-start"><div style="width:260px;text-align:center"><div style="font-size:12px;font-weight:700">Driver / Receiver Signature</div>' +
-        (trip.sig ? '<img src="' + trip.sig + '" style="height:70px;max-width:240px;margin-top:4px">' + (trip.driver ? '<div style="font-size:12px;font-weight:700;margin-top:2px">' + esc(trip.driver) + '</div>' : '') : '<div style="height:70px"></div>') +
+        (trip.sig ? '<img src="' + trip.sig + '" style="height:70px;max-width:240px;margin-top:4px;background:#ffffff;filter:none">' + (trip.driver ? '<div style="font-size:12px;font-weight:700;margin-top:2px;color:#000000">' + esc(trip.driver) + '</div>' : '') : '<div style="height:70px"></div>') +
         '<div style="border-top:1px solid #000000;margin-top:4px;font-size:11px;padding-top:2px">امضای راننده / تحویل‌گیرنده</div></div></div>' +
       footLogoHtml() + '</div>';
   };
@@ -257,7 +257,7 @@
   window.pdfLoadingReceipt = function (wbId, tripId) {
     const wb = state.waybills.find(w => w.id === wbId), t = wb && (wb.trips || []).find(x => x.id === tripId); if (!t) return;
     const idx = wb.trips.indexOf(t);
-    sharePdfFromHtml_(loadingReceiptHtml_(wb, t), 'برگه-بارگیری-' + wb.no + '-B' + (idx + 1) + '.pdf', 'برگه بارگیری ' + wb.no);
+    sharePdfFromHtml_(loadingReceiptHtml_(wb, t), 'برگه-بارگیری-' + wb.no + '-B' + (idx + 1) + '.pdf', 'برگه بارگیری ' + wb.no, null, { paper: true });
   };
 
   // ---- بلوک بارگیری‌ها در نمایش حواله: وضعیت، برگه‌ی جدا، و اطلاعات کامل‌تر ----
@@ -1855,7 +1855,12 @@
     decorateCardTitles();
     // observe dynamic cards
     const main = document.getElementById('main') || document.body;
-    new MutationObserver(() => decorateCardTitles(main)).observe(main, { childList: true, subtree: true });
+    let decoSch = false;
+    new MutationObserver((muts) => {
+      if (!muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.tagName === 'H3' || (n.querySelector && n.querySelector('h3')))))) return;
+      if (decoSch) return; decoSch = true;
+      requestAnimationFrame(() => { decoSch = false; decorateCardTitles(main); });
+    }).observe(main, { childList: true, subtree: true });
   });
 })();
 
@@ -2859,7 +2864,10 @@
     root.querySelectorAll('.dash-section').forEach(s => { const h = (s.querySelector('h3') || {}).textContent || ''; if (h.indexOf('کمبود') >= 0) s.remove(); });
   }
   let pending = false;
-  const obs = new MutationObserver(() => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; pruneDashboard(document.body); }); });
+  const obs = new MutationObserver((muts) => {
+    const relevant = muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.classList.contains('dash-kpi') || n.classList.contains('dash-section') || (n.querySelector && n.querySelector('.dash-kpi,.dash-section')))));
+    if (!relevant || pending) return; pending = true; requestAnimationFrame(() => { pending = false; pruneDashboard(document.body); });
+  });
   document.addEventListener('DOMContentLoaded', () => { pruneDashboard(document.body); obs.observe(document.body, { childList: true, subtree: true }); });
   if (document.readyState !== 'loading') { pruneDashboard(document.body); obs.observe(document.body, { childList: true, subtree: true }); }
 })();
@@ -2955,7 +2963,9 @@
   }
   let scheduled = false;
   const run = () => { if (scheduled) return; scheduled = true; requestAnimationFrame(() => { scheduled = false; try { tidy(); } catch (e) {} }); };
-  new MutationObserver(run).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver((muts) => {
+    if (muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.classList.contains('incoming-item-row') || (n.querySelector && n.querySelector('.incoming-item-row,#inPallets')))))) run();
+  }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('DOMContentLoaded', run);
   run();
 })();
@@ -2982,7 +2992,8 @@
     panel.hidden = true; done = true; return true;
   }
   const tryBuild = () => { try { build(); } catch (e) {} };
-  new MutationObserver(() => { if (!done) tryBuild(); }).observe(document.body, { childList: true, subtree: true });
+  const entryObs = new MutationObserver(() => { if (!done) tryBuild(); if (done) entryObs.disconnect(); });
+  entryObs.observe(document.body, { childList: true, subtree: true });
   document.addEventListener('DOMContentLoaded', tryBuild);
   tryBuild();
 })();
@@ -2997,8 +3008,9 @@
     });
   }
   let sch = false;
-  new MutationObserver(() => { if (sch) return; sch = true; requestAnimationFrame(() => { sch = false; iconize(); }); })
-    .observe(document.body, { childList: true, subtree: true });
+  const iconObs = new MutationObserver(() => { if (sch) return; sch = true; requestAnimationFrame(() => { sch = false; iconize(); }); });
+  const invTab = document.getElementById('tab-inventory');
+  iconObs.observe(invTab || document.body, { childList: true, subtree: true });
   document.addEventListener('DOMContentLoaded', iconize);
   iconize();
 })();
@@ -3046,9 +3058,8 @@
     b.onclick = () => { localStorage.setItem('sfxOn', sfxOn() ? '0' : '1'); label(); if (sfxOn()) beep(); };
     label();
   }
-  let sch = false;
-  new MutationObserver(() => { if (sch) return; sch = true; requestAnimationFrame(() => { sch = false; sfxCard(); }); }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('DOMContentLoaded', sfxCard); sfxCard();
+  let sfxTries = 0; const sfxTimer = setInterval(() => { sfxCard(); if (document.getElementById('sfxCard') || ++sfxTries > 10) clearInterval(sfxTimer); }, 1000);
 })();
 
 /* v5.2: بارگیری با کارتن، متراژ یا برگ؛ همه به کارتن تبدیل می‌شوند (همان قاعده‌ی حواله) */
@@ -3089,8 +3100,10 @@ window.unitToCartons_ = unitToCartons_;
     };
   }
   let sch = false;
-  new MutationObserver(() => { if (sch) return; sch = true; requestAnimationFrame(() => { sch = false; addUnits(); }); })
-    .observe(document.body, { childList: true, subtree: true });
+  new MutationObserver((muts) => {
+    if (!muts.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.classList.contains('tp-qty') || (n.querySelector && n.querySelector('.tp-qty')))))) return;
+    if (sch) return; sch = true; requestAnimationFrame(() => { sch = false; addUnits(); });
+  }).observe(document.body, { childList: true, subtree: true });
 })();
 
 
@@ -3619,7 +3632,7 @@ window.unitToCartons_ = unitToCartons_;
       if (/کار امروز|پشتیبان|وضعیت پشتیبان|شب یلدا/.test(c.textContent) && c.children.length < 40) c.style.setProperty('display', 'none', 'important');
     });
   }
-  ready(function () { clean(); setInterval(clean, 900); document.addEventListener('click', function () { setTimeout(clean, 80); }, true); });
+  ready(function () { clean(); setInterval(function () { if (!document.hidden) clean(); }, 8000); document.addEventListener('click', function () { setTimeout(clean, 80); }, true); });
 })();
 
 /* --- v5.18.13: آیکن دستیار = ربات MFS؛ تأیید نمایش --- */
@@ -3634,7 +3647,11 @@ window.unitToCartons_ = unitToCartons_;
       if (ico) ico.replaceWith(img); else b.insertBefore(img, b.firstChild);
     });
   }
-  ready(function () { swapAssistant(); setInterval(swapAssistant, 1500); });
+  ready(function () {
+    swapAssistant();
+    let tries = 0;
+    const t = setInterval(function () { swapAssistant(); if (++tries >= 8) clearInterval(t); }, 1500);
+  });
 })();
 
 /* --- v5.18.14: رفع باگ ورود از لوزی‌ها + دکمه‌ی روز/شب (ماه و خورشید) --- */
@@ -3693,15 +3710,17 @@ window.unitToCartons_ = unitToCartons_;
     if (!dark) return;
     const act = document.querySelector('.tab-content.active'); if (!act) return;
     act.querySelectorAll('div, section, iframe, pre, table').forEach(function (el) {
-      if (el.closest('.orbit2') || el.closest('.dark-flip')) return;
+      if (el.closest('.orbit2') || el.closest('.dark-flip') || el.closest('.wb-paper') || el.closest('#receipt') || el.closest('#pdf-temp')) return;
       const r = el.getBoundingClientRect(); if (r.width < 120 || r.height < 60) return;
       const L = lum(getComputedStyle(el).backgroundColor);
       if (L > 0.82) el.classList.add('dark-flip');
     });
   }
   ready(function () {
-    document.addEventListener('click', function () { setTimeout(function () { try { flip(); } catch (e) {} }, 40); }, true);
-    setInterval(function () { try { flip(); } catch (e) {} }, 4000);
+    document.addEventListener('click', function () {
+      setTimeout(function () { try { flip(); } catch (e) {} }, 40);
+      setTimeout(function () { try { flip(); } catch (e) {} }, 700);
+    }, true);
     setTimeout(function () { try { flip(); } catch (e) {} }, 600);
   });
 })();
@@ -3741,7 +3760,11 @@ window.unitToCartons_ = unitToCartons_;
     });
     card.querySelector('.bg-reset').addEventListener('click', function () { localStorage.removeItem(KEY); apply(); });
   }
-  ready(function () { apply(); ensureCard(); setInterval(ensureCard, 2000); });
+  ready(function () {
+    apply(); ensureCard();
+    let tries = 0;
+    const t = setInterval(function () { ensureCard(); const tab = document.getElementById('tab-settings'); if ((tab && tab.querySelector('.bg-card')) || ++tries >= 8) clearInterval(t); }, 2000);
+  });
 })();
 
 /* --- v5.18.31: کهکشان لوزی‌ها (آرام و لوکس) + عدد زنده روی هر لوزی --- */
@@ -3749,6 +3772,7 @@ window.unitToCartons_ = unitToCartons_;
   function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true }); else fn(); }
   function fa(n) { try { return Number(n).toLocaleString('fa-IR'); } catch (e) { return String(n); } }
   function readState() {
+    try { if (typeof state !== 'undefined' && state) return state; } catch (e) {}
     try { return JSON.parse(localStorage.getItem('amin_v4') || '{}') || {}; } catch (e) { return {}; }
   }
   function liveNumbers(st) {
@@ -3792,7 +3816,12 @@ window.unitToCartons_ = unitToCartons_;
   }
   ready(function () {
     paint();
-    setInterval(paint, 4000);
+    setInterval(function () {
+      if (document.hidden) return;
+      const home = document.getElementById('tab-inventory');
+      if (home && !home.classList.contains('active')) return;
+      paint();
+    }, 15000);
     document.addEventListener('click', function () { setTimeout(paint, 300); }, true);
     // کشیدن روی فضای خالی مدار: تمرکز نور روی لوزی بعدی می‌چرخد (بدون جابه‌جایی چیدمان)
     var orbit = document.querySelector('.orbit2');
@@ -3956,7 +3985,16 @@ window.unitToCartons_ = unitToCartons_;
     refreshAll(false);
     setTimeout(schedule, 250);
     if (typeof MutationObserver === 'function' && document.body) {
-      new MutationObserver(schedule).observe(document.body, {
+      new MutationObserver(function (muts) {
+        const relevant = muts.some(function (m) {
+          if (m.type === 'attributes') {
+            const t = m.target;
+            return t && t.classList && (t.classList.contains('chip') || t.classList.contains('wb-unit-chip') || t.classList.contains('tab-content'));
+          }
+          return [...m.addedNodes].some(n => n.nodeType === 1 && n.querySelector && n.querySelector(GROUP_SELECTOR));
+        });
+        if (relevant) schedule();
+      }).observe(document.body, {
         childList: true, subtree: true,
         attributes: true, attributeFilter: ['class']
       });

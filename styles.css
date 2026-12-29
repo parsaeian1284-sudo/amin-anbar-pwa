@@ -827,8 +827,22 @@ body.inventory-viewer-mode #cloudLoginBrand {display:none !important}
 /* ===== v5.7.2 — کارت‌های آمار موزاییکی ===== */
 .stat, .ds-cell {position: relative;border-radius: 6px !important}
 .stat::before, .ds-cell::before {content: '';position: absolute;inset: 3px;border-radius: 4px;pointer-events: none}
-body.theme-dark.emerald [style*="background:#fff"]:not(#receipt):not(#receipt *),
-body.theme-dark.emerald [style*="background:#ffffff"]:not(#receipt):not(#receipt *) { background: linear-gradient(165deg, #191919, #101010) !important; }
+body.theme-dark.emerald [style*="background:#fff"]:not(#receipt):not(#receipt *):not(.wb-paper-out):not(.wb-paper-out *),
+body.theme-dark.emerald [style*="background:#ffffff"]:not(#receipt):not(#receipt *):not(.wb-paper-out):not(.wb-paper-out *) { background: linear-gradient(165deg, #191919, #101010) !important; }
+/* v5.18.43: رسید حواله خروجی همیشه کاغذ سفید/متن مشکی — روی صفحه، چاپ و PDF، در هر دو تم */
+.wb-paper-out, .wb-paper-out *, #pdf-temp .wb-paper-out, #pdf-temp .wb-paper-out * {
+  background-color:#ffffff !important; color:#000000 !important; border-color:#000000 !important; filter:none !important;
+}
+.wb-paper-out img, #pdf-temp .wb-paper-out img { background:#ffffff !important; }
+.wb-paper-out img.wm, #pdf-temp .wb-paper-out img.wm { opacity:.05 !important; background:transparent !important; }
+@media print {
+  #receipt .wb-paper-out, #receipt .wb-paper-out *, #receipt .wb-paper-out .lh, #receipt .wb-paper-out .lh *,
+  #receipt .wb-paper-out thead th, #receipt .wb-paper-out tbody td, #receipt .wb-paper-out tfoot td {
+    background:#ffffff !important; color:#000000 !important; border-color:#000000 !important; filter:none !important;
+  }
+  #receipt .wb-paper-out img { background:#ffffff !important; }
+  #receipt .wb-paper-out img.wm { opacity:.05 !important; background:transparent !important; }
+}
 
 /* ===== v5.7.3 — اسکنر دوربین + دفتر حساب مشتریان ===== */
 #scanOverlay {position: fixed;inset: 0;z-index: 400;display: none;flex-direction: column}

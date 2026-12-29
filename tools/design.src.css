@@ -750,6 +750,12 @@ html body .wb-paper tfoot td { background:#EEF1EE; color:#000000; border-color:#
 html body .wb-paper tr[style*="FAFBF9"] td { background:#FAFBF9; }
 html body .wb-paper .lh, html body .wb-paper .lh * { color:#989898; }
 html body .wb-paper img.wm { opacity:.05; }
+/* v5.18.43: رسید حواله خروجی همیشه سفید/مشکی در هر دو تم (موجودی و گزارش روزانه دست‌نخورده) */
+html body .wb-paper-out, html body .wb-paper-out *, html body .wb-paper-out .lh, html body .wb-paper-out .lh *,
+html body .wb-paper-out th, html body .wb-paper-out thead th, html body .wb-paper-out td,
+html body .wb-paper-out tfoot tr, html body .wb-paper-out tfoot td { background:#FFFFFF; color:#000000; border-color:#000000; filter:none; }
+html body .wb-paper-out img { background:#FFFFFF; }
+html body .wb-paper-out img.wm { opacity:.05; background:transparent; }
 
 /* ---------- چیپ‌ها و نشان‌ها ---------- */
 html body .chip { background:var(--ds-surface-2); color:var(--ds-muted); border:1px solid var(--ds-line-2); }
@@ -1030,7 +1036,7 @@ html body .scan-close, html body .scan-torch { background:rgba(232,213,163,.12);
 html body .scan-hit { color:#7FC8A9; }
 
 /* ---------- خنثی‌ساز بلوک‌های سفید تزریقی در شب ---------- */
-html body.theme-dark [style*="background:#fff"], html body.theme-dark [style*="background:#ffffff"], html body.theme-dark [style*="background: #fff"] { background:var(--ds-surface); color:var(--ds-text); }
+html body.theme-dark [style*="background:#fff"]:not(.wb-paper-out):not(.wb-paper-out *), html body.theme-dark [style*="background:#ffffff"]:not(.wb-paper-out):not(.wb-paper-out *), html body.theme-dark [style*="background: #fff"]:not(.wb-paper-out):not(.wb-paper-out *) { background:var(--ds-surface); color:var(--ds-text); }
 html body.theme-dark .dark-flip { background:var(--ds-surface); color:var(--ds-text); }
 html body.custom-bg:not(.not-home)::after { background:linear-gradient(180deg,rgba(247,243,234,.55),rgba(247,243,234,.2)); }
 html body.theme-dark.custom-bg:not(.not-home)::after { background:linear-gradient(180deg,rgba(11,10,8,.6),rgba(11,10,8,.3)); }
@@ -1379,4 +1385,11 @@ html body .ai-sheet .ai-chip {background:var(--ds-acc-soft); color:var(--ds-acc-
 html body.theme-dark .ai-sheet .ai-chip {color:var(--ds-gold-ink); border-color:var(--ds-gold);}
 html body .ai-sheet .ai-send-btn {background:var(--ds-gold-grad); color:var(--ds-gold-grad-tx); font-weight:900;}
 html body .ai-sheet .ai-mic-stop {background:#C81E2B; color:#FFFFFF; font-weight:900;}
+html body .wb-paper-out .lh, html body .wb-paper-out .lh *, html body .wb-paper-out th,
+html body .wb-paper-out thead th, html body .wb-paper-out th *, html body .wb-paper-out p,
+html body .wb-paper-out .empty, html body .wb-paper-out .muted {background:#FFFFFF; color:#000000;}
+html body.theme-dark .wb-paper-out, html body.theme-dark .wb-paper-out *,
+html body:not(.theme-dark) .wb-paper-out, html body:not(.theme-dark) .wb-paper-out * {background:#FFFFFF; color:#000000; border-color:#000000; filter:none;}
+html body.theme-dark .wb-paper-out img, html body:not(.theme-dark) .wb-paper-out img {background:#FFFFFF;}
+html body.theme-dark .wb-paper-out img.wm, html body:not(.theme-dark) .wb-paper-out img.wm {opacity:.05; background:transparent;}
 }}
