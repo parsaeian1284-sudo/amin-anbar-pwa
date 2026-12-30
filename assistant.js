@@ -372,10 +372,12 @@
     if(n)parts.push(under1000(n)); return parts.join(' و ');
   }
 
-  function offlineTtsText_(clean) {
+  function offlineTtsText_(clean, keepZwnj) {
     var text=String(clean||'')
-      .replace(/MOBO/gi,'موبو').replace(/https?:\/\/\S+/g,' ')
-      .replace(/[\u200c\u200d]/g,' ')
+      .replace(/MOBO/gi,'موبو').replace(/https?:\/\/\S+/g,' ');
+    // eSpeak نیم‌فاصله را نمی‌خواهد؛ tiny-ava با نیم‌فاصله بهتر تلفظ می‌کند
+    if (!keepZwnj) text=text.replace(/[\u200c\u200d]/g,' ');
+    text=text
       .replace(/[۰-۹]/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)})
       .replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)})
       .replace(/\u066C/g,'').replace(/(\d),(\d{3})/g,'$1$2')
@@ -424,8 +426,54 @@
     });
     return ctx.offlineTtsPromise;
   }
-  // آفلاین: اگر گوشی صدای فارسی آماده دارد همان، وگرنه موتور فارسی داخل خود اپ.
+  // ---- صدای قشنگ آفلاین tiny-ava (اختیاری؛ فقط با دانلود خود پارسا) ----
+  // هنگام باز شدن اپ هیچ‌چیز دانلود/بارگذاری نمی‌شود؛ پرچم محلی فقط می‌گوید
+  // دانلود قبلاً کامل شده. آنلاین همچنان سرور مقدم است (speakServer_).
+  var TINY_FLAG_KEY_ = 'amin_tiny_ava_v1';
+  function tinyDownloaded_() {
+    try { return localStorage.getItem(TINY_FLAG_KEY_) === '1'; } catch (e) { return false; }
+  }
+  function loadTinyAva_() {
+    if (window.AminTinyAva) return Promise.resolve(window.AminTinyAva);
+    if (ctx.tinyAvaPromise) return ctx.tinyAvaPromise;
+    ctx.tinyAvaPromise = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = new URL('tiny-ava.js', window.location.href).href;
+      script.onload = function () {
+        if (window.AminTinyAva) resolve(window.AminTinyAva);
+        else { ctx.tinyAvaPromise = null; reject(new Error('tiny-ava load failed')); }
+      };
+      script.onerror = function () {
+        ctx.tinyAvaPromise = null;
+        reject(new Error('tiny-ava load failed'));
+      };
+      document.head.appendChild(script);
+    });
+    return ctx.tinyAvaPromise;
+  }
+  async function speakTiny_(clean, seq, onFail) {
+    try {
+      var tiny = await loadTinyAva_();
+      if (seq !== ctx.speakSeq || !ctx.speakOn) return;
+      var blob = await tiny.synthesizeBlob(offlineTtsText_(clean, true));
+      if (seq !== ctx.speakSeq || !ctx.speakOn) return;
+      if (!blob || !blob.size) throw new Error('empty tiny-ava audio');
+      playSpeakBlob_(blob, seq, onFail);
+    } catch (e) {
+      if (seq === ctx.speakSeq && ctx.speakOn && onFail) onFail();
+    }
+  }
+  // آفلاین: اگر صدای قشنگ دانلود شده همان (مانا)؛ خطا داد یا دانلود نشده بود،
+  // مسیر قبلی: صدای فارسی گوشی، وگرنه eSpeak داخل اپ.
   async function speakOffline_(clean, seq) {
+    if (seq !== ctx.speakSeq || !ctx.speakOn) return;
+    if (tinyDownloaded_()) {
+      speakTiny_(clean, seq, function () { speakOfflineLegacy_(clean, seq); });
+      return;
+    }
+    speakOfflineLegacy_(clean, seq);
+  }
+  async function speakOfflineLegacy_(clean, seq) {
     if (seq !== ctx.speakSeq || !ctx.speakOn) return;
     var wasmFail = function () {
       if (seq !== ctx.speakSeq || !ctx.speakOn) return;
@@ -567,11 +615,26 @@
           '</div>' +
           '<div class="ai-prov-toggle-row"><button type="button" class="ai-prov-toggle" id="aiProvToggle" aria-expanded="false" aria-controls="aiProvBar">⚙️ تنظیمات موتور</button></div>' +
           '<div class="ai-prov-bar" id="aiProvBar" role="group" aria-label="تنظیمات موتور MOBO" style="display:none">' +
-            '<span class="ai-prov-lbl">موتور MOBO:</span>' +
-            '<button type="button" class="ai-prov-btn" data-prov="auto">خودکار</button>' +
-            '<button type="button" class="ai-prov-btn" data-prov="gemini"><span class="ai-dot" data-dot="gemini"></span>Gemini</button>' +
-            '<button type="button" class="ai-prov-btn" data-prov="groq"><span class="ai-dot" data-dot="groq"></span>Groq</button>' +
-            '<button type="button" class="ai-prov-btn" data-prov="offline">آفلاین</button>' +
+            '<div class="ai-prov-row">' +
+              '<span class="ai-prov-lbl">موتور MOBO:</span>' +
+              '<button type="button" class="ai-prov-btn" data-prov="auto">خودکار</button>' +
+              '<button type="button" class="ai-prov-btn" data-prov="gemini"><span class="ai-dot" data-dot="gemini"></span>Gemini</button>' +
+              '<button type="button" class="ai-prov-btn" data-prov="groq"><span class="ai-dot" data-dot="groq"></span>Groq</button>' +
+              '<button type="button" class="ai-prov-btn" data-prov="offline">آفلاین</button>' +
+            '</div>' +
+            '<div class="ai-tiny-card" id="aiTinyCard">' +
+              '<div class="ai-tiny-title">صدای قشنگ آفلاین MOBO</div>' +
+              '<p class="ai-tiny-desc" id="aiTinyDesc">یک بار حدود 57 مگابایت دانلود می‌شود (مدل صدا 46 + موتور اجرا 11)؛ بعد بدون اینترنت هم MOBO با صدای زنانهٔ قشنگ «مانا» حرف می‌زند. آنلاین همیشه صدای سروری اول است و تا وقتی دانلود نکنی، صدای آفلاین فعلی می‌ماند.</p>' +
+              '<div class="ai-tiny-prog" id="aiTinyProg" style="display:none"><div class="ai-tiny-bar" id="aiTinyBar"></div></div>' +
+              '<div class="ai-tiny-status" id="aiTinyStatus" role="status" aria-live="polite"></div>' +
+              '<div class="ai-tiny-acts">' +
+                '<button type="button" class="ai-tiny-btn ai-tiny-main" id="aiTinyDownloadBtn">دانلود صدای آفلاین (حدود 57 مگابایت)</button>' +
+                '<button type="button" class="ai-tiny-btn" id="aiTinyCancelBtn" style="display:none">لغو دانلود</button>' +
+                '<button type="button" class="ai-tiny-btn ai-tiny-main" id="aiTinyTestBtn" style="display:none">آزمایش صدا</button>' +
+                '<button type="button" class="ai-tiny-btn ai-tiny-danger" id="aiTinyDeleteBtn" style="display:none">حذف دانلود</button>' +
+              '</div>' +
+              '<div class="ai-tiny-credit" dir="ltr">Powered by <a href="https://github.com/mallahyari/tiny-ava" target="_blank" rel="noopener noreferrer">tiny-ava</a> (Mehdi Allahyari / OncillaAI)</div>' +
+            '</div>' +
           '</div>' +
           '<div class="ai-mode-bar" id="aiModeBar" style="display:none">' +
             '<span id="aiModeText">🔴 دیکته فعال است؛ ساکتم، قسمت‌قسمت بگو</span>' +
@@ -650,7 +713,14 @@
         var show = bar.style.display === 'none';
         bar.style.display = show ? 'flex' : 'none';
         this.setAttribute('aria-expanded', show ? 'true' : 'false');
+        if (show) refreshTinyCard_();
       });
+      sheet.querySelector('#aiTinyDownloadBtn').addEventListener('click', startTinyDownload_);
+      sheet.querySelector('#aiTinyCancelBtn').addEventListener('click', function () {
+        if (ctx.tinyAbort) ctx.tinyAbort.abort();
+      });
+      sheet.querySelector('#aiTinyTestBtn').addEventListener('click', testTinyVoice_);
+      sheet.querySelector('#aiTinyDeleteBtn').addEventListener('click', deleteTinyVoice_);
       sheet.querySelector('#aiProvBar').addEventListener('click', function (e) {
         var b = e.target.closest('.ai-prov-btn');
         if (!b) return;
@@ -668,6 +738,7 @@
       sheet.querySelector('#aiMsgs').addEventListener('click', onMsgAction_);
       document.body.appendChild(sheet);
       syncProviderUI_();
+      syncTinyCard_();
     }
   }
 
@@ -683,6 +754,143 @@
         dot.classList.toggle('off', !ctx.serverStatus[k]);
       });
     }
+  }
+
+  // ---- کارت دانلود صدای قشنگ آفلاین در تنظیمات MOBO ----
+  function tinyMb_(bytes) {
+    return num_(Math.round(bytes / 104857.6) / 10);
+  }
+  function syncTinyCard_(state, statusText) {
+    var card = document.getElementById('aiTinyCard');
+    if (!card) return;
+    var st = state || (ctx.tinyDownloading ? 'downloading' : (tinyDownloaded_() ? 'ready' : 'none'));
+    var status = document.getElementById('aiTinyStatus');
+    var prog = document.getElementById('aiTinyProg');
+    var dlBtn = document.getElementById('aiTinyDownloadBtn');
+    var cancelBtn = document.getElementById('aiTinyCancelBtn');
+    var testBtn = document.getElementById('aiTinyTestBtn');
+    var delBtn = document.getElementById('aiTinyDeleteBtn');
+    var desc = document.getElementById('aiTinyDesc');
+    if (desc) {
+      desc.textContent = 'یک بار حدود ' + num_(57) + ' مگابایت دانلود می‌شود (مدل صدا ' + num_(46) +
+        ' + موتور اجرا ' + num_(11) + ')؛ بعد بدون اینترنت هم MOBO با صدای زنانهٔ قشنگ «مانا» حرف می‌زند. ' +
+        'آنلاین همیشه صدای سروری اول است و تا وقتی دانلود نکنی، صدای آفلاین فعلی می‌ماند.';
+    }
+    if (dlBtn) dlBtn.textContent = 'دانلود صدای آفلاین (حدود ' + num_(57) + ' مگابایت)';
+    if (prog) prog.style.display = st === 'downloading' ? 'block' : 'none';
+    if (dlBtn) dlBtn.style.display = (st === 'none' || st === 'partial' || st === 'error') ? '' : 'none';
+    if (cancelBtn) cancelBtn.style.display = st === 'downloading' ? '' : 'none';
+    if (testBtn) testBtn.style.display = st === 'ready' ? '' : 'none';
+    if (delBtn) {
+      delBtn.style.display = (st === 'ready' || st === 'partial') ? '' : 'none';
+      if (!ctx.tinyDeleteArmed) delBtn.textContent = 'حذف دانلود';
+    }
+    if (status) {
+      status.textContent = statusText || (
+        st === 'ready' ? 'دانلود شده است؛ صدای آفلاین قشنگ آماده است.' :
+        st === 'partial' ? 'دانلود ناتمام مانده؛ ادامه‌اش فقط بخش‌های مانده را می‌آورد.' :
+        st === 'downloading' ? 'در حال دانلود…' :
+        'هنوز دانلود نشده؛ صدای آفلاین فعلی فعال است.');
+    }
+  }
+  async function refreshTinyCard_() {
+    if (ctx.tinyDownloading) return;
+    syncTinyCard_();
+    try {
+      var tiny = await loadTinyAva_();
+      var state = await tiny.cacheStatus();
+      if (state === 'ready' && !tinyDownloaded_()) {
+        try { localStorage.setItem(TINY_FLAG_KEY_, '1'); } catch (e) {}
+      }
+      if (state !== 'ready' && tinyDownloaded_()) {
+        try { localStorage.removeItem(TINY_FLAG_KEY_); } catch (e) {}
+      }
+      syncTinyCard_(state);
+    } catch (e) { /* وضعیت پرچم محلی می‌ماند */ }
+  }
+  async function startTinyDownload_() {
+    if (ctx.tinyDownloading) return;
+    var tiny;
+    try {
+      tiny = await loadTinyAva_();
+    } catch (e) {
+      syncTinyCard_('error', 'فایل صدا بارگذاری نشد؛ اینترنت را بررسی کن و دوباره بزن عزیزم.');
+      return;
+    }
+    if (!tiny.supportsSimd()) {
+      syncTinyCard_('error', 'این گوشی/مرورگر موتور صدای قشنگ را پشتیبانی نمی‌کند؛ صدای آفلاین فعلی می‌ماند.');
+      return;
+    }
+    ctx.tinyDownloading = true;
+    ctx.tinyAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    syncTinyCard_('downloading', 'در حال دانلود…');
+    try {
+      await tiny.downloadAll({
+        signal: ctx.tinyAbort ? ctx.tinyAbort.signal : undefined,
+        onProgress: function (p) {
+          var bar = document.getElementById('aiTinyBar');
+          var pct = p.totalBytes ? Math.floor(p.doneBytes * 100 / p.totalBytes) : 0;
+          if (bar) bar.style.width = pct + '%';
+          syncTinyCard_('downloading',
+            'در حال دانلود ' + p.label + '… ' + tinyMb_(p.doneBytes) + ' از ' +
+            tinyMb_(p.totalBytes) + ' مگابایت (' + num_(pct) + '٪)');
+        }
+      });
+      ctx.tinyDownloading = false;
+      ctx.tinyAbort = null;
+      syncTinyCard_('ready', 'تمام شد عزیزم؛ صدای آفلاین قشنگ آماده است. دکمهٔ «آزمایش صدا» را بزن.');
+      toast_('صدای قشنگ آفلاین MOBO آماده شد');
+      try { tiny.warm().catch(function () {}); } catch (e) {}
+    } catch (e) {
+      ctx.tinyDownloading = false;
+      var aborted = ctx.tinyAbort && ctx.tinyAbort.signal && ctx.tinyAbort.signal.aborted;
+      ctx.tinyAbort = null;
+      if (aborted) {
+        syncTinyCard_('partial', 'دانلود لغو شد؛ هر وقت خواستی ادامه‌اش را بزن.');
+      } else {
+        syncTinyCard_('error', 'دانلود کامل نشد؛ اینترنت را بررسی کن و دوباره بزن. بخش‌های آمده نگه داشته می‌شوند.');
+      }
+    }
+  }
+  function testTinyVoice_() {
+    if (!tinyDownloaded_()) return;
+    // میکروفن بسته شود تا MOBO صدای خودش را نشنود
+    stopListening_('manual');
+    ctx.speakOn = true;
+    try { localStorage.setItem('amin_mobo_speak_v1', '1'); } catch (e) {}
+    syncSpeakBtn_();
+    unlockSpeakAudio_();
+    stopSpeak_();
+    var seq = ctx.speakSeq;
+    ctx.speakDone = null;
+    syncTinyCard_('ready', 'در حال آماده‌کردن صدای مانا…');
+    speakTiny_('سلام پارسا عزیزم، من موبو هستم و حالا بدون اینترنت هم با صدای قشنگ کنارت حرف می‌زنم.', seq, function () {
+      syncTinyCard_('ready', 'صدای قشنگ این بار پخش نشد؛ یک بار دیگر «آزمایش صدا» را بزن.');
+    });
+    setTimeout(function () {
+      if (!ctx.tinyDownloading) syncTinyCard_('ready');
+    }, 6000);
+  }
+  async function deleteTinyVoice_() {
+    var delBtn = document.getElementById('aiTinyDeleteBtn');
+    if (!ctx.tinyDeleteArmed) {
+      ctx.tinyDeleteArmed = true;
+      if (delBtn) delBtn.textContent = 'مطمئنی؟ حذف شود';
+      setTimeout(function () {
+        ctx.tinyDeleteArmed = false;
+        syncTinyCard_();
+      }, 4000);
+      return;
+    }
+    ctx.tinyDeleteArmed = false;
+    try {
+      var tiny = await loadTinyAva_();
+      await tiny.removeAll();
+    } catch (e) {
+      try { localStorage.removeItem(TINY_FLAG_KEY_); } catch (err) {}
+    }
+    syncTinyCard_('none', 'دانلود حذف شد؛ صدای آفلاین فعلی دوباره فعال است.');
+    toast_('صدای قشنگ آفلاین حذف شد');
   }
 
   function setProvider(p) {
@@ -3683,9 +3891,14 @@
     applyPanelPos_();
     refreshChips_(false);
     refreshServerStatus_();
-    // آفلاین: موتور صدای فارسی از همین حالا آماده شود تا اولین پاسخ منتظر بارگذاریش نماند
+    // آفلاین: موتور صدای فارسی از همین حالا آماده شود تا اولین پاسخ منتظر بارگذاریش نماند؛
+    // اگر صدای قشنگ دانلود شده همان گرم می‌شود، وگرنه eSpeak. هنگام باز شدن اپ هیچ‌چیز نمی‌آید.
     if (ctx.speakOn && typeof navigator !== 'undefined' && navigator.onLine === false) {
-      try { loadOfflineTts_().catch(function () {}); } catch (e) {}
+      if (tinyDownloaded_()) {
+        loadTinyAva_().then(function (tiny) { return tiny.warm(); }).catch(function () {});
+      } else {
+        try { loadOfflineTts_().catch(function () {}); } catch (e) {}
+      }
     }
     // همان ضربهٔ باز کردن MOBO ژست کاربر است: میکروفن خودکار و پیوسته باز می‌شود و MOBO ساکت گوش می‌دهد
     startListening_();
@@ -3957,6 +4170,9 @@
     handleImageFile: handleImageFile,
     setProvider: setProvider,
     getProvider: function () { return ctx.provider; },
+    getTinyVoiceState: function () {
+      return { downloaded: tinyDownloaded_(), downloading: Boolean(ctx.tinyDownloading) };
+    },
     refreshStatus: refreshServerStatus_,
     parse: function (t) { return Core.parseCommand(t, { mode: ctx.mode, dictation: Boolean(ctx.dictation) }); },
     getMode: function () { return ctx.mode; },

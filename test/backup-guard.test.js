@@ -32,7 +32,7 @@ test('نگهبان در cloudPush و شمارش‌ها در پنل همگام‌
   assert.match(read('sw.js'), /lib\/backup\.js/);
 });
 
-test('نسخه 5.18.43 همه‌جا هم‌گام است', () => {
+test('نسخه 5.18.44 همه‌جا هم‌گام است', () => {
   for (const f of ['package.json', 'app.js', 'index.html', 'sw.js', 'manifest.json', 'AGENTS.md', 'README.md'])
-    assert.match(read(f), /5\.18\.43/, f);
+    assert.match(read(f), /5\.18\.44/, f);
 });

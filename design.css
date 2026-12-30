@@ -1371,4 +1371,18 @@ html body.theme-dark .wb-paper-out, html body.theme-dark .wb-paper-out *,
 html body:not(.theme-dark) .wb-paper-out, html body:not(.theme-dark) .wb-paper-out * {background:#FFFFFF !important; color:#000000 !important; border-color:#000000 !important; filter:none !important;}
 html body.theme-dark .wb-paper-out img, html body:not(.theme-dark) .wb-paper-out img {background:#FFFFFF !important;}
 html body.theme-dark .wb-paper-out img.wm, html body:not(.theme-dark) .wb-paper-out img.wm {opacity:.05 !important; background:transparent !important;}
+}}/* ===== v5.18.44: کارت دانلود صدای قشنگ آفلاین tiny-ava در تنظیمات MOBO ===== */
+
+
+@layer ds { @media screen {
+html body .ai-tiny-card {background:var(--ds-surface-2) !important; color:var(--ds-text) !important; border:1.5px solid var(--ds-line-2) !important;}
+html body .ai-tiny-title {color:var(--ds-text) !important;}
+html body .ai-tiny-desc {color:var(--ds-muted) !important;}
+html body .ai-tiny-status {color:var(--ds-text) !important;}
+html body .ai-tiny-prog {background:var(--ds-acc-soft) !important; border:1px solid var(--ds-line-2) !important;}
+html body .ai-tiny-bar {background:var(--ds-gold-grad) !important;}
+html body .ai-tiny-btn {background:var(--ds-surface) !important; color:var(--ds-text) !important; border:1.5px solid var(--ds-line-2) !important;}
+html body .ai-tiny-btn.ai-tiny-main {background:var(--ds-gold-grad) !important; color:var(--ds-gold-grad-tx) !important; border:1.5px solid var(--ds-gold) !important;}
+html body .ai-tiny-btn.ai-tiny-danger {background:#C81E2B !important; color:#FFFFFF !important; border:1.5px solid #C81E2B !important;}
+html body .ai-tiny-credit, html body .ai-tiny-credit a {color:var(--ds-muted) !important;}
 }}

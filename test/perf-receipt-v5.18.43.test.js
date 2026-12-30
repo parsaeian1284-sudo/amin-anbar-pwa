@@ -7,11 +7,11 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-test('نسخه 5.18.43 همه‌جا هم‌گام است', () => {
-  assert.match(read('package.json'), /"version": "5\.18\.43"/);
-  assert.match(read('app.js'), /APP_VERSION = '5\.18\.43'/);
-  assert.match(read('index.html'), /v5\.18\.43/);
-  assert.match(read('sw.js'), /amin-anbar-v5\.18\.43/);
+test('نسخه 5.18.44 همه‌جا هم‌گام است', () => {
+  assert.match(read('package.json'), /"version": "5\.18\.44"/);
+  assert.match(read('app.js'), /APP_VERSION = '5\.18\.44'/);
+  assert.match(read('index.html'), /v5\.18\.44/);
+  assert.match(read('sw.js'), /amin-anbar-v5\.18\.44/);
 });
 
 test('کتابخانه‌های سنگین اکسل/PDF پیش‌بارگذاری نمی‌شوند و ابر جدا بارگذاری می‌شود', () => {

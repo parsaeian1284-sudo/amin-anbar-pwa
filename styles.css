@@ -1072,12 +1072,25 @@ body.touch-large .ai-fab {padding: 13px 18px;font-size: 14.5px;bottom: 86px}
 body.touch-large .ai-btn, body.touch-large .ai-chip {padding: 8px 13px;font-size: 13px}
 body.touch-large .ai-mic-btn, body.touch-large .ai-send-btn {height: 46px}
 
-.ai-prov-bar {display: flex;align-items: center;gap: 5px;padding: 6px 12px;overflow-x: auto;flex-shrink: 0}
+.ai-prov-bar {display: flex;flex-direction: column;align-items: stretch;gap: 8px;padding: 6px 12px 10px;flex-shrink: 0;overflow-y: auto;max-height: 48vh}
+.ai-prov-row {display: flex;align-items: center;gap: 5px;overflow-x: auto}
 .ai-prov-lbl {font-size: 11px;white-space: nowrap;margin-left: 2px}
 .ai-prov-btn {display: inline-flex;align-items: center;gap: 4px;padding: 3px 9px;border-radius: 999px;font-family: inherit;font-size: 11px;font-weight: 600;cursor: pointer;white-space: nowrap}
 .ai-prov-btn.active {font-weight: 800}
 .ai-dot {width: 6px;height: 6px;border-radius: 50%;display: inline-block}
 .ai-dot.off {opacity: .55}
+
+/* کارت دانلود صدای قشنگ آفلاین tiny-ava در تنظیمات MOBO */
+.ai-tiny-card {border-radius: 14px;padding: 10px 12px}
+.ai-tiny-title {font-size: 13px;font-weight: 900;margin-bottom: 4px}
+.ai-tiny-desc {font-size: 12px;line-height: 1.9;margin: 0 0 8px}
+.ai-tiny-prog {height: 10px;border-radius: 999px;overflow: hidden;margin-bottom: 6px}
+.ai-tiny-bar {height: 100%;width: 0;border-radius: 999px;transition: width .25s ease}
+.ai-tiny-status {font-size: 12px;font-weight: 800;line-height: 1.8;margin-bottom: 8px}
+.ai-tiny-acts {display: flex;flex-wrap: wrap;gap: 6px}
+.ai-tiny-btn {min-height: 40px;padding: 8px 14px;border-radius: 999px;font-family: inherit;font-size: 12.5px;font-weight: 800;cursor: pointer}
+.ai-tiny-credit {font-size: 10px;margin-top: 8px;opacity: .8;text-align: left}
+.ai-tiny-credit a {text-decoration: underline}
 
 .ai-engine-tag {font-size: 10px;font-weight: 700;margin-bottom: 4px;letter-spacing: .1px}
 .ai-thinking {font-size: 12px;font-style: italic}

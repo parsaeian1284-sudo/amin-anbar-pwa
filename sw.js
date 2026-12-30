@@ -1,4 +1,4 @@
-const CACHE = 'amin-anbar-v5.18.43';
+const CACHE = 'amin-anbar-v5.18.44';
 const FILES = [
   './',
   './index.html',
@@ -11,6 +11,9 @@ const FILES = [
   './addons.js',
   './scanner.js',
   './assistant.js',
+  // پوستهٔ کوچک صدای قشنگ آفلاین؛ خود مدل‌ها (~۵۷MB) هرگز پیش‌کش نمی‌شوند و
+  // فقط با ضربهٔ دانلود پارسا در کش جدا ('amin-tiny-ava-v1') می‌نشینند.
+  './tiny-ava.js',
   './mobo-face.svg',
   './logo.js',
   './amin-emblem.png',
@@ -59,6 +62,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
+  // فقط کش‌های خود اپ پاک می‌شوند؛ کش صدای آفلاین ('amin-tiny-ava-v1') می‌ماند.
   e.waitUntil(caches.keys().then(ks => Promise.all(
     ks.filter(k => k.startsWith('amin-anbar-') && k !== CACHE).map(k => caches.delete(k))
   )).then(() => self.clients.claim()).catch(err => {
@@ -102,6 +106,9 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.pathname.startsWith('/api/')) return;
+  // مدل‌های tiny-ava (اگر روزی هم‌دامنه شدند) نباید وارد کش اپ شوند؛
+  // کش جدای خودشان را صفحه مدیریت می‌کند.
+  if (url.pathname.includes('/vendor/tiny-ava/')) return;
 
   const isNavigation = e.request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');
   if (isNavigation) {

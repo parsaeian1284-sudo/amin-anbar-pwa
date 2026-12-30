@@ -1393,3 +1393,17 @@ html body:not(.theme-dark) .wb-paper-out, html body:not(.theme-dark) .wb-paper-o
 html body.theme-dark .wb-paper-out img, html body:not(.theme-dark) .wb-paper-out img {background:#FFFFFF;}
 html body.theme-dark .wb-paper-out img.wm, html body:not(.theme-dark) .wb-paper-out img.wm {opacity:.05; background:transparent;}
 }}
+
+/* ===== v5.18.44: کارت دانلود صدای قشنگ آفلاین tiny-ava در تنظیمات MOBO ===== */
+@layer ds { @media screen {
+html body .ai-tiny-card {background:var(--ds-surface-2); color:var(--ds-text); border:1.5px solid var(--ds-line-2);}
+html body .ai-tiny-title {color:var(--ds-text);}
+html body .ai-tiny-desc {color:var(--ds-muted);}
+html body .ai-tiny-status {color:var(--ds-text);}
+html body .ai-tiny-prog {background:var(--ds-acc-soft); border:1px solid var(--ds-line-2);}
+html body .ai-tiny-bar {background:var(--ds-gold-grad);}
+html body .ai-tiny-btn {background:var(--ds-surface); color:var(--ds-text); border:1.5px solid var(--ds-line-2);}
+html body .ai-tiny-btn.ai-tiny-main {background:var(--ds-gold-grad); color:var(--ds-gold-grad-tx); border:1.5px solid var(--ds-gold);}
+html body .ai-tiny-btn.ai-tiny-danger {background:#C81E2B; color:#FFFFFF; border:1.5px solid #C81E2B;}
+html body .ai-tiny-credit, html body .ai-tiny-credit a {color:var(--ds-muted);}
+}}
